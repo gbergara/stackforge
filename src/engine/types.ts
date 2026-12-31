@@ -790,6 +790,8 @@ export interface GameState {
   pitchAfter?: number;
   termSheet?: { k: string; l: string; by: string; inv: number; pre: number; expires: number; countered: boolean };
   /** one-time save migrations already applied */
+  /** the number of the save format (`CONVERSIONS` in state.ts) */
+  format?: number;
   mig?: Record<string, boolean>;
   guide?: import("./guide").GuideState;
   /** [#19] the clauses new hires sign */

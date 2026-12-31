@@ -177,18 +177,12 @@ describe("[#374] with the plan and older saves", () => {
     const step = goal.steps!.find((st) => st.act)!;
     expect(executor(s, step)?.id).toBe(p.id);
   });
-  it("an advisor goal from before stays and refreshes with its own steps, and the change is explained once", () => {
+  it("an advisor goal stays without a CSO, and refreshes with its own steps", () => {
     const p = cso(99);
     s.exec = { q: "2010 Q1", day: s.day, props: [], picked: [], held: true, hist: [] };
     act(s, { t: "advisorAdopt" });
     s.people = s.people.filter((x) => x !== p);
-    const raw = JSON.parse(serialize(s));
-    delete raw.mig.cso;
-    s = deserialize(JSON.stringify(raw));
-    const told = () => s.feed.filter((f) => f.title === "Strategic advice now comes from a person").length;
-    expect(told()).toBe(1);
     s = deserialize(serialize(s));
-    expect(told()).toBe(1);
     const goal = s.exec!.props.find((o) => o.kind === "advisor")!,
       keys = goal.steps!.map((x) => x.key);
     expect(keys.length).toBeGreaterThan(0);

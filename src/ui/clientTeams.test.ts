@@ -38,13 +38,6 @@ describe("[#219] client teams and the Sales autopilot", () => {
     expect(s.teams[0].focus).toBe("clients");
     expect(clientTeams(s).length).toBeGreaterThanOrEqual(1);
   });
-  it("an older save with the Client work duty but no focus is repaired on load", () => {
-    const s = game();
-    s.teams[0].duties = ["clients"];
-    s.teams[0].focus = undefined;
-    upgrade(s as never);
-    expect(s.teams[0].focus).toBe("clients");
-  });
   it("with a salesperson, the panel never offers to hire one, and finds the client team", () => {
     const s = game();
     s.teams[0].duties = ["clients"];

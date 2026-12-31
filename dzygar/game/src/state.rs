@@ -3217,6 +3217,8 @@ pub struct GameState {
     #[serde(rename = "termSheet", default, skip_serializing_if = "Option::is_none")]
     pub term_sheet: Option<GameStateTermSheet>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<Num>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mig: Option<Map<bool>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guide: Option<GuideState>,

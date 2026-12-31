@@ -3,7 +3,7 @@ import { act, autoOrgs, newOrg } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame, upgrade } from "../engine";
+import { newGame } from "../engine";
 import { createProduct } from "../engine/products";
 import { makePerson } from "../engine/hiring";
 import { registerNow } from "../engine/incorporation";
@@ -70,21 +70,6 @@ describe("[#250] Security team under a CISO", () => {
     expect(dutiesFromName("Security")).toContain("security");
     expect(dutiesFromName("SRE")).toContain("sre");
     expect(dutiesFromName("Legal")).toContain("legal");
-  });
-
-  it("uses the historical name inference when upgrading saves from before duties", () => {
-    const { s } = setup(250);
-    const [founding] = s.teams;
-    s.teams = ["SRE Engineering", "Security", "Legal"].map((name, i) => ({
-      ...founding,
-      id: `old-${i}`,
-      name,
-      duties: undefined,
-      members: i ? [] : founding.members,
-      alloc: [],
-    }));
-    s.mig = { ...s.mig, duties1: false };
-    expect(upgrade(s).teams.map((t) => t.duties)).toEqual([["ops"], undefined, undefined]);
   });
 
   it("proposes a Security team when nobody covers security, then routes hires to it", () => {

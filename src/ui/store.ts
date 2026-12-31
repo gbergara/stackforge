@@ -529,17 +529,22 @@ async function fromDb(d: DbSave): Promise<GameState | null> {
       return null;
     }
     return g;
-  } catch {
+  } catch (e) {
+    unread = String((e as Error)?.message ?? e).slice(0, 80);
     return null;
   }
 }
+/** why the last game from the database didn't load */
+let unread = "";
 /** [M127] Games kept in the browser database, newest first. */
 export const dbGames = dbMetaAll;
 export async function loadDb(id: string): Promise<boolean> {
+  unread = "";
   const d = await dbGet(id),
     g = d && (await fromDb(d));
   if (!g || !d || d.gameId !== id || g.gameId !== d.gameId || g.day !== d.day) {
-    if (!newerSave) toast("That game didn't load.");
+    if (!newerSave)
+      toast(unread ? tr("That game didn't load ({{v0}}). It's kept as it was.", { v0: unread }) : tr("That game didn't load."));
     return false;
   }
   setAside(AUTO);

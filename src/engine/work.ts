@@ -2,7 +2,6 @@ import { CATS } from "./data/categories";
 import { activity, type ProductWork, type TaskContext } from "./activity";
 import { DUTY_SK, TASK_SK, skillMix, sv } from "./data/skills";
 import { tr, kept } from "../i18n/core";
-import { feedMsg, type FeedMessage } from "../i18n/messages";
 
 import { legalActivity } from "./employment";
 import { orgOf, focusOf } from "./orgs";
@@ -1025,26 +1024,6 @@ export function syncScope(s: GameState, t: Team) {
     }
   if (changed && t.manual) repairAlloc(t);
 }
-export function setTeamDuties(s: GameState, id: string, duties: Duty[], scope?: "all" | "chosen"): string {
-  const t = s.teams.find((x) => x.id === id);
-  if (!t) return "";
-  t.duties = duties.length ? [...new Set(duties)] : undefined;
-  if (scope !== undefined && !orgOf(s, t)) t.scope = scope;
-  const clients = !!t.duties?.includes("clients");
-  if (!clients && !covers(t, "build")) t.mobileOnly = undefined;
-  if (clients && t.focus !== "clients") {
-    setTeamFocus(s, id, true);
-    t.duties = duties.length ? [...new Set(duties)] : undefined;
-  } else if (!clients && t.focus === "clients") t.focus = undefined;
-  // a team that no longer builds and doesn't cover everything keeps its chosen products; one that covers everything syncs
-  syncScope(s, t);
-  if (isBackOffice(t)) t.alloc = [];
-  else if (!t.alloc.length) t.alloc = [{ target: { kind: "bizdev" }, share: 1 }];
-  repairAlloc(t);
-  if (!t.manual) workloadShares(s, t);
-  const what = t.duties?.length ? t.duties.map((d) => tr(DUTIES.find((x) => x.id === d)!.l).toLowerCase()).join(", ") : tr("everything");
-  return `${t.name}: ${what}${allProducts(t) ? tr(", on every product") : ""}.`;
-}
 
 const BUCKET_DUTY: Record<string, Duty> = {
   F: "build",
@@ -1076,34 +1055,6 @@ export function buildsOnly(s: GameState, t: Team): boolean {
   if (t.duties?.length) return t.duties.every((d) => d === "build");
   const ms = t.members.map((id) => s.people.find((p) => p.id === id)).filter((p): p is Person => !!p);
   return ms.length > 0 && ms.every((p) => p.founder || !FROZEN_KEEP.includes(roleOf(p.role).d));
-}
-/** [M118] Freezing a product takes it off development teams' lists. A team left with nothing picks the unfrozen product
- * with the fewest builders on it. Returns a sentence for the feed. */
-export function releaseFrozen(s: GameState, p: Product): FeedMessage | "" {
-  const out: FeedMessage[] = [];
-  p.thawTeams = [];
-  const builders = (pid: string) =>
-    s.teams
-      .filter((t) => t.alloc.some((a) => a.target.kind === "product" && a.target.id === pid))
-      .reduce((n, t) => n + t.members.length, 0);
-  for (const t of s.teams) {
-    const i = t.alloc.findIndex((a) => a.target.kind === "product" && a.target.id === p.id);
-    if (i < 0 || !buildsOnly(s, t)) continue;
-    t.alloc.splice(i, 1);
-    p.thawTeams.push(t.id);
-    const tot = t.alloc.reduce((a, x) => a + x.share, 0);
-    if (tot > 0) {
-      for (const a of t.alloc) a.share /= tot;
-      out.push(feedMsg("{{v0}} drops it", { v0: t.name }));
-      continue;
-    }
-    const next = s.products.filter((x) => x.id !== p.id && x.frozen == null).sort((a, b) => builders(a.id) - builders(b.id))[0];
-    if (next) {
-      t.alloc = [{ target: { kind: "product", id: next.id }, share: 1 }];
-      out.push(feedMsg("{{v0}} moves to {{v1}}", { v0: t.name, v1: next.name }));
-    } else out.push(feedMsg("{{v0}} has nothing left to build", { v0: t.name }));
-  }
-  return out.length ? feedMsg(" {{all}}.", { all: out.reduce((a, b) => feedMsg("{{a}}; {{b}}", { a, b })) }) : "";
 }
 
 const isProj = (t: TargetRef) => t.kind === "product" || t.kind === "contract";

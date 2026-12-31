@@ -150,15 +150,6 @@ export function proposeBudget(s: GameState): { lines: Record<string, number>; wh
   }
   return { lines, who, tier, method: m.l };
 }
-/** Close a year: keep its budget beside what was really spent (monthly average per line). */
-export function archiveBudget(s: GameState, y: number) {
-  const b = s.budget;
-  if (!b || b.y !== y || (s.budgetHist ?? []).some((h) => h.y === y)) return;
-  const ms = s.monthly.filter((m) => m.label.endsWith(" " + y)),
-    actual: Record<string, number> = {};
-  for (const m of ms) for (const [k, v] of Object.entries(actualOf(s, m.books))) actual[k] = (actual[k] ?? 0) + v / Math.max(1, ms.length);
-  s.budgetHist = [...(s.budgetHist ?? []), { y, lines: { ...b.lines }, actual, months: ms.length, by: b.by, method: b.method }].slice(-20);
-}
 export const budgetTotal = (b: { lines: Record<string, number> }) => Object.values(b.lines).reduce((a, v) => a + v, 0);
 /** This year's budget, if you set one. */
 export const budgetNow = (s: GameState) => (s.budget && s.budget.y === dateOf(s).getFullYear() ? s.budget : null);

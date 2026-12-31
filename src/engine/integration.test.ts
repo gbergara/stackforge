@@ -6,7 +6,6 @@ import {
   listForRent,
   askBack,
   execMeet,
-  execWeek,
   latchSteps,
   runStep,
   replan,
@@ -49,7 +48,6 @@ import { diyDays, firmsNow } from "./gestoria";
 import { eresReady, runAbroad, taxHome } from "./eresidency";
 import { regPlaces } from "./incorporation";
 import { CITIES, cityById } from "./data/offices";
-import { upgrade } from "./state";
 // Integration tests: each system is driven through the real daily tick and the same actions the UI sends,
 // and checked against the systems it is supposed to feed.
 import { describe, expect, it } from "vitest";
@@ -949,27 +947,6 @@ describe("unassigned client work", () => {
   });
 });
 
-describe("old saves", () => {
-  it("a save from before equipment, careers and the reputation log still loads and plays", () => {
-    const s = newGame98(92);
-    days(s, 40);
-    const raw = JSON.parse(serialize(s));
-    const st = raw.s ?? raw.state ?? raw;
-    for (const k of ["kit", "perks", "savings", "repLog", "jobBoard", "applications", "delegate"]) delete st[k];
-    for (const p of st.people) {
-      delete p.gear;
-      delete p.lead;
-      delete p.rec;
-      delete p.recSince;
-      delete p.workDays;
-    }
-    const t = deserialize(JSON.stringify(raw));
-    days(t, 60);
-    expect(t.people[0].gear.pc).toBe("beige");
-    expect(Number.isFinite(t.cash)).toBe(true);
-  });
-});
-
 import { informalLimit, cuota, fullCuota, inspectLambda } from "./tax";
 describe("registering as self-employed", () => {
   const unregisteredGig = (s: GameState, client: string, pay: number) => {
@@ -1567,16 +1544,6 @@ describe("personal and work accounts", () => {
     expect(monthEnd(s).net).toBeCloseTo(0, 5);
   });
 });
-describe("old saves with an overdrawn work account", () => {
-  it("the overdraft is settled from your personal account on load", () => {
-    const s = freshGame(370, undefined, undefined, 1998);
-    s.cash = -3000;
-    s.savings = 5000;
-    const t = deserialize(serialize(s));
-    expect(t.cash).toBe(0);
-    expect(t.savings).toBe(2000);
-  });
-});
 describe("job openings ask for technologies", () => {
   it("knowing their stack raises your chances, and the job trains it", async () => {
     const { passP, techMatch } = await import("./career");
@@ -1995,24 +1962,6 @@ describe("taking a second gig at 100%", () => {
     } as never as { alloc: { share: number }[] };
     repairAlloc(t as never);
     expect(t.alloc[0].share).toBeCloseTo(0.5, 2);
-  });
-});
-describe("loading a save with a stalled gig", () => {
-  it("gives the gig its share back and moves the deadline so it can still be on time", () => {
-    const s = newGame98(530);
-    for (let i = 0; i < 40 && s.offers.length < 2; i++) step(s);
-    const [a, b] = s.offers;
-    act(s, { t: "takeOffer", id: a.id, team: s.teams[0].id, share: 1 });
-    act(s, { t: "takeOffer", id: b.id, team: s.teams[0].id, share: 1 });
-    const c = s.contracts[0];
-    s.teams[0].alloc.find((x) => x.target.kind === "contract" && x.target.id === c.id)!.share = 0;
-    s.day += c.dl - 2;
-    const dl = c.dl;
-    delete s.mig; // a save from before the fix: no fix marked as done
-    const t = upgrade(JSON.parse(JSON.stringify(s)));
-    const c2 = t.contracts.find((x) => x.id === c.id)!;
-    expect(c2.dl).toBeGreaterThan(dl);
-    expect(t.feed[0].title).toMatch(/moved the deadline/);
   });
 });
 describe("collecting unpaid invoices", () => {
@@ -3394,27 +3343,6 @@ describe("HR reviews", () => {
 });
 
 describe("back-office teams", () => {
-  it("a team named Support covers support only, and never asks for sales", async () => {
-    const { teamNeeds } = await import("./leadership");
-    const s = newGame98(81);
-    company(s, 900000);
-    const p = liveProduct(s, 3000);
-    p.cat = "saas";
-    p.stage = "live";
-    act(s, { t: "newTeam", name: "Support" });
-    const t = s.teams[s.teams.length - 1];
-    expect(t.duties).toEqual(["support"]);
-    expect(t.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id)).toBe(true);
-    expect(teamNeeds(s, t).map((n) => n.role)).not.toContain("sales");
-    act(s, { t: "newTeam", name: "Sales & marketing" });
-    expect(s.teams[s.teams.length - 1].duties).toEqual(["growth"]);
-    // an old save: a team called Support without duties gets them on load
-    const u = s.teams.find((x) => x.name === "Support")!;
-    u.duties = undefined;
-    s.mig = { ...(s.mig ?? {}), duties1: false };
-    const back = deserialize(serialize(s));
-    expect(back.teams.find((x) => x.name === "Support")!.duties).toEqual(["support"]);
-  });
   it("Finance and People teams work company-wide, ask for staff, and take over what you delegate", async () => {
     const { teamNeeds, backOfficeLead } = await import("./leadership");
     const { budgetNow } = await import("./budget");
@@ -3554,27 +3482,6 @@ describe("empty offices", () => {
     expect(f.choices!.map((c) => c.action.t)).toEqual(["listForRent", "leaveOffice", "noop"]);
     act(s, { t: "resolve", feed: f.id, choice: 0 } as never);
     expect(s.offices.find((o) => o.id === "e")!.letting).toBeTruthy();
-  });
-});
-
-describe("names and statuses", () => {
-  it("women's surnames agree with gender, and a day off says why", async () => {
-    const { fullName } = await import("./data/people");
-    const { holidayLabel } = await import("./holidays");
-    expect(fullName("PL", "Kasia", "Kamiński")).toBe("Kasia Kamińska");
-    expect(fullName("PL", "Piotr", "Kamiński")).toBe("Piotr Kamiński");
-    expect(fullName("CZ", "Tereza", "Novák")).toBe("Tereza Nováková");
-    expect(holidayLabel("PL", "5-3")).toBe("Constitution Day");
-    expect(holidayLabel("PL", "CC")).toBe("Corpus Christi");
-    expect(holidayLabel("RO", "OEM")).toBe("Orthodox Easter Monday");
-    const s = newGame98(86);
-    company(s);
-    const p = hire(s, "designer");
-    p.name = "Kasia Kamiński";
-    p.cc = "PL";
-    s.mig = { ...(s.mig ?? {}), fem1: false };
-    const back = deserialize(serialize(s));
-    expect(back.people.find((x) => x.id === p.id)!.name).toBe("Kasia Kamińska");
   });
 });
 
@@ -4951,16 +4858,6 @@ describe("world ranking", () => {
     expect(giants.every((g) => g.brand >= 1.2)).toBe(true);
     expect(s.feed.some((f) => /enters business web app/i.test(f.title))).toBe(true);
   });
-  it("an old save gets the real-scale league on load", async () => {
-    const { upgrade } = await import("./state");
-    const s = newGame98(354);
-    company(s, 100_000);
-    s.world = { firms: [], next: 1, rankHist: [[1, 5]], best: 5, at1: 0, at1Best: 0, seen: [100] };
-    const u = upgrade(JSON.parse(JSON.stringify(s)));
-    expect(u.world?.v).toBe(2);
-    expect(u.world?.firms.length).toBe(260);
-    expect(u.world?.rankHist.length).toBe(0);
-  });
 });
 
 describe("moving out of a home you own", () => {
@@ -5088,37 +4985,6 @@ describe("[#327] revenue goals use operating revenue and keep baseline, target a
     expect(plain(rev.title)).toContain("€1.5M");
     expect(plain(rev.why)).toContain("€1.3M");
     expect(plain(rev.why)).not.toContain("€1.2M");
-  });
-
-  it("loads an old revenue goal on the operating basis, replacing the inflated baseline and stale copy", async () => {
-    const R = await import("./ranking"),
-      X = await import("./exec");
-    const s = newGame98(329);
-    company(s, 500_000);
-    fillMonths(s, undefined, 100_000);
-    s.monthly[0] = month("M0", 100_000, 7_360_000) as never;
-    const me = s.people.find((p) => p.founder)!;
-    const old = {
-      id: "old",
-      who: me.id,
-      seat: "CEO",
-      title: "Grow revenue to €47.2M a year",
-      why: "Revenue over the last 12 months is €41.0M.",
-      kind: "rev",
-      base: 41_000_000,
-      target: 47_150_000,
-      dir: 1,
-      start: s.day,
-    } as never as import("./exec").Okr;
-    s.exec = { q: "2011 Q3", day: s.day, props: [old], picked: ["old"], held: true, hist: [] };
-    const up = deserialize(serialize(s));
-    const goal = up.exec!.props[0];
-    expect(goal.revBasis).toBe("operating");
-    expect(goal.base).toBeCloseTo(R.operatingRevenue(up));
-    expect(goal.target).toBeCloseTo(Math.max(R.operatingRevenue(up) * 1.15, R.operatingRevenue(up) + 20000));
-    expect(plain(goal.title)).toContain("operating revenue");
-    expect(plain(goal.why)).not.toContain("€41.0M");
-    expect(X.scoreOf(up, goal)).toBe(0);
   });
 });
 
@@ -5357,47 +5223,6 @@ describe("founder in any C-level seat", () => {
     expect(X.mySeat(s)).toBe(null); // the hire holds it now
     expect(X.seatHolder(s, "eng").who?.id).toBe(cto.id);
     expect(Object.keys(X.SEAT_INFO).sort()).toEqual(X.SEATS.map((x) => x[0]).sort());
-  });
-});
-
-describe("plans for goals approved before plans existed", () => {
-  it("old goals get steps on load; a delegated CEO keeps working through them monthly", async () => {
-    const X = await import("./exec");
-    const S = await import("./state");
-    const s = newGame98(366);
-    company(s, 300_000);
-    createProduct(s, { name: "Harbor", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
-    const p = s.products.at(-1)!;
-    p.stage = "live";
-    p.launchDay = s.day - 60;
-    p.users = 18000;
-    p.bugs = 30;
-    p.price = 2;
-    for (let i = 0; i < 3; i++) hire(s, "backend", "t0");
-    const ceo = hire(s, "ceo", "t0", [10, 20, 95, 95]);
-    X.ceoArrives(s);
-    const e = s.exec!;
-    act(s, { t: "execPick", ids: e.props.slice(0, 3).map((o) => o.id) } as never);
-    for (const o of e.props) delete o.steps; // as saved by the previous version
-    const up = S.upgrade(JSON.parse(JSON.stringify(s)));
-    expect(up.exec!.props.every((o) => (o.steps ?? []).length > 0)).toBe(true);
-    X.refreshPlans(s);
-    e.delegate = true;
-    e.day = s.day;
-    const before = e.props
-      .filter((o) => e.picked.includes(o.id))
-      .flatMap((o) => o.steps!)
-      .filter((st) => st.act && X.stepDone(s, st)).length;
-    for (let i = 1; i <= 21; i++) {
-      s.day++;
-      execWeek(s); // [#357] leaders work weekly
-    }
-    const after = e.props
-      .filter((o) => e.picked.includes(o.id))
-      .flatMap((o) => o.steps!)
-      .filter((st) => st.act && X.stepDone(s, st)).length;
-    expect(after).toBeGreaterThan(before);
-    void ceo;
   });
 });
 
@@ -7356,18 +7181,6 @@ describe("your title over time (M120)", () => {
   });
 });
 
-describe("medal wording migration (M120)", () => {
-  it("old medal entries get their place", async () => {
-    const s = newGame98(444);
-    company(s, 1e6);
-    const p = hire(s, "backend");
-    p.log = [{ d: 1, k: "star", t: "🥈 Top performer of 2003 Q1 in Product: top 1% of 120", sal: 1 }];
-    delete s.mig?.medal1;
-    const t = deserialize(serialize(s));
-    expect(t.people.find((x) => x.id === p.id)!.log![0].t).toBe("🥈 Top 2 in Product · 2003 Q1 all-hands");
-  });
-});
-
 describe("recognition (M120)", () => {
   it("a medal lifts morale, gold most, fading over the quarter", async () => {
     const { recognitionMorale } = await import("./allhands");
@@ -7631,19 +7444,6 @@ describe("[M123] employing people legally", () => {
       tick(s);
     }
     expect(s.people.includes(g)).toBe(true);
-  });
-  it("old saves: offices count as entities and remote-abroad staff stay contractors", () => {
-    const s = newGame98(65);
-    company(s);
-    delete (s as { entities?: unknown }).entities;
-    const p = hire(s, "backend");
-    p.mode = "remote";
-    p.cc = "PL";
-    delete p.eng;
-    delete s.mig; // a save from before the fix
-    const t = deserialize(serialize(s));
-    expect(t.entities?.some((e) => e.cc === "ES")).toBe(true);
-    expect(t.people.find((x) => x.id === p.id)!.eng).toBe("contractor");
   });
 });
 

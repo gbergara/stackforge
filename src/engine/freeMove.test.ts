@@ -2,7 +2,6 @@
 import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame } from "./index";
-import { upgrade } from "./state";
 
 describe("moving back to your parents while overdrawn", () => {
   for (const bal of [-2088, -1, 0, 1])
@@ -80,14 +79,7 @@ describe("your parents live in your hometown", () => {
     expect(s.home.id).toBe("parents");
     expect(s.props?.[0]).toMatchObject({ use: "empty" });
   });
-  it("a new game remembers the hometown; an older save finds it in the home history", () => {
+  it("a new game remembers the hometown", () => {
     expect(newGame(1, "mad").hometown).toBe("mad");
-    const old = JSON.parse(JSON.stringify(newGame(1, "mad")));
-    delete old.hometown;
-    old.propHist = {
-      "h:parents:0": { id: "h:parents:0", name: "Rented home: Your parents' place", kind: "home", city: "mad", ev: [], vals: [] },
-    };
-    old.home = { id: "studio", own: false, value: 0, since: 400, loan: null, city: "bcn" };
-    expect(upgrade(old).hometown).toBe("mad");
   });
 });

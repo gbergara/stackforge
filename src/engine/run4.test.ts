@@ -1,9 +1,8 @@
 // Findings from Stability run 4, seed 1: same-name teams shared a payroll line, the bank opened again and again,
 // a tiny stake showed 0.00%, and the mentoring message glued English pieces.
-import { act, tick, setMentor, inboundTick, employmentMonth } from "../testPlay";
+import { act, setMentor, inboundTick, employmentMonth } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame } from "./index";
-import { upgrade } from "./state";
 import { uniqueTeamNames } from "./teamNames";
 import { ownPct } from "./core";
 
@@ -31,13 +30,6 @@ describe("Stability run 4 findings", () => {
     const names = s.teams.map((t) => t.name.toLowerCase());
     expect(new Set(names).size).toBe(names.length);
     expect(s.teams.find((t) => t.id === "tB")!.name).toBe("finance 2");
-    // an older save with duplicates is fixed on load, and a day later still unique
-    const raw = JSON.parse(JSON.stringify(s));
-    raw.teams[raw.teams.length - 1].name = "Finance";
-    const u = upgrade(raw);
-    expect(new Set(u.teams.map((t) => t.name.toLowerCase())).size).toBe(u.teams.length);
-    tick(u);
-    expect(new Set(u.teams.map((t) => t.name.toLowerCase())).size).toBe(u.teams.length);
   });
   it("opening the bank account a second time says it's already open", () => {
     const s = company();

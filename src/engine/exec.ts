@@ -1582,56 +1582,6 @@ export function refreshPlans(s: GameState, loading = false) {
  * a headcount goal nobody would propose any more → dropped (its job posts closed), replaced by that seat's new goal. */
 /** Whether a post was opened for this goal. */
 const asked = (j: JobPost, goal: FeedText) => plain(j.src).startsWith(plain(goal));
-export function reconcileGoals(s: GameState): FeedMessage[] {
-  const e = s.exec;
-  if (!e) return [];
-  const fresh = proposals(s),
-    out: FeedMessage[] = [];
-  for (const o of e.props.filter((x) => e.picked.includes(x.id) && x.end == null)) {
-    const same = fresh.find((f) => f.kind === o.kind && (f.cat ?? "") === (o.cat ?? "") && (f.seat === o.seat || f.who === o.who));
-    if (same) {
-      if (o.kind === "rev") continue; // [#327] a revenue goal keeps its agreed starting point and target for the quarter
-      if (plain(same.title) !== plain(o.title)) {
-        for (const j of s.jobs) if (asked(j, o.title)) j.src = plain(same.title) + plain(j.src).slice(plain(o.title).length);
-        out.push(feedMsg("{{a}} → {{b}}", { a: o.title, b: same.title }));
-      }
-      o.title = same.title;
-      o.why = same.why;
-      o.target = same.target;
-      if (o.kind === "heads") {
-        o.steps = [...(o.steps ?? []).filter((x) => x.done && !x.key.startsWith("job")), ...planFor(s, o)];
-        const n = trimGoalPosts(s, o);
-        if (n) out.push(feedMsg("job posts closed because the new plan doesn't need them: {{n}}", { n }));
-      }
-      continue;
-    }
-    if (o.kind !== "heads") continue;
-    const closed = s.jobs.filter((j) => asked(j, o.title)).length;
-    s.jobs = s.jobs.filter((j) => !asked(j, o.title));
-    e.picked = e.picked.filter((id) => id !== o.id);
-    e.props = e.props.filter((x) => x !== o);
-    const alt = fresh.find(
-      (f) => (f.seat === o.seat || f.who === o.who) && !e.props.some((x) => x.kind === f.kind && (x.cat ?? "") === (f.cat ?? "")),
-    );
-    if (alt) {
-      alt.steps = planFor(s, alt);
-      e.props.push(alt);
-      e.picked.push(alt.id);
-    }
-    out.push(
-      [
-        feedMsg('Dropped "{{title}}": the work doesn\'t ask for those people', { title: o.title }),
-        ...(closed ? [feedMsg("job posts closed: {{n}}", { n: closed })] : []),
-        ...(alt ? [feedMsg("new goal: {{title}}", { title: alt.title })] : []),
-      ].reduce((a, b) => feedMsg("{{a}}; {{b}}", { a, b })),
-    );
-  }
-  return out;
-}
-function recheckNews(s: GameState, changed: FeedMessage[]) {
-  const all = changed.reduce((a, b) => feedMsg("{{a}}. {{b}}", { a, b }));
-  feed(s, "", feedMsg("Plan re-checked against today's numbers"), feedMsg("{{a}}.", { a: all }));
-}
 const FAILS = [
   (who: string) => feedMsg("{{who}} got stuck waiting for someone to sign off", { who }),
   (who: string) => feedMsg("other problems came first for {{who}} this week", { who }),
@@ -2907,62 +2857,6 @@ export function jobsProgress(s: GameState, role: string): { hired: number; open:
     hired: s.people.filter((p) => p.role === role && p.hired >= since).length,
     open: (s.jobs ?? []).filter((j) => j.role === role).reduce((q, j) => q + (j.count ?? 1), 0),
   };
-}
-
-/** [#327] Open revenue plans saved before revenue goals excluded one-off asset sales: put them on the operating
- * basis with a fresh, consistent baseline, target and explanation. Closed quarters and their scores stay as they were. */
-export function fixRevenueGoals(s: GameState) {
-  const e = s.exec;
-  if (!e) return;
-  for (const o of e.props) {
-    if (o.kind !== "rev" || o.end != null || o.revBasis === "operating") continue;
-    const r = revenueGoal(s);
-    o.revBasis = r.revBasis;
-    o.base = r.base;
-    o.target = r.target;
-    o.title = r.title;
-    o.why = r.why;
-  }
-}
-
-/** [M119] One-off: headcount goals planned before counted hiring steps get their steps rebuilt (ticked ones kept). */
-export function fixHeadsPlans(s: GameState) {
-  // [M120] v3: headcount goals made by the old rule (a % of headcount) past 50 people are re-checked against the work
-  if (
-    s.exec &&
-    (s.exec.props ?? []).some((o) => o.kind === "heads" && o.end == null && o.planV !== 4 && o.base >= 50 && s.exec!.picked.includes(o.id))
-  ) {
-    for (const o of s.exec.props) if (o.kind === "heads") o.planV = 4;
-    const ch = reconcileGoals(s);
-    {
-      const cur = s.exec.props.filter((o) => s.exec!.picked.includes(o.id)).map((o) => o.title),
-        before = s.jobs.length;
-      s.jobs = s.jobs.filter((j) => !plain(j.src).startsWith("Grow the team to") || cur.some((t) => asked(j, t)));
-      if (s.jobs.length < before)
-        ch.push(feedMsg("closed {{v0}} posts left over from earlier quarters' headcount goals", { v0: before - s.jobs.length }));
-    }
-    if (ch.length) {
-      recheckNews(s, ch);
-      for (const o of s.exec.props)
-        if (o.end == null && (o.kind === "heads" || !(o.steps ?? []).length))
-          o.steps = [...(o.steps ?? []).filter((x) => x.done && !x.key.startsWith("job")), ...planFor(s, o)];
-    }
-    return;
-  }
-  for (const o of s.exec?.props ?? []) {
-    if (o.kind !== "heads" || o.end != null || o.planV === 2 || o.planV === 3 || o.planV === 4) continue;
-    o.planV = 2;
-    o.steps = [...(o.steps ?? []).filter((x) => x.done && !x.key.startsWith("job:") && !x.key.startsWith("jobs:")), ...planFor(s, o)];
-    // posts this goal made under the old split: cut to what the new plan asks for (minus hires since), close the rest
-    const want = new Map((o.steps ?? []).filter((x) => x.key.startsWith("jobs:")).map((x) => [x.key.split(":")[1], +x.key.split(":")[2]]));
-    for (const j of [...s.jobs]) {
-      if (!asked(j, o.title)) continue;
-      const room = Math.max(0, (want.get(j.role) ?? 0) - jobsProgress(s, j.role).hired);
-      if (!room) s.jobs = s.jobs.filter((x) => x !== j);
-      else if ((j.count ?? 1) > room) j.count = room > 1 ? room : undefined;
-      want.set(j.role, Math.max(0, (want.get(j.role) ?? 0) - Math.min(room, j.count ?? 1)));
-    }
-  }
 }
 
 /** [M120] Revenue per employee a software company of this era should manage: €60k in 1998 rising 2.5% a year

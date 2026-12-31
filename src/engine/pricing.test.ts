@@ -2,7 +2,7 @@
 import { act, tick, launch } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { registerNow } from "./incorporation";
-import { newGame, deserialize, serialize } from "./index";
+import { newGame } from "./index";
 import { makePerson } from "./hiring";
 import { canPay, createProduct, dealPace, maxPrice, priceEffect, refPrice, salesQuota, seatMarket } from "./products";
 
@@ -78,22 +78,6 @@ describe("[#77] prices have a market", () => {
     expect(premium.revenue).toBeLessThan(normal.revenue * 3);
     expect(extreme.mrr).toBeLessThan(normal.mrr * 2);
     if (extreme.s.world?.best) expect(extreme.s.world.best).toBeGreaterThan(1); // never world #1
-  });
-  it("an old save with a runaway price loads with a valid price and sane enterprise MRR", () => {
-    const { s, p } = setup(3);
-    const raw = JSON.parse(serialize(s));
-    raw.products[0].price = 5e7;
-    raw.products[0].bonusMrr = 1e9;
-    raw.products[0].paying = 150;
-    const t = deserialize(JSON.stringify(raw)),
-      q = t.products[0];
-    expect(q.price).toBe(maxPrice(q));
-    expect(q.bonusMrr).toBeLessThanOrEqual(q.users * refPrice(q) * 25);
-    expect(q.paying * q.price).toBeLessThan(150 * refPrice(q)); // what's left earns less than the old base at a normal price
-    expect(q.name).toBe(p.name);
-    expect(() => {
-      for (let i = 0; i < 5; i++) tick(t);
-    }).not.toThrow();
   });
 });
 

@@ -15,7 +15,7 @@ game.onload = async () => {
     const state = STATES.map(JSON.parse).find(s => s.company && s.products.length && Object.keys(s.clients ?? {}).length);
     state.speed = 0;
     const client=Object.values(state.clients)[0];
-    Object.assign(client,{gigs:116,onTime:34,late:197,cancelled:0});
+    Object.assign(client,{gigs:116,onTime:34,late:82,cancelled:115});
     state.clients={[client.name]:client};
     state.gigsDone=116;
     state.gigHist=Array.from({length:116},(_,i)=>({day:state.day,title:"Test",client:client.name,team:"",pay:100,late:i>=34,penalty:i===115?19:undefined}));

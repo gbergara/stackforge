@@ -2,9 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
 import { genApp, makePerson } from "../engine/hiring";
-import { deserialize, serialize } from "../engine";
 import { FEMALE } from "../engine/data/people";
-import { sexOfName, womenShare } from "../engine/sex";
+import { womenShare } from "../engine/sex";
 
 describe("[#126] sex", () => {
   it("shares follow Eurostat from 2011 and hold the 2011 value before", () => {
@@ -29,14 +28,5 @@ describe("[#126] sex", () => {
     expect(f / n).toBeLessThan(0.3);
     const a = genApp(s, j);
     expect(makePerson(s, a, "backend" as never, 3000).sex).toBe(a.sex);
-  });
-
-  it("an old save gets each person's sex from their first name", () => {
-    const s = newGame(4, undefined, undefined, 2020);
-    const p = makePerson(s, { name: "Maria Lopez", cc: "ES", sk: [50, 40, 40, 40], techs: [], trait: "Calm" }, "backend" as never, 3000);
-    p.sex = undefined;
-    s.people.push(p);
-    const back = deserialize(serialize(s));
-    expect(back.people.find((x) => x.id === p.id)!.sex).toBe(sexOfName("Maria Lopez"));
   });
 });

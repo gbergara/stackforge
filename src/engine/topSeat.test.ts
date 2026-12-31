@@ -1,9 +1,8 @@
 // Stability run on 0.72.1: two or three CTOs (via a move to management, an acquisition or a merger) and
 // "Marc now mentors Marc".
-import { act, tick, setMentor } from "../testPlay";
+import { act, setMentor } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame } from "./index";
-import { upgrade } from "./state";
 import { mgrTitle, oneTopSeat } from "./people";
 import type { Person } from "./types";
 
@@ -38,15 +37,6 @@ describe("one holder per top title", () => {
     expect([a.level, b.level, c.level]).toEqual([6, 7, 6]);
     expect(a.salary).toBe(pay);
     expect(s.feed.some((f) => f.title === `One ${mgrTitle("backend", 7)}: Person pB`)).toBe(true);
-  });
-  it("an older save with two CTOs loads with one, and a day later still has one", () => {
-    const s = company();
-    s.people.push(exec(s, "pA", 100), exec(s, "pB", 50));
-    const u = upgrade(JSON.parse(JSON.stringify(s)));
-    const top = () => u.people.filter((p) => p.track === "mgr" && p.level >= 7).length;
-    expect(top()).toBe(1);
-    tick(u);
-    expect(top()).toBe(1);
   });
   it("a mentor and mentee with the same first name are told apart", () => {
     const s = company();

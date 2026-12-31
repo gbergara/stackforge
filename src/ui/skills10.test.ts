@@ -54,9 +54,8 @@ describe("[#183] thirteen stored skills", () => {
     expect(p.skills!.test!).toBeCloseTo(t0 * 1.2, 9);
     expect(p.skills!.serv).toBe(50);
   });
-  it("an old save gets the skills on load; a day keeps them in step; they survive a save", () => {
+  it("a new game has the skills; a day keeps them in step; they survive a save", () => {
     const s = newGame(4, "mad");
-    for (const p of s.people) delete p.skills;
     const back = deserialize(serialize(s));
     for (const p of back.people) {
       expect(p.skills, p.name).toBeTruthy();

@@ -1,5 +1,5 @@
 // [#272] Audit every C-level seat: real effects, reachable goals, visible facts. [#269] CPO and product org.
-import { act, tick, discoveryTick, execWeek } from "../testPlay";
+import { act, discoveryTick, execWeek } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { deserialize, newGame, serialize, type GameState, type Person, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
@@ -528,28 +528,6 @@ describe("[#272] C-level seats have real, visible effects", () => {
 });
 
 describe("[#302] old saves get a product organization and a CPO across the portfolio", () => {
-  it("moves existing PMs into Product discovery under the CPO and keeps C-levels out of teams", () => {
-    const s = setup(303);
-    liveProduct(s, 1000);
-    const cpo = hire(s, "pm", { track: "mgr", level: 7, lead: 100, sk: [30, 60, 30, 90] as Sk });
-    cpo.hours = 8;
-    const pm = hire(s, "pm", { track: "ic", level: 2, sk: [30, 60, 30, 90] as Sk });
-    s.teams[0].members.push(pm.id);
-    s.orgs = [];
-    s.teams = s.teams.filter((t) => !t.duties?.includes("product"));
-    const raw = JSON.parse(serialize(s));
-    delete raw.mig?.productOrg;
-    const loaded = deserialize(JSON.stringify(raw));
-    const org = loaded.orgs!.find((o) => o.duty === "product")!;
-    expect(org).toBeTruthy();
-    expect(org.director).toBe(cpo.id);
-    const pteam = loaded.teams.find((t) => t.duties?.includes("product"))!;
-    expect(pteam.members).toContain(pm.id);
-    expect(pteam.members).not.toContain(cpo.id);
-    expect(loaded.teams.some((t) => t.members.includes(cpo.id))).toBe(false);
-    expect(O.planOrg(loaded, org).size).toBeGreaterThan(0);
-  });
-
   it("CPO tests alongside covering PMs and asks for another PM when backlog outruns testing capacity", () => {
     const s = setup(304);
     const p = liveProduct(s, 100_000);
@@ -614,11 +592,5 @@ describe("[#269] CPO has a product organization and product managers under them"
     // PMs in the product team test ideas for its products
     discoveryTick(s);
     expect(p1.features.concat(p2.features).some((f) => f.test?.by === pm1.id || f.test?.by === pm2.id)).toBe(true);
-    // old saves without the product duty still load
-    const legacy = JSON.parse(serialize(s));
-    delete legacy.orgs;
-    delete legacy.mig.duties1;
-    expect(() => deserialize(JSON.stringify(legacy))).not.toThrow();
-    tick(s);
   });
 });

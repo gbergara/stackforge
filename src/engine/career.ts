@@ -37,12 +37,6 @@ export function clientPlace(s: GameState, c: { cc?: string; city?: string; name:
   const h = homeCityOf(s);
   return { cc: cityById(h).cc, city: h };
 }
-/** [#121] offers saved without a city meant "where you live", so they followed you when you moved: place them where the
- * employer is (a Spanish firm in Spain) */
-export function fixOpenings(s: GameState) {
-  for (const o of [...(s.jobBoard ?? []), ...(s.applications ?? []).map((a) => a.opening)])
-    if (o && !o.city) o.city = clientPlace(s, s.clients?.[o.company] ?? { name: o.company }).city;
-}
 /** [#389] The top of an employer's pay range: 120% of the going rate for the level where the job is (compa-ratio 1.2). */
 export const RANGE_TOP = 1.2;
 export function rangeTop(s: GameState, o: { lvl?: number; intern?: boolean; city?: string; remote?: boolean }): number {

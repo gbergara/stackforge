@@ -16,8 +16,10 @@ starting in any of 321 cities (Spain is the default). TypeScript + Vite + React,
   that connect their callers.
 - **Game feel, not a website.** One-screen panels, a HUD, pop-up events, bar graphs for comparisons.
 - **The engine is pure.** `src/engine` has no UI or browser code. The UI only changes the game through `src/ui/rules.ts`.
-- **Old saves must keep loading.** Every new field in the game state is optional or gets a default when loaded.
-  Never delete or overwrite a player's saves.
+- **Old saves must keep loading**, from v0.156 on (what came before was dropped on purpose, #400). Every new field in the
+  game state is optional or gets a default. When that isn't enough, add a step to the end of `CONVERSIONS`
+  (`src/engine/state.ts`), which takes a save from one format to the next, with a test; never change or remove a step.
+  Never delete or overwrite a player's saves: one that can't be loaded is kept as it is, and the game says why.
 - **Accessible.** Text meets WCAG 2.2 AA contrast (4.5:1) in both day and night themes. Every control has a
   name, works with the keyboard and doesn't rely on colour alone. `npm run e2e` runs axe-core (`e2e/a11y.html`) on every
   screen and tab in both themes and fails on any WCAG 2.2 A/AA violation. Don't dim text with `opacity`: use the

@@ -11,10 +11,10 @@ import { feedMsg } from "../i18n/messages";
  * Re-balanced monthly, weekly with a director, and at once when products, contracts or teams change.
  */
 import type { Duty, GameState, Person, Product, RoleId, TargetRef, TaskKind, Team } from "./types";
-import { COLORS, ticketRate } from "./products";
+import { ticketRate } from "./products";
 import { BACK_OFFICE, maxProducts, paceOn, targetKey } from "./work";
 import { opsNeedEffort } from "./reliability";
-import { uid, feed } from "./core";
+import { feed } from "./core";
 import { TOP_MGR, roleOf } from "./data/people";
 import { logCareer, mgrTitle } from "./people";
 import { clientPolicy } from "./contracts";
@@ -284,69 +284,6 @@ export function directorsFor(s: GameState, o: Org): Person[] {
   return s.people.filter(
     (p) => !p.founder && (p.role === "ceo" || (p.track === "mgr" && p.level >= 4 && deps[o.duty].includes(roleOf(p.role).d))),
   );
-}
-/** [M120] Does a team belong in this organization? Client teams in client work; others by their first duty (no duty = building). */
-export const orgFits = (o: Org, t: Team) =>
-  !t.sub &&
-  (o.duty === "clients"
-    ? t.focus === "clients"
-    : t.focus !== "clients" && (t.duties?.length ? t.duties[0] === o.duty : o.duty === "build"));
-/** [#302] Old saves: give a CPO / product managers their Product organization and Product discovery team. C-levels
- * stay out of teams; only non-C-level PMs move in. */
-export function ensureProductOrg(s: GameState): boolean {
-  const cpo =
-      s.people.find((p) => !p.founder && p.role === "pm" && p.track === "mgr" && p.level >= TOP_MGR && (!p.notice || p.notice > s.day)) ??
-      null,
-    pms = s.people.filter(
-      (p) => !p.founder && p.role === "pm" && !(p.track === "mgr" && p.level >= TOP_MGR) && (!p.notice || p.notice > s.day),
-    );
-  if (!cpo && !pms.length) return false;
-  let changed = false;
-  let org = (s.orgs ??= []).find((o) => o.duty === "product");
-  if (!org) {
-    org = { id: uid(s, "org"), name: "Product", duty: "product", teams: [], scope: "all" };
-    s.orgs.push(org);
-    changed = true;
-  }
-  const head =
-    cpo ??
-    pms.filter((p) => p.track === "mgr" && p.level >= 4).sort((a, b) => b.level - a.level || (b.lead ?? 0) - (a.lead ?? 0))[0] ??
-    null;
-  if (!org.director && head) {
-    org.director = head.id;
-    changed = true;
-  }
-  let team = s.teams.find((t) => t.duties?.includes("product"));
-  if (!team && pms.length) {
-    const ids = pms.map((p) => p.id);
-    for (const t of s.teams) {
-      const n = t.members.length;
-      t.members = t.members.filter((id) => !ids.includes(id));
-      if (t.members.length !== n) changed = true;
-    }
-    for (const p of pms) p.teamDay = s.day;
-    team = {
-      id: uid(s, "tm"),
-      name: "Product discovery",
-      color: COLORS[s.teams.length % COLORS.length],
-      members: ids,
-      alloc: [],
-      duties: ["product"],
-      scope: "chosen",
-      userNamed: true,
-    };
-    s.teams.push(team);
-    changed = true;
-  }
-  if (team && !org.teams.includes(team.id) && orgFits(org, team)) {
-    org.teams.push(team.id);
-    changed = true;
-  }
-  if (changed) {
-    applyOrg(s, org);
-    for (const j of s.jobs ?? []) if (j.role === "pm" && team && j.team !== team.id) j.team = team.id;
-  }
-  return changed;
 }
 
 /** [M120] A director names the teams after what they do ("AtlasBase squad", "Sproutly & Harbor support").
