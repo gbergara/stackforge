@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.159.2](https://github.com/gbergara/stackforge/compare/v0.159.1...v0.159.2) (2026-12-31)
+
+### 🐛 Fixes
+
+* **leadership:** re-checking the quarter's plan keeps the job posts it still needs (fixes [#403](https://github.com/gbergara/stackforge/issues/403)) ([e5ed04a](https://github.com/gbergara/stackforge/commit/e5ed04af1c84d8c9768757a112fec4102453713e))
+
 ## [0.159.1](https://github.com/gbergara/stackforge/compare/v0.159.0...v0.159.1) (2026-12-31)
 
 ### 🐛 Fixes
