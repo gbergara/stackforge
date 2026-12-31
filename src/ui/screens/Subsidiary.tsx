@@ -1,32 +1,13 @@
 // [#335] [#350] An outsourcing company of the group, shown as the company it is: its office, clients, people and money.
 import { say } from "../../i18n/messages";
-import { salePrice } from "../../engine/acquisitions";
 import { useState, type ReactNode } from "react";
 import { fmt$, shortDate, type GameState, type Offer, type Team } from "../../engine";
 import { MONTHS } from "../../engine/core";
-import {
-  isOutsourcingSub,
-  outsourcingCapacity,
-  outsourcingClients,
-  outsourcingMonths,
-  outsourcingStats,
-  spinOutPlan,
-  type ArmState,
-  type OutsourceSub,
-} from "../../engine/outsourcing";
+import { armOf, spinOuts, type ArmState } from "../../engine/group";
+import { isOutsourcingSub, type OutsourceSub } from "../../engine/outsourcing";
 import { agreementsOf, type Agreement, type StaffRequest, type Stance } from "../../engine/placements";
-import {
-  STAFF_ROLES,
-  STANCES,
-  UTIL_TARGET,
-  armRep,
-  candidatesFor,
-  directorOf,
-  directorSkill,
-  renewChance,
-  rosterOf,
-} from "../../engine/staffing";
-import { contractPct, contractShare, gigPayFor, offerEta, teamMeetsBar } from "../../engine/contracts";
+import { STANCES } from "../../engine/staffing";
+import { fitOf, jobQuote, jobView, offerView } from "../../engine/clientWork";
 import { roleOf } from "../../engine/data/people";
 import { cityById } from "../../engine/data/offices";
 import { tr, tx } from "../../i18n";
@@ -40,6 +21,7 @@ import { dispatch } from "../store";
 
 type ArmTab = "hq" | "clients" | "people" | "money";
 const money = (v: number) => fmt$(Math.round(v));
+const personOf = (s: GameState, id: string | null) => s.people.find((p) => p.id === id);
 const people = (n: number) => (n === 1 ? tr("1 person") : tr("{{n}} people", { n }));
 const daysLeft = (n: number) => (n === 1 ? tr("1 day left") : tr("{{n}} days left", { n: Math.max(0, n) }));
 const tone = (v: number, good: number, ok: number) => (v >= good ? "good" : v >= ok ? "warn" : "bad");
@@ -53,22 +35,19 @@ const STATE: Record<ArmState, { l: string; k: string }> = {
 export const armLabels = () => [tr("At a client"), tr("On a project"), tr("On the bench"), tr("Runs the company"), tr("Support staff")];
 
 /** Share of time billed, with the mark a healthy firm reaches. */
-function UtilBar({ v }: { v: number | null }) {
+function UtilBar({ v, healthy }: { v: number | null; healthy: number }) {
   const p = Math.round((v ?? 0) * 100);
   return (
     <div className="utilbar">
-      <Bar v={p} c={v == null ? undefined : `var(--${tone(v, UTIL_TARGET - 0.05, 0.5)})`} />
-      <i className="utilmark" style={{ left: `${UTIL_TARGET * 100}%` }} aria-hidden="true" />
+      <Bar v={p} c={v == null ? undefined : `var(--${tone(v, healthy - 0.05, 0.5)})`} />
+      <i className="utilmark" style={{ left: `${healthy * 100}%` }} aria-hidden="true" />
     </div>
   );
 }
 
 function Settings({ s, x, close }: { s: GameState; x: OutsourceSub; close: () => void }) {
   const [name, setName] = useState(x.name);
-  const placed = new Set(agreementsOf(x).flatMap((a) => a.people)),
-    heads = rosterOf(s, x)
-      .filter((p) => !placed.has(p.id) && !p.notice)
-      .sort((a, b) => directorSkill(b) - directorSkill(a));
+  const { managers, director } = armOf(s, x.id);
   const clash = name.trim() !== x.name && dupName(s, x, name);
   return (
     <CardModal title={tr("Company settings")} close={close}>
@@ -112,14 +91,17 @@ function Settings({ s, x, close }: { s: GameState; x: OutsourceSub; close: () =>
             {tr("Spends half their time finding clients and isn't rented out. Leadership and business skills count the same.")}
           </span>
           <div className="armpick">
-            <button type="button" aria-pressed={!directorOf(s, x)} onClick={() => dispatch({ t: "armSet", id: x.id, md: "" })}>
+            <button type="button" aria-pressed={!director} onClick={() => dispatch({ t: "armSet", id: x.id, md: "" })}>
               {tr("Nobody")}
             </button>
-            {heads.slice(0, 8).map((p) => (
-              <button key={p.id} type="button" aria-pressed={x.md === p.id} onClick={() => dispatch({ t: "armSet", id: x.id, md: p.id })}>
-                <Av p={p} plain /> <span>{p.name}</span> <b className="num">{Math.round(directorSkill(p))}</b>
-              </button>
-            ))}
+            {managers.slice(0, 8).map((m) => {
+              const p = personOf(s, m.id)!;
+              return (
+                <button key={p.id} type="button" aria-pressed={x.md === p.id} onClick={() => dispatch({ t: "armSet", id: x.id, md: p.id })}>
+                  <Av p={p} plain /> <span>{p.name}</span> <b className="num">{Math.round(m.skill)}</b>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -133,10 +115,10 @@ const dupName = (s: GameState, x: OutsourceSub, name: string) => {
 
 /** A client asking for people: who you'd send, and yes or no. */
 function RequestCard({ s, x, q }: { s: GameState; x: OutsourceSub; q: StaffRequest }) {
-  const can = candidatesFor(s, x, q),
-    best = can.filter((c) => !c.onProject).slice(0, q.seats);
+  const can = armOf(s, x.id).asks.find((r) => r.id === q.id)?.free ?? [],
+    best = can.filter((c) => !c.busy).slice(0, q.seats);
   const [own, setOwn] = useState<string[] | null>(null);
-  const pick = (own ?? best.map((c) => c.p.id)).filter((id) => can.some((c) => c.p.id === id)),
+  const pick = (own ?? best.map((c) => c.id)).filter((id) => can.some((c) => c.id === id)),
     total = q.rate * q.seats * q.term * 21;
   return (
     <article className="armcard" data-request={q.id}>
@@ -158,17 +140,18 @@ function RequestCard({ s, x, q }: { s: GameState; x: OutsourceSub; q: StaffReque
       {can.length ? (
         <div className="armpick" role="group" aria-label={tr("Who goes to {{client}}", { client: q.client })}>
           {can.slice(0, 8).map((c) => {
-            const on = pick.includes(c.p.id);
+            const on = pick.includes(c.id),
+              p = personOf(s, c.id)!;
             return (
               <button
-                key={c.p.id}
+                key={c.id}
                 type="button"
                 aria-pressed={on}
                 disabled={!on && pick.length >= q.seats}
-                onClick={() => setOwn(on ? pick.filter((id) => id !== c.p.id) : [...pick, c.p.id])}
+                onClick={() => setOwn(on ? pick.filter((id) => id !== c.id) : [...pick, c.id])}
               >
-                <Av p={c.p} plain /> <span>{c.p.name}</span> <b className="num">{Math.round(c.fit)}</b>
-                {c.onProject && <small>{tr("needed on a project")}</small>}
+                <Av p={p} plain /> <span>{p.name}</span> <b className="num">{Math.round(c.fit)}</b>
+                {c.busy && <small>{tr("needed on a project")}</small>}
               </button>
             );
           })}
@@ -203,9 +186,11 @@ function AgreementCard({ s, x, a }: { s: GameState; x: OutsourceSub; a: Agreemen
   const [armed, setArmed] = useState(false),
     [filling, setFilling] = useState(false);
   const open = a.seats - a.people.length,
-    can = open > 0 ? candidatesFor(s, x, a) : [],
+    arm = armOf(s, x.id),
+    at = arm.deals.findIndex((d) => d.id === a.id),
+    can = open > 0 ? (arm.deals[at]?.free ?? []) : [],
     left = a.end - s.day,
-    renew = Math.round(renewChance(a) * 100);
+    renew = Math.round((arm.renews[at] ?? 0) * 100);
   return (
     <article className="armcard" data-agreement={a.id}>
       <div className="row between" style={{ gap: 8, alignItems: "flex-start" }}>
@@ -249,19 +234,22 @@ function AgreementCard({ s, x, a }: { s: GameState; x: OutsourceSub; a: Agreemen
       </div>
       {filling && can.length > 0 && (
         <div className="armpick" role="group" aria-label={tr("Who goes to {{client}}", { client: a.client })}>
-          {can.slice(0, 8).map((c) => (
-            <button
-              key={c.p.id}
-              type="button"
-              onClick={() => {
-                dispatch({ t: "armSeat", id: x.id, deal: a.id, person: c.p.id, on: true });
-                setFilling(false);
-              }}
-            >
-              <Av p={c.p} plain /> <span>{c.p.name}</span> <b className="num">{Math.round(c.fit)}</b>
-              {c.onProject && <small>{tr("needed on a project")}</small>}
-            </button>
-          ))}
+          {can.slice(0, 8).map((c) => {
+            const p = personOf(s, c.id)!;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => {
+                  dispatch({ t: "armSeat", id: x.id, deal: a.id, person: c.id, on: true });
+                  setFilling(false);
+                }}
+              >
+                <Av p={p} plain /> <span>{p.name}</span> <b className="num">{Math.round(c.fit)}</b>
+                {c.busy && <small>{tr("needed on a project")}</small>}
+              </button>
+            );
+          })}
         </div>
       )}
       <div className="armmeters small">
@@ -291,8 +279,8 @@ function AgreementCard({ s, x, a }: { s: GameState; x: OutsourceSub; a: Agreemen
 function OfferRow({ s, o, teams }: { s: GameState; o: Offer; teams: Team[] }) {
   const [team, setTeam] = useState(teams[0]?.id ?? "");
   const chosen = teams.find((t) => t.id === team) ?? teams[0],
-    ok = !!chosen && teamMeetsBar(s, chosen.id, o).ok,
-    eta = chosen ? Math.round(offerEta(s, o, chosen.id, 1)) : 0,
+    ok = !!chosen && fitOf(s, o.id, chosen.id).ok,
+    eta = chosen ? (jobQuote(s, o.id, chosen.id, 1)?.days ?? 0) : 0,
     late = ok && eta > o.dl;
   return (
     <div className="suboffer row between" data-offer={o.id} style={{ gap: 8, flexWrap: "wrap" }}>
@@ -302,7 +290,7 @@ function OfferRow({ s, o, teams }: { s: GameState; o: Offer; teams: Team[] }) {
         {late && <div className="tiny warn">{tr("This team would need about {{n}} days: it would be late.", { n: eta })}</div>}
       </div>
       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-        <b className="num">{fmt$(gigPayFor(s, o))}</b>
+        <b className="num">{fmt$(offerView(s, o.id).pay)}</b>
         {teams.length > 1 && (
           <TeamPicker
             s={s}
@@ -334,7 +322,7 @@ function Projects({ s, x, teams }: { s: GameState; x: OutsourceSub; teams: Team[
   return (
     <>
       {jobs.map((c) => {
-        const t = teams.find((v) => v.id === contractShare(s, c)?.team),
+        const t = teams.find((v) => v.id === jobView(s, c.id).team),
           left = c.dl - (s.day - c.start);
         return (
           <div key={c.id} className="subcontract">
@@ -342,7 +330,7 @@ function Projects({ s, x, teams }: { s: GameState; x: OutsourceSub; teams: Team[
               <b>{tx(c.title)}</b>
               <b className="num">{fmt$(c.pay)}</b>
             </div>
-            <Bar v={contractPct(c)} />
+            <Bar v={jobView(s, c.id).pct} />
             <div className="row between tiny mute">
               <span>{t ? tr("{{client}} · {{team}}", { client: c.client, team: tx(t.name) }) : c.client}</span>
               <span className={left < 0 ? "bad" : left <= 7 ? "warn" : ""}>
@@ -383,26 +371,25 @@ export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (scr
         </button>
       </div>
     );
-  const st = outsourcingStats(s, x),
-    price = salePrice(s, x),
-    cap = outsourcingCapacity(s, x),
+  const st = armOf(s, x.id),
+    teams = s.teams.filter((t) => t.sub === x.id),
     deals = agreementsOf(x),
     reqs = x.requests ?? [],
-    md = directorOf(s, x),
-    rep = Math.round(armRep(s, x)),
-    util = cap.utilization,
-    fits = reqs.filter((q) => candidatesFor(s, x, q).length > 0),
+    md = personOf(s, st.director),
+    fits = st.asks.filter((q) => q.free.length > 0),
     seats = deals.reduce((a, d) => a + d.seats - d.people.length, 0),
     ending = deals.filter((d) => d.end - s.day <= 30),
     city = cityById(x.city ?? ""),
-    editingTeam = st.teams.find((t) => t.id === editing);
+    editingTeam = teams.find((t) => t.id === editing);
   // the office where most of its people sit
   const desks = new Map<string, number>();
-  for (const v of cap.people)
-    if (v.p.mode !== "remote" && v.state !== "client") {
-      const o = v.p.office ?? s.hq;
+  for (const v of st.people) {
+    const p = personOf(s, v.id)!;
+    if (p.mode !== "remote" && v.state !== "client") {
+      const o = p.office ?? s.hq;
       if (o) desks.set(o, (desks.get(o) ?? 0) + 1);
     }
+  }
   const office = [...desks].sort((a, b) => b[1] - a[1])[0]?.[0];
   const todos: Todo[] = [];
   if (x.ready != null && x.ready > s.day)
@@ -433,11 +420,11 @@ export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (scr
       btn: tr("Fill them"),
       go: () => setTab("clients"),
     });
-  if (cap.bench > 0)
+  if (st.bench > 0)
     todos.push({
       id: "bench",
       k: "warn",
-      text: tr("{{who}} waiting for work, at {{v0}} a month.", { who: people(cap.bench), v0: money(cap.benchCost) }),
+      text: tr("{{who}} waiting for work, at {{v0}} a month.", { who: people(st.bench), v0: money(st.benchCost) }),
       btn: tr("See who"),
       go: () => setTab("people"),
     });
@@ -552,12 +539,12 @@ export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (scr
             <div className="ktiles armkpis">
               {kpi(
                 tr("Time billed"),
-                util == null ? "—" : `${Math.round(util * 100)}%`,
+                st.billed == null ? "—" : `${Math.round(st.billed * 100)}%`,
                 <>
-                  <UtilBar v={util} />
+                  <UtilBar v={st.billed} healthy={st.healthy} />
                   {tr("healthy: 75%")}
                 </>,
-                util == null ? "" : tone(util, UTIL_TARGET - 0.05, 0.5),
+                st.billed == null ? "" : tone(st.billed, st.healthy - 0.05, 0.5),
               )}
               {kpi(
                 tr("Profit/mo"),
@@ -569,9 +556,9 @@ export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (scr
               )}
               {kpi(
                 tr("Reputation"),
-                `${rep}/100`,
+                `${st.rep}/100`,
                 <>
-                  <Bar v={rep} />
+                  <Bar v={st.rep} />
                   {tr("more clients ask as it grows")}
                 </>,
               )}
@@ -599,12 +586,12 @@ export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (scr
           </div>
         </div>
       )}
-      {tab === "clients" && <Clients s={s} x={x} teams={st.teams} />}
+      {tab === "clients" && <Clients s={s} x={x} teams={teams} />}
       {tab === "people" && (
         <div className="stack" style={{ gap: 12, marginTop: 12 }}>
           <div className="armstates">
             {(["client", "project", "bench", "lead", "other"] as ArmState[]).map((k) => {
-              const list = cap.people.filter((v) => v.state === k);
+              const list = st.people.filter((v) => v.state === k);
               if (!list.length && k !== "bench") return null;
               return (
                 <section key={k} className="card stack" style={{ gap: 6 }} data-arm-state={k}>
@@ -612,32 +599,35 @@ export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (scr
                     <h2>{tx(STATE[k].l)}</h2>
                     <Pill k={STATE[k].k}>{list.length}</Pill>
                   </div>
-                  {list.map((v) => (
-                    <div key={v.p.id} className="row small armperson">
-                      <Av p={v.p} />
-                      <span>
-                        <b>{v.p.name}</b>
-                        <small className="mute">{v.on || tx(roleOf(v.p.role).l)}</small>
-                      </span>
-                      <span className="num mute">{tr("{{v0}}/mo", { v0: money(v.cost) })}</span>
-                    </div>
-                  ))}
+                  {list.map((v) => {
+                    const p = personOf(s, v.id)!;
+                    return (
+                      <div key={v.id} className="row small armperson">
+                        <Av p={p} />
+                        <span>
+                          <b>{p.name}</b>
+                          <small className="mute">{v.on.join(", ") || tx(roleOf(p.role).l)}</small>
+                        </span>
+                        <span className="num mute">{tr("{{v0}}/mo", { v0: money(v.cost) })}</span>
+                      </div>
+                    );
+                  })}
                   {!list.length && <span className="small good">{tr("Nobody: everyone has work.")}</span>}
                 </section>
               );
             })}
           </div>
-          <TeamsSection s={s} x={x} teams={st.teams} edit={setEditing} moveTeam={moveTeam} setMoveTeam={setMoveTeam} />
+          <TeamsSection s={s} x={x} teams={teams} edit={setEditing} moveTeam={moveTeam} setMoveTeam={setMoveTeam} />
           <section className="card row between" style={{ gap: 10, flexWrap: "wrap" }}>
             <span className="small">
-              {price > 0 ? (
+              {st.price > 0 ? (
                 <>
-                  <b>{tr("A buyer would pay {{v0}}", { v0: money(price) })}</b>
+                  <b>{tr("A buyer would pay {{v0}}", { v0: money(st.price) })}</b>
                   <br />
                   <span className="mute">
                     {tr(
                       "Its {{n}} people, teams, agreements and unfinished work go with it, and everyone keeps their contract. Invoices already sent ({{v0}}) are still paid to you.",
-                      { n: st.members.filter((p) => !p.founder).length, v0: money(st.owed) },
+                      { n: st.heads - (teams.some((t) => t.members.some((id) => personOf(s, id)?.founder)) ? 1 : 0), v0: money(st.owed) },
                     )}
                   </span>
                 </>
@@ -645,7 +635,7 @@ export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (scr
                 <span className="mute">{tr("Nobody would pay for it yet: it needs a record of paid work.")}</span>
               )}
             </span>
-            {price > 0 && (
+            {st.price > 0 && (
               <button
                 type="button"
                 className={"btn sm " + (selling ? "danger" : "ghost")}
@@ -693,13 +683,12 @@ export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (scr
 function Clients({ s, x, teams }: { s: GameState; x: OutsourceSub; teams: Team[] }) {
   const deals = agreementsOf(x),
     reqs = x.requests ?? [],
-    cust = outsourcingClients(s, x),
-    top = cust.rows[0],
-    doable = s.offers.filter((o) => teams.some((t) => teamMeetsBar(s, t.id, o).ok)),
-    roles = rosterOf(s, x).some((p) => STAFF_ROLES[p.role]);
+    { clients, rents } = armOf(s, x.id),
+    top = clients[0],
+    doable = s.offers.filter((o) => teams.some((t) => fitOf(s, o.id, t.id).ok));
   return (
     <div className="stack" style={{ gap: 12, marginTop: 12 }}>
-      {top && top.share > 0.5 && cust.rows.length > 1 && (
+      {top && top.share > 0.5 && clients.length > 1 && (
         <div className="callout warn small">
           {tr("{{name}} pays {{p}}% of the income. If they leave, most of it goes too.", {
             name: top.name,
@@ -717,7 +706,7 @@ function Clients({ s, x, teams }: { s: GameState; x: OutsourceSub; teams: Team[]
           </div>
         ) : (
           <p className="small mute">
-            {roles
+            {rents
               ? tr("Nobody right now. Reputation, a director, salespeople and a lower price bring more.")
               : tr("Clients rent developers, designers, testers and ops people. Hire some first.")}
           </p>
@@ -749,7 +738,7 @@ function Clients({ s, x, teams }: { s: GameState; x: OutsourceSub; teams: Team[]
           )}
         </section>
       </div>
-      {cust.rows.length > 0 && (
+      {clients.length > 0 && (
         <section className="card stack" style={{ gap: 8 }}>
           <h2>{tr("Client list")}</h2>
           <div className="scroll" style={{ overflowX: "auto" }}>
@@ -767,7 +756,7 @@ function Clients({ s, x, teams }: { s: GameState; x: OutsourceSub; teams: Team[]
                 </tr>
               </thead>
               <tbody>
-                {cust.rows.slice(0, 20).map((c) => (
+                {clients.slice(0, 20).map((c) => (
                   <tr key={c.name} data-customer={c.name}>
                     <td>
                       <b>
@@ -813,7 +802,8 @@ function TeamsSection({
   moveTeam: string;
   setMoveTeam: (id: string) => void;
 }) {
-  const options = s.teams.filter((t) => !t.sub && spinOutPlan(s, t.id).ok),
+  const free = spinOuts(s).filter((v) => !v.error),
+    options = s.teams.filter((t) => free.some((v) => v.team === t.id)),
     chosen = options.find((t) => t.id === moveTeam) ?? options[0],
     ids = new Set(teams.map((t) => t.id)),
     jobs = s.jobs.filter((j) => ids.has(j.team));
@@ -867,8 +857,8 @@ function TeamsSection({
 }
 
 function Money({ s, x }: { s: GameState; x: OutsourceSub }) {
-  const st = outsourcingStats(s, x),
-    hist = outsourcingMonths(s, x, 12),
+  const st = armOf(s, x.id),
+    hist = st.history,
     lab = (h: { y: number; m: number }) => `${tr(MONTHS[h.m])} ${String(h.y).slice(2)}`,
     inv = s.receivables.filter((r) => r.sub === x.id).sort((a, b) => a.due - b.due),
     line = (l: string, v: number, strong = false, c = "") => (
@@ -886,15 +876,10 @@ function Money({ s, x }: { s: GameState; x: OutsourceSub }) {
             <span className="tiny mute">{tr("a month")}</span>
           </div>
           {line(tr("Paid by clients, on average"), st.monthlyRevenue)}
-          {line(tr("Salaries and social security"), -st.monthlyPayroll)}
-          {line(tr("Its share of the office"), -st.monthlyOffice)}
-          {line(tr("Accountant and company filings"), -st.monthlyEntity)}
-          {line(
-            tr("Profit/mo at today's cost"),
-            st.monthlyRevenue - st.monthlyCost,
-            true,
-            st.monthlyRevenue >= st.monthlyCost ? "good" : "bad",
-          )}
+          {line(tr("Salaries and social security"), -st.payroll)}
+          {line(tr("Its share of the office"), -st.office)}
+          {line(tr("Accountant and company filings"), -st.entity)}
+          {line(tr("Profit/mo at today's cost"), st.monthlyRevenue - st.cost, true, st.monthlyRevenue >= st.cost ? "good" : "bad")}
           <span className="tiny mute">
             {st.months < 12
               ? tr("Income counts the {{n}} months since it was founded. Clients pay about a month after the work.", {

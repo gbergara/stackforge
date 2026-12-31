@@ -88,13 +88,6 @@ function hungarianRows(C: ArrayLike<number>[]): number[] {
 /** [M19] Annuity: fixed payment that repays P over n periods at rate r per period. */
 export const annuity = (P: number, r: number, n: number) => (n <= 0 ? P : r > 0 ? (P * r) / (1 - Math.pow(1 + r, -n)) : P / n);
 
-/**
- * [M22] ADBUDG response curve (Little 1970): response to effort x with diminishing returns.
- * R(x) = lo + (hi − lo) · x^c / (d + x^c). c > 1 gives an S-shape, c ≤ 1 a concave curve.
- */
-export const adbudg = (x: number, lo: number, hi: number, c: number, d: number) =>
-  lo + ((hi - lo) * Math.pow(Math.max(0, x), c)) / (d + Math.pow(Math.max(0, x), c));
-
 /** [M24] Kano decay: a feature's delight fades toward "expected" with half-life h (days). */
 export const kanoDelight = (ageDays: number, halfLife: number) => Math.pow(0.5, ageDays / halfLife);
 

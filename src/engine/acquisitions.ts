@@ -7,13 +7,7 @@
 // 70–90% fail to meet expectations). Growth then follows Gibrat (proportionate random growth with momentum).
 // Goodwill is amortised over 10 years (Spain's PGC since 2016).
 import type { Agreement, StaffRequest, Stance } from "./placements";
-import type { GameState } from "./types";
-import { severance } from "./labour";
-import { dateOf } from "./core";
-import { psMultiple } from "./ranking";
-import { clamp } from "./models";
 import type { TargetProduct } from "./dealProducts";
-import { isOutsourcingSub, outsourcingStats } from "./outsourcing";
 
 export interface Deal {
   id: string;
@@ -85,58 +79,3 @@ export interface Sub {
   /** [#266] the day its registration in a new country is complete */
   ready?: number;
 }
-
-/** Enterprise value: revenue × EV/Sales of the era × growth factor; profitable firms are worth more. */
-export function worth(s: GameState, rev: number, g: number, margin: number) {
-  const d = dateOf(s),
-    m = psMultiple(d.getFullYear() + d.getMonth() / 12);
-  return rev * m * clamp(1 + 2.5 * g, 0.5, 3) * clamp(0.6 + 2 * margin, 0.3, 1.4);
-}
-/** [#350] A services firm sells people's time, so it is worth far less than a software firm of the same size: EV/Sales
- * 1.48 for computer services (Damodaran, January 2026), never above the era's software multiple. */
-export const SERVICES_EV_SALES = 1.48;
-export function servicesWorth(s: GameState, rev: number, g: number, margin: number) {
-  const d = dateOf(s);
-  // growth moves the price of a services firm less: it has to hire for every euro it adds
-  return (
-    worth(s, rev, clamp(g, -0.2, 0.2), margin) *
-    Math.min(1, SERVICES_EV_SALES / Math.max(0.01, psMultiple(d.getFullYear() + d.getMonth() / 12)))
-  );
-}
-export const PREMIUM = 0.3;
-export const ddCost = (d: Deal) => Math.max(5000, Math.round((d.price * 0.01) / 100) * 100);
-export const subValue = (s: GameState, x: Sub) => {
-  if (isOutsourcingSub(x)) {
-    const st = outsourcingStats(s, x);
-    return servicesWorth(s, st.revenue, st.growth, st.margin);
-  }
-  return worth(s, x.rev, x.g, x.margin);
-};
-/** What a buyer pays you today: its worth less a tenth, no control premium for you. */
-export const salePrice = (s: GameState, x: Sub) => Math.max(0, Math.round((subValue(s, x) * 0.9) / 1000) * 1000);
-
-// ── [#81] Cutting a subsidiary's staff ────────────────────────────────────────────────────────────────────────────
-// Staff are about 70% of a software firm's costs (personnel share of opex in SaaS benchmarks, e.g. KeyBanc Capital
-// Markets SaaS Survey). Output follows a Cobb-Douglas production function with a labour elasticity of 0.75 (Cobb &
-// Douglas 1928, "A Theory of Production"): revenue × (kept share)^0.75. Costs: the staff part falls with the people,
-// the rest with revenue. Severance is the law where they work, for someone at the firm's average pay with its average
-// tenure (taken as 3 years); a transfer of undertaking keeps their tenure (EU Directive 2001/23/EC; Spain ET art. 44).
-export const STAFF_SHARE = 0.7;
-export const LABOUR_ELASTICITY = 0.75;
-const avgPay = (x: Sub) => (x.rev * (1 - x.margin) * STAFF_SHARE) / Math.max(1, x.heads) / 12;
-/** what letting n of a subsidiary's people go costs and does */
-export function trimPlan(s: GameState, x: Sub, n: number) {
-  n = Math.max(0, Math.min(x.heads - 1, Math.round(n)));
-  const k = (x.heads - n) / x.heads,
-    one = severance(s, x.cc ?? "ES", avgPay(x), 3).amt,
-    rev = x.rev * Math.pow(k, LABOUR_ELASTICITY),
-    cost = x.rev * (1 - x.margin) * (STAFF_SHARE * k + (1 - STAFF_SHARE) * (rev / Math.max(1, x.rev)));
-  return { n, cost: Math.round(one * n), rev, margin: clamp(1 - cost / Math.max(1, rev), -0.5, 0.6), k };
-}
-
-// ── [M118] Merging an acquired company in: its products become yours, its people join you ─────────────────────────
-// Post-acquisition reality: acquired staff leave at roughly twice the normal rate in the first years (Ranft & Lord 2000;
-// Kapoor & Lim 2007, AMJ: acquired inventors' turnover and productivity) and the first months are rough (uncertainty,
-// new processes), so merged people start at lower morale. Large firms are run as subsidiaries: merging hundreds of
-// people at once is beyond a small company.
-export const MERGE_MAX = 60;

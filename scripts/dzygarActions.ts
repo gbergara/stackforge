@@ -32,7 +32,7 @@ import { lendersNow } from "../src/engine/finance";
 import { usedPCs } from "../src/engine/gear";
 import { EXCHANGES } from "../src/engine/market";
 import { PROVIDERS } from "../src/engine/employment";
-import { spinLocations } from "../src/engine/outsourcing";
+import { spinOuts } from "../src/engine/group";
 import { banksNow } from "../src/engine/banks";
 import { openable } from "../src/engine/accounts";
 import type { Rng } from "../src/engine/rng";
@@ -1272,7 +1272,7 @@ export const ACTIONS: Record<string, Make> = {
   },
   spinOut: (s, r) => {
     const t = clientTeam(s, r),
-      at = spinLocations(s, t.id);
+      at = spinOuts(s).find((x) => x.team === t.id)?.places ?? [];
     return {
       t: "spinOut",
       team: r.chance(0.03) ? "gone" : t.id,

@@ -25,7 +25,6 @@ import { dispatch } from "./store";
 import { RaiseButton } from "./RaiseButton";
 import { ToolOptions } from "./ToolOptions";
 import { techRank } from "../engine/data/roleTools";
-import { techLevel } from "../engine/work";
 import { gearById } from "../engine/data/gear";
 import { gearOutput } from "../engine/gear";
 import { HOMES, carById } from "../engine/data/life";
@@ -272,10 +271,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
   const t = teamOf(s, p.id),
     x = personCard(s, p.id),
     { perf, next: bar } = x;
-  const techs = Object.keys({ ...Object.fromEntries(p.techs.map((x) => [x, 1])), ...p.tp })
-    .map((k) => [k, techLevel(p, k)] as [string, number])
-    .filter((x) => x[1] > 0)
-    .sort((a, b) => b[1] - a[1]);
+  const techs = x.techs;
   const g = p.gear,
     rec = Object.entries(p.rec)
       .filter(([, v]) => v > 0.5)

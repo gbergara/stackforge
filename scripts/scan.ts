@@ -3,7 +3,7 @@ import { league, fmtRev, fmtRank, STAGES } from "../src/engine/ranking";
 import { shares } from "../src/engine/rivals";
 // Bug sweep: long headless games checking the whole state for NaN/Infinity, negatives and broken references.
 import type { GameState } from "../src/engine";
-import { gigPayFor, teamMeetsBar } from "../src/engine/contracts";
+import { fitOf, offerView } from "../src/engine/clientWork";
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
 const ROLES = ["backend", "frontend", "support", "marketer", "sales", "ops", "designer", "fullstack"] as const;
 
@@ -84,7 +84,7 @@ for (const seed of process.argv[2] ? process.argv[2].split(",").map(Number) : [1
   for (let d = 0; d < +(process.argv[3] || 8) * 365; d++) {
     const ct = s.teams[1]?.id ?? "t0";
     if (s.contracts.length < 2) {
-      const ok = s.offers.filter((o) => teamMeetsBar(s, ct, o).ok).sort((a, b) => gigPayFor(s, b) - gigPayFor(s, a))[0];
+      const ok = s.offers.filter((o) => fitOf(s, o.id, ct).ok).sort((a, b) => offerView(s, b.id).pay - offerView(s, a.id).pay)[0];
       if (ok) act(s, { t: "takeOffer", id: ok.id, team: ct, share: 1 });
     }
     if (built < 3 && s.day > built * 300) {

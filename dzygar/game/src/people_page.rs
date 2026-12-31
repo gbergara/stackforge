@@ -9,7 +9,7 @@ use crate::careers::{
     probation_days, promotion_case, quit_chance, seat_taken, standings, top_level, turned_down,
     wanted_pay,
 };
-use crate::crew::{Roster, is_c_level, is_founder, role_of};
+use crate::crew::{Roster, is_c_level, is_founder, role_of, tech_level};
 use crate::data::schedule_days;
 use crate::fatigue::{Day, TAU, work_country};
 use crate::feed::{Value, join, msg};
@@ -220,6 +220,8 @@ pub struct Card {
     can_lead: bool,
     severance: Severance,
     morale: Morale,
+    /// the tools they know, best first, out of 100
+    techs: Vec<(String, f64)>,
 }
 pub fn card(s: &GameState, id: &str) -> Option<Card> {
     let i = s.people.iter().position(|p| p.id == id)?;
@@ -274,8 +276,17 @@ pub fn card(s: &GameState, id: &str) -> Option<Card> {
             target: morale::target(s, &team, i),
             parts: morale::parts(s, &team, i).into_iter().map(part).collect(),
         },
+        techs: tools(p),
         row,
     })
+}
+fn tools(p: &Person) -> Vec<(String, f64)> {
+    let more = p.tp.keys().filter(|t| !p.techs.contains(*t));
+    let all = p.techs.iter().chain(more);
+    let mut out: Vec<_> = all.map(|t| (t.clone(), tech_level(p, t))).collect();
+    out.retain(|x| x.1 > 0.0);
+    out.sort_by(|a, b| b.1.total_cmp(&a.1));
+    out
 }
 /// Why a part of someone's morale is what it is.
 fn tip(s: &GameState, p: &Person, part: &str) -> Option<FeedMessage> {

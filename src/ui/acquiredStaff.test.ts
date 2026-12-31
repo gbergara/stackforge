@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { engOf, hasEntity, workCountry } from "../engine/ledger";
 
 import { personCard, staffRow } from "../engine/people";
-import { trimPlan } from "../engine/acquisitions";
+import { trimPlan } from "../engine/group";
 import { Subsidiaries } from "./screens/Acquire";
 
 function owner() {
@@ -101,7 +101,7 @@ describe("[#81] acquisitions: people and offices", () => {
   it("cutting a subsidiary's staff pays severance and lowers revenue less than costs", () => {
     const s = owner(),
       x = s.subs![0],
-      plan = trimPlan(s, x, 3);
+      plan = trimPlan(s, x.id, 3);
     expect(plan.cost).toBeGreaterThan(0);
     expect(plan.rev).toBeLessThan(x.rev);
     expect(plan.margin).toBeGreaterThan(x.margin);

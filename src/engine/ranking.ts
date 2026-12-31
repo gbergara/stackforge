@@ -76,17 +76,6 @@ export const league = (s: GameState) => ask<League>(s, { q: "league" });
 export const ranking = (s: GameState) => league(s).rows;
 /** The place in the world of a yearly revenue. */
 export const rankAtRev = (s: GameState, revenue: number) => ask<number>(s, { q: "rankAt", revenue });
-
-const lerp = (t: [number, number][], y: number) => {
-  if (y <= t[0][0]) return t[0][1];
-  for (let i = 1; i < t.length; i++)
-    if (y < t[i][0]) {
-      const [a, va] = t[i - 1],
-        [b, vb] = t[i];
-      return va + (vb - va) * ((y - a) / (b - a));
-    }
-  return t[t.length - 1][1];
-};
 /** Software EV/Sales by era (Damodaran): the dot-com bubble, its crash, 2008, the cheap-money peak of 2021. */
 export const SECTOR_MULT: [number, number][] = [
   [1998, 6],
@@ -106,7 +95,6 @@ export const SECTOR_MULT: [number, number][] = [
   [2022, 6],
   [2024, 7],
 ];
-export const psMultiple = (yf: number) => lerp(SECTOR_MULT, yf);
 export const fmtRev = (v: number) =>
   v >= 1e9 ? fmtMoney(v / 1e9, v >= 1e11 ? 0 : 1, "B") : v >= 1e6 ? fmtMoney(v / 1e6, 1, "M") : fmt$(Math.round(v));
 export const fmtRank = (k: number) => `#${Math.round(k).toLocaleString(numLoc())}`;

@@ -2,16 +2,9 @@
 import { useState } from "react";
 import { fmt$, type GameState } from "../engine";
 import type { Sub } from "../engine/acquisitions";
-import {
-  defaultOutsourcingName,
-  isClientDeliveryTeam,
-  outsourcingCapacity,
-  outsourcingStats,
-  outsourcingSubs,
-  spinLocations,
-  spinOutPlan,
-} from "../engine/outsourcing";
-import { UTIL_TARGET } from "../engine/staffing";
+import { armOf, spinOuts } from "../engine/group";
+import { defaultOutsourcingName, outsourcingSubs } from "../engine/outsourcing";
+import { say } from "../i18n/messages";
 import { tr, tx } from "../i18n";
 import { ArmLogo, armColor } from "./ArmLogo";
 import { Flag } from "./face";
@@ -24,8 +17,7 @@ import { CNAME } from "../engine/data/people";
 const people = (n: number) => (n === 1 ? tr("1 person") : tr("{{n}} people", { n }));
 
 function SubCard({ s, x }: { s: GameState; x: Sub }) {
-  const st = outsourcingStats(s, x),
-    cap = outsourcingCapacity(s, x),
+  const st = armOf(s, x.id),
     asks = x.requests?.length ?? 0,
     city = cityById(x.city ?? "");
   return (
@@ -38,7 +30,7 @@ function SubCard({ s, x }: { s: GameState; x: Sub }) {
         </span>
         <span className="row" style={{ gap: 4, flexWrap: "wrap" }}>
           {asks > 0 && <Pill k="info">{tr("Clients asking: {{n}}", { n: asks })}</Pill>}
-          {cap.bench > 0 && <Pill k="warn">{tr("On the bench: {{n}}", { n: cap.bench })}</Pill>}
+          {st.bench > 0 && <Pill k="warn">{tr("On the bench: {{n}}", { n: st.bench })}</Pill>}
         </span>
       </div>
       <dl className="armfacts small">
@@ -52,8 +44,8 @@ function SubCard({ s, x }: { s: GameState; x: Sub }) {
         </div>
         <div>
           <dt>{tr("Time billed")}</dt>
-          <dd className={"num " + (cap.utilization == null ? "" : cap.utilization >= UTIL_TARGET - 0.05 ? "good" : "warn")}>
-            {cap.utilization == null ? "—" : `${Math.round(cap.utilization * 100)}%`}
+          <dd className={"num " + (st.billed == null ? "" : st.billed >= st.healthy - 0.05 ? "good" : "warn")}>
+            {st.billed == null ? "—" : `${Math.round(st.billed * 100)}%`}
           </dd>
         </div>
       </dl>
@@ -66,16 +58,16 @@ function SubCard({ s, x }: { s: GameState; x: Sub }) {
 
 export function OutsourcingSubs({ s }: { s: GameState }) {
   const subs = outsourcingSubs(s),
-    parents = s.teams.filter((t) => !t.sub && isClientDeliveryTeam(t)),
-    eligible = parents.filter((t) => spinOutPlan(s, t.id).ok),
-    blocked = parents.filter((t) => !eligible.includes(t));
+    spins = spinOuts(s),
+    teamsOf = (list: typeof spins) => s.teams.filter((t) => list.some((x) => x.team === t.id)),
+    eligible = teamsOf(spins.filter((x) => !x.error)),
+    blocked = spins.filter((x) => x.error);
   const [teamId, setTeamId] = useState(() => eligible[0]?.id ?? "");
   const [name, setName] = useState("");
   const [place, setPlace] = useState("");
   const team = eligible.find((t) => t.id === teamId) ?? eligible[0],
-    locations = team ? spinLocations(s, team.id) : [],
-    chosenPlace = locations.some((l) => l.key === place) ? place : (locations[0]?.key ?? ""),
-    plan = team ? spinOutPlan(s, team.id, chosenPlace || undefined) : null,
+    locations = spins.find((x) => x.team === team?.id)?.places ?? [],
+    chosen = locations.find((l) => l.key === place) ?? locations[0],
     finalName = team ? name.trim() || defaultOutsourcingName(s, team.name) : "",
     taken =
       !!finalName && [s.company?.name ?? "", ...(s.subs ?? []).map((v) => v.name)].some((n) => n.toLowerCase() === finalName.toLowerCase());
@@ -95,7 +87,7 @@ export function OutsourcingSubs({ s }: { s: GameState }) {
             )}
           </p>
         </div>
-        {team && plan?.ok ? (
+        {team && chosen ? (
           <div className="armfound">
             <ArmLogo x={{ name: finalName, color: team.color }} size={56} />
             <div className="armform">
@@ -115,7 +107,7 @@ export function OutsourcingSubs({ s }: { s: GameState }) {
               </div>
               <label className="stack" style={{ gap: 4 }}>
                 <span className="lbl">{tr("Where it is based")}</span>
-                <select value={chosenPlace} onChange={(e) => setPlace(e.target.value)}>
+                <select value={chosen.key} onChange={(e) => setPlace(e.target.value)}>
                   {locations.map((l) => (
                     <option key={l.key} value={l.key}>
                       {tr("{{city}}, {{country}} ({{people}})", {
@@ -132,17 +124,17 @@ export function OutsourcingSubs({ s }: { s: GameState }) {
               <button
                 type="button"
                 className="btn primary"
-                disabled={s.cash < plan.cost || taken}
+                disabled={s.cash < chosen.cost || taken}
                 onClick={() => {
-                  dispatch({ t: "spinOut", team: team.id, name: finalName, place: chosenPlace });
+                  dispatch({ t: "spinOut", team: team.id, name: finalName, place: chosen.key });
                   setName("");
                   setPlace("");
                 }}
               >
-                {tr("Found it · {{cost}}", { cost: fmt$(plan.cost) })}
+                {tr("Found it · {{cost}}", { cost: fmt$(chosen.cost) })}
               </button>
               {taken && <span className="tiny warn">{tr("There's already a company with that name.")}</span>}
-              {s.cash < plan.cost && <span className="tiny warn">{tr("Not enough cash ({{v0}}).", { v0: fmt$(s.cash) })}</span>}
+              {s.cash < chosen.cost && <span className="tiny warn">{tr("Not enough cash ({{v0}}).", { v0: fmt$(s.cash) })}</span>}
             </div>
             <span className="tiny mute armnote">
               {tr(
@@ -163,14 +155,11 @@ export function OutsourcingSubs({ s }: { s: GameState }) {
         {blocked.length > 0 && (
           <div className="stack" style={{ gap: 4 }}>
             <span className="lbl">{tr("Client teams that can't yet")}</span>
-            {blocked.map((t) => {
-              const p = spinOutPlan(s, t.id);
-              return (
-                <div key={t.id} className="small" data-client-team={t.id}>
-                  <b>{tx(t.name)}</b> <span className="warn">{p.ok ? "" : p.error}</span>
-                </div>
-              );
-            })}
+            {blocked.map((x) => (
+              <div key={x.team} className="small" data-client-team={x.team}>
+                <b>{tx(s.teams.find((t) => t.id === x.team)!.name)}</b> <span className="warn">{x.error && say(x.error)}</span>
+              </div>
+            ))}
           </div>
         )}
       </section>

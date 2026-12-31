@@ -2,6 +2,8 @@
 //! (`src/engine/staffing.ts`).
 use std::collections::{HashMap, HashSet};
 
+use serde::Serialize;
+
 use crate::actions::Reply;
 use crate::careers::role_label;
 use crate::clients::{know, logistic, weekend};
@@ -21,8 +23,10 @@ use crate::state::{
 /// The gross margin of a large staffing company (Kforce, 2024).
 const MARGIN: f64 = 0.255;
 /// Working days in a month.
-const MONTH: f64 = 21.0;
+pub const MONTH: f64 = 21.0;
 const ELASTICITY: f64 = 2.0;
+/// How satisfaction decides whether a client renews: the slope and the middle.
+pub const RENEWAL: (f64, f64) = (0.08, 52.0);
 /// Days a client waits for someone in an empty seat.
 const PATIENCE: f64 = 30.0;
 /// Requests waiting at most.
@@ -51,7 +55,7 @@ fn price_of(x: &Sub) -> f64 {
     }
 }
 /// Its own name with clients; a new company starts on half of the group's.
-fn standing(s: &GameState, x: &Sub) -> f64 {
+pub fn standing(s: &GameState, x: &Sub) -> f64 {
     x.rep.map_or_else(|| round(*s.rep * 0.5), |v| v.0)
 }
 fn ewma(x: f64, target: f64, alpha: f64) -> f64 {
@@ -62,6 +66,30 @@ fn ewma(x: f64, target: f64, alpha: f64) -> f64 {
 pub fn can_send(s: &mut GameState, at: usize, role: &str, need: f64) -> bool {
     let arm = Arm::new(s, at);
     arm.is_some_and(|mut a| !a.candidates(s, role, need).is_empty())
+}
+/// Someone it could send.
+#[derive(Serialize)]
+pub struct Free {
+    id: String,
+    fit: f64,
+    /// a project of its own needs them
+    busy: bool,
+}
+pub fn free_for(s: &mut GameState, at: usize, role: &str, need: f64) -> Vec<Free> {
+    let Some(mut arm) = Arm::new(s, at) else {
+        return Vec::new();
+    };
+    let all = arm.fitting(s, role, need).into_iter();
+    all.map(|(i, fit, busy)| Free {
+        id: s.people[i].id.clone(),
+        fit,
+        busy,
+    })
+    .collect()
+}
+/// How good someone would be at running it.
+pub fn md_skill(p: &Person) -> f64 {
+    0.5 * *p.lead + 0.5 * *p.sk[3]
 }
 /// Share of the last three months' days its people were paid for.
 pub fn paid_time(x: &Sub) -> Option<f64> {
@@ -134,8 +162,12 @@ impl Arm {
         let crew = self.crew.get_or_insert_with(|| Crew::new(s));
         Some(crew.task_fit(s, i, task, None))
     }
-    /// People it could send, best match first. Each team keeps those its running projects can use.
     fn candidates(&mut self, s: &mut GameState, role: &str, need: f64) -> Vec<(usize, bool)> {
+        let all = self.fitting(s, role, need).into_iter();
+        all.map(|(i, _, busy)| (i, busy)).collect()
+    }
+    /// People it could send, best match first. Each team keeps those its running projects can use.
+    fn fitting(&mut self, s: &mut GameState, role: &str, need: f64) -> Vec<(usize, f64, bool)> {
         let (id, md) = (self.sub(s).id.clone(), self.sub(s).md.clone());
         let deals = s
             .subs
@@ -197,7 +229,7 @@ impl Arm {
             let ids = || s.people[a.0].id.cmp(&s.people[b.0].id);
             a.2.cmp(&b.2).then(a.1.total_cmp(&b.1)).then_with(ids)
         });
-        all.into_iter().map(|(i, _, busy)| (i, busy)).collect()
+        all
     }
 
     /// Its people looking for clients, and half of its director's time.
@@ -208,8 +240,7 @@ impl Arm {
             a + all.fold(0.0, |b, q| b + q.output.map_or(0.0, |v| v.0))
         });
         let md = self.sub(s).md.as_ref().and_then(|id| self.mine(id));
-        let skill = |i: usize| 0.5 * *s.people[i].lead + 0.5 * *s.people[i].sk[3];
-        own + md.map_or(0.0, |i| (0.5 * skill(i)) / 100.0)
+        own + md.map_or(0.0, |i| (0.5 * md_skill(&s.people[i])) / 100.0)
     }
     /// Requests expected in a working day.
     fn requests(&self, s: &GameState) -> f64 {
@@ -574,7 +605,7 @@ impl Arm {
         if day < *a.end {
             return true;
         }
-        let stays = logistic(*a.sat, 0.08, 52.0);
+        let stays = logistic(*a.sat, RENEWAL.0, RENEWAL.1);
         if s.rng().chance(stays) {
             let a = self.deals(s)[k].clone();
             let rate = self.rate(s, &a.role, *a.need);

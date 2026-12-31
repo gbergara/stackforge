@@ -16,7 +16,7 @@ import {
 } from "@xyflow/react";
 import type { GameState, Person, Team } from "../../engine";
 import type { Org } from "../../engine/orgs";
-import { leadSuggestions, teamLoads } from "../../engine/orgs";
+import { leaderless, teamLoads } from "../../engine/orgs";
 import { teamLabel } from "../../engine/teamNames";
 import { tr, tx, useLang } from "../../i18n";
 import { Av, LeadAv } from "../kit";
@@ -373,7 +373,7 @@ function OrgMapInner({ s, onOpenTeam }: { s: GameState; onOpenTeam: (id: string)
     [q, setQ] = useState(""),
     [ready, setReady] = useState(false);
   useLang();
-  const suggestions = useMemo(() => new Map(leadSuggestions(s).map((x) => [x.team.id, x.pick ? { pick: x.pick } : undefined])), [s]);
+  const suggestions = useMemo(() => new Map(leaderless(s).map((x) => [x.team, { pick: s.people.find((p) => p.id === x.pick) }])), [s]);
 
   const layout = useMemo(() => {
     const nodes: OrgMapNode[] = [],

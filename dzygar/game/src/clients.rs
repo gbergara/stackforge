@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use crate::actions::Reply;
 use crate::contracts::{eta, profile, share_of, total_share};
 use crate::crew::{Crew, TOP_MANAGER, can_do, department, is_founder, pace_on};
-use crate::feed::{feed, msg};
+use crate::feed::{Value, feed, msg};
 use crate::holidays::{Holidays, holidays_in};
 use crate::js::{Date, euros, exp, pow, round, text};
 use crate::json::Num;
@@ -12,8 +12,8 @@ use crate::leavers::first_word;
 use crate::money::earn_from;
 use crate::split::{Places, projects, switch_keep};
 use crate::state::{
-    ActivityTarget, Allocation, Client, ClientPolicy, ClientPolicyNeg, Contract, GameState,
-    GameStateAutoClients, GameStateAutoClientsNeg, Offer, Person, Task, Team,
+    ActivityTarget, Allocation, Client, ClientPolicy, ClientPolicyNeg, Contract, FeedMessage,
+    GameState, GameStateAutoClients, GameStateAutoClientsNeg, Offer, Person, Task, Team,
 };
 use crate::tables::tables;
 use crate::vacations::allowance;
@@ -55,18 +55,22 @@ impl Desk {
         }
         all
     }
-    /// Whether the best of the team is good enough at the main part of the job.
-    pub fn skilled(&mut self, s: &mut GameState, t: usize, o: &Offer) -> bool {
+    /// How good the best of the team is at the main part of the job.
+    pub fn best(&mut self, s: &mut GameState, t: usize, o: &Offer) -> f64 {
         let main = o
             .mix
             .iter()
             .reduce(|a, b| if **b.1 > **a.1 { b } else { a });
-        let Some((main, _)) = main else { return false };
+        let Some((main, _)) = main else { return 0.0 };
         let mut best = 0.0f64;
         for i in self.here(s, t) {
             best = best.max(self.crew.task_fit(s, i, main, None));
         }
-        best >= *o.need * 0.9
+        best
+    }
+    /// Whether that is good enough.
+    pub fn skilled(&mut self, s: &mut GameState, t: usize, o: &Offer) -> bool {
+        self.best(s, t, o) >= *o.need * 0.9
     }
     /// Working days a team needs for a job with a share of its time.
     pub fn days(&mut self, s: &mut GameState, o: &Offer, t: usize, share: f64) -> f64 {
@@ -151,7 +155,7 @@ fn sum<'a>(all: impl Iterator<Item = &'a Allocation>) -> f64 {
     all.fold(0.0, |a, x| a + *x.share)
 }
 /// The share the next job gets when the player fixed one for client jobs.
-fn next_share(t: &Team) -> Option<f64> {
+pub fn next_share(t: &Team) -> Option<f64> {
     let want = *t.job_share.filter(|_| t.manual == Some(true))?;
     let jobs = t.alloc.iter().filter(|a| on_job(a));
     let (n, used) = (jobs.clone().count(), sum(jobs));
@@ -252,7 +256,7 @@ pub fn calendar_days(s: &GameState, workdays: f64, cc: &str) -> f64 {
     }
     days as f64
 }
-fn task_tech(o: &Offer, kind: &str) -> Option<String> {
+pub fn task_tech(o: &Offer, kind: &str) -> Option<String> {
     let tech = o.tech.clone();
     let named = tech.as_deref().is_some_and(|t| !t.is_empty());
     match kind {
@@ -368,18 +372,18 @@ pub fn take(s: &mut GameState, desk: &mut Desk, id: &str, t: usize, share: f64) 
 
 /// The player's rules for client work, with the usual ones where they set nothing.
 pub struct Policy {
-    most_jobs: f64,
+    pub most_jobs: f64,
     pub most_share: f64,
     /// the least a day
     pub day: f64,
     /// the shortest and longest jobs
     pub days: (f64, f64),
-    risk: String,
-    price: bool,
-    time: bool,
-    pay: bool,
-    teams: Vec<String>,
-    fill: bool,
+    pub risk: String,
+    pub price: bool,
+    pub time: bool,
+    pub pay: bool,
+    pub teams: Vec<String>,
+    pub fill: bool,
 }
 pub fn policy(s: &GameState) -> Policy {
     let p = s.client_policy.clone().unwrap_or_default();
@@ -422,7 +426,7 @@ pub fn client_teams(s: &GameState) -> Vec<String> {
     policy(s).teams
 }
 impl Policy {
-    fn allows(&self, t: &Team) -> bool {
+    pub fn allows(&self, t: &Team) -> bool {
         self.teams.is_empty() || self.teams.contains(&t.id)
     }
     pub fn limit(&self, t: &Team) -> f64 {
@@ -438,39 +442,100 @@ impl Policy {
     }
     /// Whether a job fits every rule for a team.
     fn accepts(&self, s: &mut GameState, desk: &mut Desk, o: &Offer, t: usize) -> bool {
+        self.objections(s, desk, o, t).is_empty()
+    }
+    /// What the rules have against a team taking a job.
+    pub fn objections(
+        &self,
+        s: &mut GameState,
+        desk: &mut Desk,
+        o: &Offer,
+        t: usize,
+    ) -> Vec<FeedMessage> {
+        let mut out = Vec::new();
         let a_day = pay_for(s, o) / o.d.max(1.0);
-        let market = (day_rate(s.year()) * city_price(s.home_city())).max(1.0);
+        if a_day < self.day {
+            out.push(msg(
+                "Day rate {{v0}} is below the {{v1}} floor.",
+                &[
+                    ("v0", euros(round(a_day)).into()),
+                    ("v1", euros(round(self.day)).into()),
+                ],
+            ));
+        }
+        let size = |key: &str, limit: f64| msg(key, &[("v0", o.d.0.into()), ("v1", limit.into())]);
+        if *o.d < self.days.0 {
+            let key = "Job size {{v0}} person-days is below the minimum {{v1}}.";
+            out.push(size(key, self.days.0));
+        }
+        if *o.d > self.days.1 {
+            let key = "Job size {{v0}} person-days is above the maximum {{v1}}.";
+            out.push(size(key, self.days.1));
+        }
+        if !s.teams.iter().any(|t| client_team(t) && self.allows(t)) {
+            out.push(msg("No client team is allowed by the policy.", &[]));
+        }
         let team = &s.teams[t];
-        let jobs = jobs_of(s, t);
+        let name = || ("name", Value::from(team.name.as_str()));
+        if !self.allows(team) {
+            out.push(msg(
+                "{{name}} is not allowed client work by the policy.",
+                &[name()],
+            ));
+        }
+        let (jobs, limit) = (jobs_of(s, t), self.limit(team));
+        if jobs as f64 >= limit {
+            out.push(msg(
+                "{{name}} already has {{v0}} job{{v1}} (limit {{v2}}).",
+                &[
+                    name(),
+                    ("v0", jobs.into()),
+                    ("v1", if jobs == 1 { "" } else { "s" }.into()),
+                    ("v2", limit.into()),
+                ],
+            ));
+        }
         let on_jobs = sum(team.alloc.iter().filter(|a| on_job(a)));
         let on_jobs = on_jobs / total_share(&team.alloc);
-        let next =
-            next_share(team).unwrap_or_else(|| (1.0 / (jobs + 1) as f64).min(self.most_share));
         let most = self.most_share;
-        let full = most < 0.999 && (on_jobs >= most - 0.01 || on_jobs + next > most + 0.05);
+        let next = next_share(team).unwrap_or_else(|| (1.0 / (jobs + 1) as f64).min(most));
+        if most < 0.999 && (on_jobs >= most - 0.01 || on_jobs + next > most + 0.05) {
+            out.push(msg(
+                "{{name}} is committed {{v0}}% to client work (limit {{v1}}%).",
+                &[
+                    name(),
+                    ("v0", round(on_jobs * 100.0).into()),
+                    ("v1", round(most * 100.0).into()),
+                ],
+            ));
+        }
         let slack = match self.risk.as_str() {
             "strict" => 1.0,
             "bold" => 2.0,
             _ if self.time => 1.5,
             _ => 1.0,
         };
-        let loss = self.days.0 > 0.0 && 1.0 - market / a_day.max(1.0) < 0.0;
-        a_day >= self.day
-            && (self.days.0..=self.days.1).contains(&*o.d)
-            && self.allows(team)
-            && (jobs as f64) < self.limit(team)
-            && !full
-            && !loss
-            && desk.days(s, o, t, next) <= *o.dl * slack
+        let late = msg(
+            "{{name}} can't finish {{title}} in time at this risk tolerance.",
+            &[name(), ("title", o.title.as_str().into())],
+        );
+        if desk.days(s, o, t, next) > *o.dl * slack {
+            out.push(late);
+        }
+        let market = (day_rate(s.year()) * city_price(s.home_city())).max(1.0);
+        if self.days.0 > 0.0 && 1.0 - market / a_day.max(1.0) < 0.0 {
+            out.push(msg("Expected margin is below the market day rate.", &[]));
+        }
+        out
     }
 }
 
-fn client_team(t: &Team) -> bool {
+pub fn client_team(t: &Team) -> bool {
     let own = t.sub.as_deref().is_none_or(str::is_empty);
     t.focus.as_deref() == Some("clients") && !t.members.is_empty() && own
 }
-/// The job the autopilot would take, and the team for it.
-fn pick(s: &mut GameState, desk: &mut Desk, pol: &Policy) -> Option<(Offer, usize)> {
+/// The client team with the most room for another job, and the jobs it has.
+pub fn next_team(s: &GameState, pol: &Policy) -> Option<(usize, usize)> {
     let mut best: Option<(usize, usize, f64)> = None;
     for (t, team) in s.teams.iter().enumerate() {
         if !client_team(team) || !pol.allows(team) {
@@ -482,7 +547,11 @@ fn pick(s: &mut GameState, desk: &mut Desk, pol: &Policy) -> Option<(Offer, usiz
             best = Some((t, jobs, load));
         }
     }
-    let (t, jobs, _) = best?;
+    best.map(|(t, jobs, _)| (t, jobs))
+}
+/// The job the autopilot would take, and the team for it.
+pub fn pick(s: &mut GameState, desk: &mut Desk, pol: &Policy) -> Option<(Offer, usize)> {
+    let (t, jobs) = next_team(s, pol)?;
     let share = pol.share(&s.teams[t], jobs).min(pol.most_share);
     if !others_on_time(s, t, share) {
         return None;
@@ -744,7 +813,7 @@ pub fn weekend(s: &GameState) -> bool {
     s.date().is_some_and(|d| matches!(d.weekday(), 0 | 6))
 }
 /// The best at sales.
-fn seller(s: &mut GameState, crew: &mut Crew) -> Option<usize> {
+pub fn seller(s: &mut GameState, crew: &mut Crew) -> Option<usize> {
     let mut best: Option<(usize, f64)> = None;
     for i in 0..s.people.len() {
         if department(&s.people[i].role) != "sales" {
@@ -868,7 +937,7 @@ fn signed(
 }
 
 /// Who decides about client work: its director, the head of sales, or the best seller.
-fn decides(s: &mut GameState) -> Option<(usize, &'static str)> {
+pub fn decides(s: &mut GameState) -> Option<(usize, &'static str)> {
     let org = s.orgs.iter().flatten().find(|o| o.duty == "clients");
     let id = org.and_then(|o| o.director.clone());
     let at = s.people.iter().position(|p| Some(&p.id) == id.as_ref());

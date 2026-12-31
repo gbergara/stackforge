@@ -1,6 +1,7 @@
 // [#400] The tests' `act` and `tick`: the rules on the Dzygar kernel, the ones the game runs. Tests change a game by hand
 // between two steps, so the kernel takes it from them each time, and gives it back into the same objects: a contract or a
 // person that a test holds stays the one in the game.
+import { fitOf, jobQuote, offerView } from "./engine/clientWork";
 import { game } from "../scripts/dzygarGame";
 import type { Action, GameState } from "./engine";
 import type { FeedItem, FeedType, Team } from "./engine/types";
@@ -418,3 +419,32 @@ export function chanceAt(s: GameState, o: GameState["jobBoard"][number]) {
 }
 /** What the market pays for someone's job. */
 export const marketOf = (s: GameState, p: Person) => staffRow(s, p.id).market;
+/** The offers a team can do well and on time with a part of its time, best paid per day first. */
+export function fitting(s: GameState, team: string, share = 1) {
+  const pay = (o: Offer) => offerView(s, o.id).pay;
+  return s.offers
+    .filter((o) => fitOf(s, o.id, team).ok && (jobQuote(s, o.id, team, share)?.days ?? Infinity) <= o.dl)
+    .sort((x, y) => pay(y) / y.d - pay(x) / x.d);
+}
+/** What someone does on the first working day from today. */
+export function workday(s: GameState, p: Person) {
+  for (let i = 0; i < 7; i++, s.day++) {
+    hoursDay(s);
+    if (p.hours > 0) break;
+  }
+  allocateDay(s);
+  return p.activities;
+}
+/** The products and client jobs someone works on that day. */
+export const worksOn = (s: GameState, p: Person) => [
+  ...new Set(workday(s, p).flatMap((a) => (a.target?.kind === "product" || a.target?.kind === "contract" ? [a.target.id] : []))),
+];
+/** How fast someone works on one kind of task, on their own: person-days of a long job done in a day. */
+export function paceOf(s: GameState, p: Person, kind = "Backend") {
+  const x: GameState = JSON.parse(JSON.stringify(s)),
+    o = { ...makeOffer(x, "gig")!, id: "long", d: 1e8, mix: { [kind]: 1 }, tech: null } as Offer;
+  x.offers = [o];
+  x.teams = [{ ...x.teams[0], id: "solo", members: [p.id], alloc: [], assign: undefined, manual: true }];
+  x.orgs = [];
+  return o.d / jobQuote(x, "long", "solo", 1)!.days!;
+}

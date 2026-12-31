@@ -5,6 +5,7 @@ use serde::Deserialize;
 use crate::actions::Reply;
 use crate::careers::log_career;
 use crate::clients::logistic;
+use crate::contracts::percent;
 use crate::crew::is_founder;
 use crate::dayjob::personal;
 use crate::desks::{self, NEARLY};
@@ -21,8 +22,8 @@ use crate::offices::{city, desk_rent, listing};
 use crate::property::condition;
 use crate::rng::fnv;
 use crate::state::{
-    Brief, BriefW, CareerEv, Client, FeedMessage, GameState, HomeListing, Office, OfficeListing,
-    OfficeLoan, OfficeSublet,
+    Brief, BriefW, CareerEv, Client, Contract, FeedMessage, GameState, HomeListing, Office,
+    OfficeListing, OfficeLoan, OfficeSublet,
 };
 use crate::tables::{Agency, tables};
 
@@ -1027,19 +1028,32 @@ pub fn own_office(s: &mut GameState) -> Reply {
     done
 }
 
-/// How flexible a client is: their kind's norm, give or take their own streak.
-fn flexible(c: &mut Client) -> f64 {
+/// How readily a kind of client moves a deadline: small owners bend, institutions don't.
+pub fn typical_bend(kind: &str, big: bool) -> f64 {
     let strict = ["council", "bank", "ministry", "newspaper", "law"];
-    let usual = if c.big || tables().big_types.contains(&c.type_) {
+    if big || tables().big_types.iter().any(|x| x == kind) {
         0.3
-    } else if strict.iter().any(|k| c.type_.contains(k)) {
+    } else if strict.iter().any(|k| kind.contains(k)) {
         0.35
     } else {
         0.62
-    };
+    }
+}
+/// A client's own: their kind's norm, give or take their streak.
+pub fn bend(c: &Client) -> f64 {
     let own = f64::from(fnv(&c.name) % 1000) / 1000.0 - 0.5;
-    **c.flex
-        .get_or_insert(Num((usual + own * 0.4).clamp(0.05, 0.95)))
+    let usual = || (typical_bend(&c.type_, c.big) + own * 0.4).clamp(0.05, 0.95);
+    c.flex.map_or_else(usual, |v| v.0)
+}
+/// The chance that a client gives you some more days, by their goodwill and how the job goes.
+pub fn agrees(day: f64, k: &Contract, c: &Client, days: f64) -> f64 {
+    let share = days / k.dl.max(5.0);
+    let late = *k.dl - (day - *k.start) < 0.0;
+    let z = -1.2 + 4.0 * bend(c) + (2.0 * (*c.sat - 60.0)) / 40.0 + 1.5 * (percent(k) / 100.0)
+        - 3.0 * share
+        - if late { 1.2 } else { 0.0 }
+        - 0.9 * k.asks.map_or(0.0, |v| v.0);
+    logistic(z, 1.0, 0.0)
 }
 /// Asks a client for more time.
 pub fn more_time(s: &mut GameState, id: &str, days: f64) -> Reply {
@@ -1055,15 +1069,9 @@ pub fn more_time(s: &mut GameState, id: &str, days: f64) -> Reply {
         ));
     }
     let left = *k.dl - (*s.day - *k.start);
-    let sum = |f: fn(&crate::state::Task) -> f64| k.tasks.iter().fold(0.0, |a, t| a + f(t));
-    let done = (100.0 * sum(|t| *t.done)) / sum(|t| *t.total).max(0.01);
-    let share = days / k.dl.max(5.0);
     let late = left < 0.0;
-    let z = -1.2 + 4.0 * flexible(c) + (2.0 * (*c.sat - 60.0)) / 40.0 + 1.5 * (done / 100.0)
-        - 3.0 * share
-        - if late { 1.2 } else { 0.0 }
-        - 0.9 * asks;
-    let p = logistic(z, 1.0, 0.0);
+    c.flex = Some(Num(bend(c)));
+    let p = agrees(*s.day, k, c, days);
     c.flex_known = Some(true);
     let (name, title) = (k.client.clone(), k.title.clone());
     let client = || ("client", Value::from(name.as_str()));

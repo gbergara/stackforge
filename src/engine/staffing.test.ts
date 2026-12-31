@@ -1,15 +1,16 @@
 // [#350] Staffing agreements of an outsourcing company: action → state → daily tick → invoices, seats and renewals.
-import { act, contractsTick, makePerson, newGame, registerNow, requestRate, staffingTick, tick } from "../testPlay";
+import { act, contractsTick, makePerson, newGame, registerNow, requestRate, staffingTick, tick, makeOffer } from "../testPlay";
 import { beforeEach, describe, expect, it } from "vitest";
 import { deserialize, serialize, type GameState, type Person } from "./index";
-import { teamMeetsBar } from "./contracts";
+import { fitOf } from "./clientWork";
 import { entityMonthly } from "./employment";
-import { outsourcingCapacity, outsourcingStats, outsourcingSubs, spinOutPlan } from "./outsourcing";
+import { armOf, spinOuts } from "./group";
+import { outsourcingSubs } from "./outsourcing";
 import type { StaffRequest } from "./placements";
-import { candidatesFor, renewChance } from "./staffing";
 
 let s: GameState, crew: Person[];
 const arm = () => outsourcingSubs(s)[0]!;
+const seen = () => armOf(s, arm().id);
 function hire(name: string, role: Person["role"], sk = 70) {
   const p = makePerson(s, { name, cc: "ES", sk: [sk, sk, 60, 50], techs: ["PHP", "MySQL", "JavaScript"], trait: "Calm" }, role, 3000);
   Object.assign(p, { hired: s.day - 200, eng: "employee", office: "of0", mode: "onsite", morale: 75 });
@@ -76,12 +77,12 @@ describe("[#350] staffing agreements", () => {
     const a = arm().deals![0];
     expect(a).toMatchObject({ client: "Hotel Born", seats: 2, people: [crew[0].id], empty: s.day });
     expect(arm().requests).toHaveLength(0);
-    expect(candidatesFor(s, arm(), a).some((c) => c.p.id === crew[0].id)).toBe(false);
+    expect(seen().deals[0].free.some((c) => c.id === crew[0].id)).toBe(false);
     act(s, { t: "armSeat", id: arm().id, deal: a.id, person: crew[1].id, on: true });
     expect(a.people).toHaveLength(2);
     expect(a.empty).toBeUndefined();
     expect(act(s, { t: "armSeat", id: arm().id, deal: a.id, person: crew[2].id, on: true })).toContain("Every seat");
-    expect(outsourcingCapacity(s, arm())).toMatchObject({ client: 2, bench: 1 });
+    expect(seen().people.map((v) => v.state)).toEqual(["client", "client", "bench"]);
   });
 
   it("refuses people who don't fit or don't work there", () => {
@@ -132,10 +133,13 @@ describe("[#350] staffing agreements", () => {
   });
 
   it("renews with happy clients more than with unhappy ones, and ending early makes one unhappy", () => {
-    expect(renewChance({ sat: 80 })).toBeGreaterThan(0.85);
-    expect(renewChance({ sat: 20 })).toBeLessThan(0.1);
     arm().requests = [request()];
     act(s, { t: "armSign", id: arm().id, req: "rq1" });
+    arm().deals![0].sat = 80;
+    expect(seen().renews[0]).toBeGreaterThan(0.85);
+    arm().deals![0].sat = 20;
+    expect(seen().renews[0]).toBeLessThan(0.1);
+    arm().deals![0].sat = 60;
     const rep = arm().rep!;
     act(s, { t: "armEnd", id: arm().id, deal: arm().deals![0].id });
     expect(arm().deals).toHaveLength(0);
@@ -159,8 +163,9 @@ describe("[#350] staffing agreements", () => {
     expect(act(s, { t: "armSet", id: arm().id, md: founder.id })).toContain("must work at the company");
     expect(act(s, { t: "armSet", id: arm().id, md: crew[0].id })).toContain("runs PeopleCo");
     expect(requestRate(s, arm())).toBeGreaterThan(before);
-    expect(candidatesFor(s, arm(), request()).some((c) => c.p.id === crew[0].id)).toBe(false);
-    expect(outsourcingCapacity(s, arm()).people.find((v) => v.p.id === crew[0].id)!.state).toBe("lead");
+    arm().requests = [request()];
+    expect(seen().asks[0].free.map((c) => c.id)).not.toContain(crew[0].id);
+    expect(seen().people.find((v) => v.id === crew[0].id)!.state).toBe("lead");
   });
 
   it("renames, but never to a name that is taken", () => {
@@ -171,9 +176,9 @@ describe("[#350] staffing agreements", () => {
   });
 
   it("pays the upkeep of its legal entity and shows it in its P&L", () => {
-    const st = outsourcingStats(s, arm());
-    expect(st.monthlyEntity).toBe(entityMonthly("ES"));
-    expect(st.monthlyCost).toBeCloseTo(st.monthlyPayroll + st.monthlyOffice + st.monthlyEntity, 6);
+    const st = seen();
+    expect(st.entity).toBe(entityMonthly("ES"));
+    expect(st.cost).toBeCloseTo(st.payroll + st.office + st.entity, 6);
   });
 
   it("doesn't let the parent's autopilot use the company's teams", () => {
@@ -185,10 +190,10 @@ describe("[#350] staffing agreements", () => {
   it("someone at a client doesn't count as free for a new project", () => {
     arm().requests = [request({ seats: 2 })];
     act(s, { t: "armSign", id: arm().id, req: "rq1", people: [crew[0].id, crew[1].id] });
-    const job = { need: 30, mix: { Backend: 1 }, tech: null, d: 5, dl: 100 } as never;
-    const withAll = teamMeetsBar(s, "t1", job);
+    s.offers = [{ ...makeOffer(s, "gig")!, id: "job", need: 30, mix: { Backend: 1 }, tech: null, d: 5, dl: 100 }];
+    const away = fitOf(s, "job", "t1");
     arm().deals = [];
-    expect(teamMeetsBar(s, "t1", job).ok || !withAll.ok).toBe(true);
+    expect(fitOf(s, "job", "t1").best).toBeGreaterThanOrEqual(away.best);
   });
 
   it("runs by itself when automatic: signs, bills, and keeps every person in one seat only", () => {
@@ -208,7 +213,7 @@ describe("[#350] staffing agreements", () => {
     act(s, { t: "armSign", id: arm().id, req: "rq1" });
     act(s, { t: "dissolveSub", id: arm().id });
     expect(outsourcingSubs(s)).toHaveLength(0);
-    expect(spinOutPlan(s, "t1").ok).toBe(true);
+    expect(spinOuts(s).find((x) => x.team === "t1")!.error).toBeNull();
   });
 
   it("loads a company saved before agreements existed, and plays the same after a reload", () => {

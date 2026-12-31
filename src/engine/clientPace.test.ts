@@ -1,7 +1,7 @@
 // [#213] "At this pace" shouldn't jump: each day's work counts at that day's share, and weekends aren't slow days.
 import { contractsTick, newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { etaAt } from "./contracts";
+import { jobView } from "./clientWork";
 import { workday } from "./people";
 import type { Contract } from "./types";
 
@@ -48,7 +48,7 @@ describe("[#213] a steady estimate for client work", () => {
       const share = d >= 10 ? 0.68 : 1;
       if (d > 0 && workday(s)) job.tasks[0].done += 3 * share; // the same person, 3 points a working day at full time
       contractsTick(s);
-      if (d >= 5) etas.push(etaAt(s, job, share)!);
+      if (d >= 5) etas.push(jobView(s, job.id).eta!);
       s.day++;
     }
     // what's really left, at 3 × 0.68 a working day, 5 working days a week

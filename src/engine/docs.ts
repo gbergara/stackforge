@@ -10,7 +10,7 @@ import { rng, founder, fmt$ } from "./core";
 import { CATS } from "./data/categories";
 import { hypeFactor, ratingNow, ticketRate, THETA, expectedFeatures, deliveredValue } from "./products";
 import { lending } from "./finance";
-import { gigLambda, projectLambda } from "./contracts";
+import { clientWork } from "./clientWork";
 import { personCard, rested, staffRow } from "./people";
 import { hiring } from "./jobMarket";
 import { graicunas } from "./leadership";
@@ -2458,7 +2458,10 @@ export const DOCS: Doc[] = [
     f: "gigs: λ = min(0.9, 0.3 + rep/100) × 3 if prospecting × business-development response\nprojects: λ = 0.015 + R(sales on new business) + rep/4000 (company with 3+ people)",
     p: [["weekends", "×0.1"]],
     ref: "Poisson process (Knuth's sampler above).",
-    live: (s) => `gigs λ = ${f2(gigLambda(s))}/day · projects λ = ${projectLambda(s).toFixed(3)}/day`,
+    live: (s) => {
+      const { gigs, projects } = clientWork(s).arrivals;
+      return `gigs λ = ${f2(gigs)}/day · projects λ = ${projects.toFixed(3)}/day`;
+    },
   },
   {
     id: "pa",

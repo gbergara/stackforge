@@ -36,7 +36,7 @@ import { Roles } from "./Roles";
 import { BackOfficeCard } from "./Budget";
 import { JobMarket } from "./JobMarket";
 import { AddMember, DutyPicker, Pager, PeopleList, TeamCalendar, Unassigned } from "./TeamViews";
-import { isBackOffice, projectsOf, switchKeep, maxProducts, targetKey, spreadThin, balancer } from "../../engine/work";
+import { targetKey } from "../../engine/work";
 import { Fragment, useEffect, useState } from "react";
 import { roomIn, officesWithRoom, deskNeed, capacityAll, desksUsedAll, hiringPrefs, defaultHireOffice } from "../../engine/offices";
 import {
@@ -63,11 +63,11 @@ import { backOfficeLead } from "../../engine/leadership";
 import { manualProducts } from "../../engine/orgs";
 import { person } from "../../engine/core";
 import { isTeamManager, otherManagers, teamAsks, teamForRole, teamNeeds, teamPage, teamState } from "../../engine/teamPage";
-import { teamFreeIn } from "../../engine/contracts";
+import { teamWork } from "../../engine/clientWork";
 import { applicantSkills, leadShare } from "../../engine/people";
 import { adSkills, SKILL_DEF } from "../../engine/data/skills";
 import { core, SCHED_DAYS, statusText, titleOf, SUSTAIN, nextTitle, LEAD_MIN } from "../../engine/people";
-import { DUTIES, teamOverhead, buildsOnly } from "../../engine/work";
+import { DUTIES } from "../../engine/work";
 import { Av, Bar, CardModal, LeadAv, Pill, Tabs, type Props } from "../kit";
 import { ManagerWarning } from "../ManagerWarning";
 import { Flag, openPerson } from "../face";
@@ -511,7 +511,9 @@ function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
     { kind: "bizdev" },
   ];
   const nProd = t.alloc.filter((a) => a.target.kind === "product").length;
-  const dev = buildsOnly(s, t),
+  const team = teamState(s, t.id),
+    most = team.most ?? Infinity,
+    dev = team.builds,
     frozen = (x: TargetRef) => x.kind === "product" && s.products.find((p) => p.id === x.id)?.frozen != null;
   // a development team can't pick a frozen product: there is nothing for it to build there
   const og = (s.orgs ?? []).find((o) => o.teams.includes(t.id)),
@@ -520,12 +522,11 @@ function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
     (x) =>
       !(inOrg && (x.kind === "product" || x.kind === "contract")) &&
       !t.alloc.some((a) => sameT(a.target, x)) &&
-      !(x.kind === "product" && nProd >= maxProducts(t)) &&
+      !(x.kind === "product" && nProd >= most) &&
       !(dev && frozen(x)),
   );
-  const nProj = projectsOf(t.alloc),
-    keepEng = switchKeep(nProj, "eng"),
-    keepGtm = switchKeep(nProj, "support");
+  const nProj = team.projects,
+    [keepEng, keepGtm] = team.keeps;
   const tot = t.alloc.reduce((a, x) => a + x.share, 0) || 1;
   const set = (alloc: Allocation[]) => dispatch({ t: "setAlloc", team: t.id, alloc });
   const jobsNow = t.alloc.filter((a) => a.target.kind === "contract"),
@@ -665,7 +666,7 @@ function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
               <span className="small mute">
                 {tr(
                   "{{nProj}} projects, so each person takes 1–2 of them (Weinberg: 2 keep 80% of the time, everyone on all {{v1}} would keep {{v2}}%):",
-                  { nProj, v1: nProj, v2: Math.round(switchKeep(nProj, "eng") * 100) },
+                  { nProj, v1: nProj, v2: Math.round(keepEng * 100) },
                 )}
               </span>
               {who.map((id) => {
@@ -694,12 +695,12 @@ function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
         ) : null;
       })()}
       {(() => {
-        const w = spreadThin(s, t);
+        const w = team.thin;
         return w ? (
           <div className="alert tip">
             <div style={{ width: "100%" }}>
               <p style={{ margin: 0 }} className="small">
-                {w}
+                {say(w)}
               </p>
               <button
                 className="btn sm"
@@ -713,11 +714,11 @@ function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
           </div>
         ) : null;
       })()}
-      {maxProducts(t) < Infinity && (
+      {team.most != null && (
         <span className="tiny dim">
           {tr("Can take up to {{v0}} products: 2 per person{{v1}}", {
-            v0: maxProducts(t),
-            v1: nProd >= maxProducts(t) ? tr(". Full: hire into this team to take more.") : ".",
+            v0: most,
+            v1: nProd >= most ? tr(". Full: hire into this team to take more.") : ".",
           })}
         </span>
       )}
@@ -2941,9 +2942,9 @@ function TeamSkills({ ms, duties }: { ms: Person[]; duties?: string[] }) {
 export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const ms = t.members.map((id) => s.people.find((p) => p.id === id)!).filter(Boolean),
-    st = teamState(s, t.id),
-    extra = st.managers.filter((m) => m.id !== st.lead),
-    leadPerson = st.lead ? s.people.find((p) => p.id === st.lead) : undefined;
+    state = teamState(s, t.id),
+    extra = state.managers.filter((m) => m.id !== state.lead),
+    leadPerson = state.lead ? s.people.find((p) => p.id === state.lead) : undefined;
   const canDelete = !t.sub || s.teams.filter((x) => x.sub === t.sub).length > 1;
   return (
     <div className="card stack" style={{ boxShadow: "none", border: 0, padding: 0 }}>
@@ -2958,25 +2959,25 @@ export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
           }}
           style={{ fontWeight: 700, maxWidth: 220, borderColor: "transparent", background: "none", paddingLeft: 0 }}
         />
-        <span className="dim tiny">{ms.length ? tr("overhead ×{{v0}}", { v0: teamOverhead(s, ms[0].id).toFixed(2) }) : ""}</span>
+        <span className="dim tiny">{ms.length ? tr("overhead ×{{v0}}", { v0: state.overhead.toFixed(2) }) : ""}</span>
       </div>
       {t.sub && s.subs?.find((sub) => sub.id === t.sub) ? (
         <span className="small mute">
           {tr("Outsourcing subsidiary: {{name}}", { name: tx(s.subs.find((sub) => sub.id === t.sub)!.name) })}
         </span>
       ) : null}
-      {!t.manual && t.alloc.length > 0 && !isBackOffice(t) && (
+      {!t.manual && t.alloc.length > 0 && !state.back && (
         <span
           className="dim tiny"
           title={tr("How often the split of work is re-tuned to what's waiting. New or finished work is split at once.")}
         >
-          {tr("Work balanced by {{l}}", { l: balancer(s, t).l })}
+          {tr("Work balanced by {{l}}", { l: say(state.tuned) })}
         </span>
       )}
       <div className="row" style={{ gap: 6 }}>
         {ms.map((p) => (
-          <span key={p.id} className={"pill" + (p.id === st.lead ? " lead-pill" : "")} style={{ paddingLeft: 3 }}>
-            {p.id === st.lead ? <LeadAv p={p} /> : <Av p={p} />}
+          <span key={p.id} className={"pill" + (p.id === state.lead ? " lead-pill" : "")} style={{ paddingLeft: 3 }}>
+            {p.id === state.lead ? <LeadAv p={p} /> : <Av p={p} />}
             {p.founder ? tr("You") : p.name.split(" ")[0]} · {p.founder ? tr("Founder") : titleOf(p)}
           </span>
         ))}
@@ -3005,7 +3006,7 @@ export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
       {ms.length > 0 && <TeamSkills ms={ms} duties={t.duties} />}
       <DutyPicker s={s} t={t} />
       <div className="lbl">{tr("Works on")}</div>
-      {isBackOffice(t) ? (
+      {state.back ? (
         <span className="small mute">
           {tr("The whole company:")}{" "}
           {t
@@ -3027,12 +3028,12 @@ export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
         <AllocEditor s={s} t={t} />
       )}
       {(() => {
-        const f = teamFreeIn(s, t.id);
+        const f = teamWork(s, t.id)!;
         return f.committed > 0 ? (
           <span className="small mute">
             {tr("{{v0}}% of the team's time is on client work; free again in ≈{{days}} days.", {
               v0: Math.round(f.committed * 100),
-              days: f.days,
+              days: f.free,
             })}
           </span>
         ) : null;
@@ -3150,7 +3151,7 @@ function TeamList({ s }: { s: GameState }) {
                     )}
                   </td>
                   <td className="small">
-                    {isBackOffice(x) ? (
+                    {teamState(s, x.id).back ? (
                       <span className="mute">{tr("The whole company")}</span>
                     ) : x.alloc.length ? (
                       x.alloc

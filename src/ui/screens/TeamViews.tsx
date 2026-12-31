@@ -14,7 +14,8 @@ import { CNAME, roleOf } from "../../engine/data/people";
 import { staff, statusText, titleOf, workPlace, onVacation, staffRow } from "../../engine/people";
 import { holidayLabel, holidayRule } from "../../engine/holidays";
 import { manualProducts, orgOf } from "../../engine/orgs";
-import { DUTIES, allProducts } from "../../engine/work";
+import { DUTIES } from "../../engine/work";
+import { teamState } from "../../engine/teamPage";
 import type { Duty } from "../../engine/types";
 import { Av, CardModal, Pill } from "../kit";
 import { TeamPicker } from "../TeamPicker";
@@ -898,7 +899,7 @@ export function DutyPicker({ s, t }: { s: GameState; t: Team }) {
           </span>
         ) : (
           <label className="row small" style={{ gap: 6 }}>
-            <input type="checkbox" checked={allProducts(t)} onChange={(e) => set(cur, e.target.checked ? "all" : "chosen")} />
+            <input type="checkbox" checked={teamState(s, t.id).all} onChange={(e) => set(cur, e.target.checked ? "all" : "chosen")} />
             {tr("Covers every live product (new launches join automatically)")}
           </label>
         ))}

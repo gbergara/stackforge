@@ -1,14 +1,12 @@
 // [#321] Engine caches must stay exact across same-day changes, roster edits and save reloads.
 import { MENTOR_TIME } from "./people";
-import { act, alerts, createProduct, feed, makePerson, newGame, promote, registerNow, setMentor, hoursDay } from "../testPlay";
+import { act, alerts, createProduct, feed, makePerson, newGame, promote, registerNow, setMentor, hoursDay, allocateDay } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { deserialize, serialize, type GameState, type Person, type Sk } from "./index";
 import { peopleIn, person, peopleById } from "./core";
-import { clientPolicyActor, salesLead } from "./contracts";
 import { leaderPlace } from "./placement";
 import { deptBoost } from "./exec";
 import { eventGlow } from "./events";
-import { assignmentOf } from "./work";
 
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
 const SK: Sk = [60, 60, 60, 60];
@@ -124,18 +122,25 @@ describe("[#321] engine caches and indexes", () => {
       createProduct(s, { name: `Q${i}`, cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"] } as never),
     );
     t.alloc = products.map((p) => ({ target: { kind: "product" as const, id: p.id }, share: 0.25 }));
-    const first = assignmentOf(s, t);
-    expect(assignmentOf(s, t)).toBe(first); // cache hit while the legacy signature is unchanged
-    const firstSig = t.assign!.sig;
+    const assigned = (s: GameState) => {
+      for (const p of s.people) p.hours = 8;
+      allocateDay(s);
+      return s.teams[0].assign!.map;
+    };
+    const first = assigned(s);
+    expect(assigned(s)).toEqual(first); // cache hit while the legacy signature is unchanged
+    const firstSig = t.assign!.sig,
+      day0 = t.assign!.day;
 
     t.alloc[0].share = 0.7; // same day, same members and targets, different split
-    expect(assignmentOf(s, t)).toBe(first);
+    expect(assigned(s)).toEqual(first);
+    expect(t.assign!.day).toBe(day0);
     expect(t.assign!.sig).toBe(firstSig);
 
     // Once the weekly schedule is due, it recomputes (and still covers all four projects).
     t.assign!.day -= 10;
-    const next = assignmentOf(s, t);
-    expect(next).not.toBe(first);
+    const next = assigned(s);
+    expect(t.assign!.day).toBe(s.day);
     expect(new Set(Object.values(next).flat()).size).toBe(4);
 
     // A v0.114.1 save (the brief @share signature) keeps its remaining week through reload, with both unchanged
@@ -150,13 +155,16 @@ describe("[#321] engine caches and indexes", () => {
     const imported = deserialize(serialize(s)),
       it = imported.teams[0];
     const importedMap = it.assign!.map;
-    expect(assignmentOf(imported, it)).toBe(importedMap);
+    expect(assigned(imported)).toEqual(importedMap);
+    const kept = it.assign!.day;
     it.assign!.sig = withShares([0.7, 0.25, 0.25, 0.25]); // same current shares
     const importedMap2 = it.assign!.map;
-    expect(assignmentOf(imported, it)).toBe(importedMap2);
+    expect(assigned(imported)).toEqual(importedMap2);
+    expect(it.assign!.day).toBe(kept);
     // Expiry still recomputes after the remaining week.
     it.assign!.day -= 7;
-    expect(assignmentOf(imported, it)).not.toBe(importedMap2);
+    assigned(imported);
+    expect(it.assign!.day).toBe(imported.day);
   });
   it("time for mentees comes off the mentor's day, and goes back when it ends", () => {
     const s = company(325);
@@ -207,7 +215,6 @@ describe("[#388] a big company's screens", () => {
       alerts: cost(() => alerts(s)),
       about: cost(() => peopleIn(s, f)),
       places: cost(() => s.people.map((p) => leaderPlace(s, p))),
-      sales: cost(() => [salesLead(s), clientPolicyActor(s)]),
     };
   }
   it("twice the people take about twice the work", () => {

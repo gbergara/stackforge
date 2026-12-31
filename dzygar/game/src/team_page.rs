@@ -2,10 +2,15 @@
 //! it yet; and the team a new hire would join.
 use serde::Serialize;
 
+use crate::crew::Crew;
 use crate::ids::places;
 use crate::leadership::{asked_for, lead_of, managers_of, on_hold};
 use crate::needs::{Needs, new_team, team_for};
 use crate::personnel::duplicates;
+use crate::split::{
+    Places, all_products, back_office, builds_only, mobile_only, most_products, no_mobile,
+    projects, spread_thin, switch_keep, tuned_by,
+};
 use crate::state::{FeedMessage, GameState};
 
 #[derive(Serialize)]
@@ -22,6 +27,26 @@ struct TeamState {
     lead: Option<String>,
     managers: Vec<TeamManager>,
     needs: Vec<TeamNeed>,
+    /// finance, people or legal only: it serves the whole company
+    back: bool,
+    /// it covers every live product, or only builds
+    all: bool,
+    builds: bool,
+    /// the most products it can take; no limit when it covers them all
+    most: Option<usize>,
+    /// projects at once, and the time they leave to engineers and to support and sales
+    projects: usize,
+    keeps: [f64; 2],
+    /// what coordination leaves of its members' time
+    overhead: f64,
+    /// why it is spread thin
+    thin: Option<FeedMessage>,
+    /// it only does mobile work, and its products with none to do
+    mobile: bool,
+    #[serde(rename = "noMobile")]
+    no_mobile: Vec<String>,
+    /// who re-tunes how it splits its time
+    tuned: FeedMessage,
 }
 #[derive(Serialize)]
 struct TeamManager {
@@ -58,6 +83,8 @@ pub fn teams(s: &mut GameState) -> Teams {
             .collect()
         })
         .collect();
+    let crew = Crew::new(s);
+    let work = Places::new(s);
     let at = places(&s.people);
     let lead = |t: usize| lead_of(s, &at, &s.teams[t]);
     let managers = |t: usize| {
@@ -75,11 +102,25 @@ pub fn teams(s: &mut GameState) -> Teams {
             .enumerate()
             .map(|(t, needs)| {
                 let managers = managers(t);
+                let team = &s.teams[t];
+                let n = projects(team.alloc.iter().map(|a| (&a.target, *a.share)));
+                let first = crew.members(team).first().copied();
                 TeamState {
-                    id: s.teams[t].id.clone(),
+                    id: team.id.clone(),
                     lead: managers.first().map(|m| m.id.clone()),
                     managers,
                     needs,
+                    back: back_office(team),
+                    all: all_products(team),
+                    builds: builds_only(s, &crew, team),
+                    most: most_products(team),
+                    projects: n,
+                    keeps: [switch_keep(n, "eng"), switch_keep(n, "support")],
+                    overhead: first.map_or(1.0, |i| crew.overhead(s, i)),
+                    thin: spread_thin(s, &work, team),
+                    mobile: mobile_only(s, &crew, team),
+                    no_mobile: no_mobile(s, &work, team),
+                    tuned: tuned_by(s, &crew, team),
                 }
             })
             .collect(),

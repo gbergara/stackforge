@@ -2,8 +2,10 @@
 //! (`src/engine/orgs.ts`).
 use std::collections::HashSet;
 
+use serde::Serialize;
+
 use crate::actions::Reply;
-use crate::careers::log_career;
+use crate::careers::{LEAD_BAR, log_career};
 use crate::clients::client_teams;
 use crate::crew::{department, is_founder, pace_on, role_of};
 use crate::feed::{Value, feed, msg};
@@ -192,10 +194,9 @@ fn plan(s: &GameState, o: &Org) -> Vec<(Item, Vec<usize>)> {
     }
     let side = |at: usize| {
         let t = &s.teams[at];
-        let mood = |a, (_, p): (usize, &Person)| a + (*p.morale / 75.0).clamp(0.3, 1.15);
         Side {
             at,
-            cap: members(s, t).fold(0.0, mood).max(0.3),
+            cap: capacity(s, t),
             load: 0.0,
             n: 0,
             most: PER_PERSON.max(PER_PERSON * t.members.len()),
@@ -239,6 +240,160 @@ fn plan(s: &GameState, o: &Org) -> Vec<(Item, Vec<usize>)> {
         }
     }
     out
+}
+
+/// How much work a team's people take: their number, weighed by their morale.
+fn capacity(s: &GameState, t: &Team) -> f64 {
+    let mood = |a, (_, p): (usize, &Person)| a + (*p.morale / 75.0).clamp(0.3, 1.15);
+    members(s, t).fold(0.0, mood).max(0.3)
+}
+#[derive(Serialize)]
+pub struct Page {
+    orgs: Vec<OrgState>,
+    leaderless: Vec<Leaderless>,
+}
+#[derive(Serialize)]
+struct OrgState {
+    id: String,
+    work: Vec<Shared>,
+    teams: Vec<TeamLoad>,
+    directors: Vec<String>,
+}
+/// A product or a job, how much work it has and the teams on it.
+#[derive(Serialize)]
+struct Shared {
+    target: ActivityTarget,
+    load: f64,
+    teams: Vec<String>,
+}
+#[derive(Serialize)]
+struct TeamLoad {
+    id: String,
+    load: f64,
+    /// work for each person, against the organization's average
+    ratio: f64,
+}
+/// A team without a lead, and who could be it.
+#[derive(Serialize)]
+struct Leaderless {
+    team: String,
+    /// who says so
+    by: Option<String>,
+    pick: Option<String>,
+    /// nobody is ready: the closest
+    near: Option<String>,
+    role: String,
+    need: f64,
+}
+/// Organizations as the screens show them.
+pub fn page(s: &GameState) -> Page {
+    let of = |o: &Org| {
+        let plan = plan(s, o);
+        let mut work: Vec<Shared> = Vec::with_capacity(plan.len());
+        let mut loads: Vec<(usize, f64)> = Vec::new();
+        if !back_office(&o.duty) {
+            loads.extend(
+                o.teams
+                    .iter()
+                    .filter_map(|id| team(s, id))
+                    .map(|t| (t, 0.0)),
+            );
+        }
+        for (it, ts) in plan {
+            for l in loads.iter_mut().filter(|l| ts.contains(&l.0)) {
+                l.1 += it.load / ts.len() as f64;
+            }
+            work.push(Shared {
+                target: it.target,
+                load: it.load,
+                teams: ts.into_iter().map(|t| s.teams[t].id.clone()).collect(),
+            });
+        }
+        let cap = |t: usize| capacity(s, &s.teams[t]);
+        let all = loads.iter().fold(0.0, |a, l| a + l.1);
+        let room = loads.iter().fold(0.0, |a, l| a + cap(l.0));
+        let usual = all / room.max(0.01);
+        let one = |(t, load): (usize, f64)| TeamLoad {
+            id: s.teams[t].id.clone(),
+            load,
+            ratio: if usual > 0.0 {
+                load / cap(t) / usual
+            } else {
+                0.0
+            },
+        };
+        OrgState {
+            id: o.id.clone(),
+            work,
+            teams: loads.into_iter().map(one).collect(),
+            directors: directors(s, &o.duty).map(|p| p.id.clone()).collect(),
+        }
+    };
+    Page {
+        orgs: s.orgs.iter().flatten().map(of).collect(),
+        leaderless: s.teams.iter().filter_map(|t| leaderless(s, t)).collect(),
+    }
+}
+/// [M120] A team of three or more without a lead: the best of those who can move to management now, or the closest.
+fn leaderless(s: &GameState, t: &Team) -> Option<Leaderless> {
+    let led = |p: &Person| {
+        if is_founder(p) {
+            p.leads == Some(true)
+        } else {
+            p.track == "mgr" && *p.level >= 3.0
+        }
+    };
+    let hired = members(s, t).filter(|(_, p)| !is_founder(p)).count();
+    if hired < 3 || members(s, t).any(|(_, p)| led(p)) {
+        return None;
+    }
+    let mut org = s.orgs.iter().flatten();
+    let by = org.find(|o| o.teams.contains(&t.id));
+    let by = by.and_then(|o| directed(s, o)).or_else(|| {
+        let ceo = |p: &Person| p.role == "ceo" && !is_founder(p);
+        s.people.iter().position(ceo)
+    });
+    let staff = || {
+        let all = members(s, t).map(|m| m.1);
+        all.filter(|p| !is_founder(p) && p.track != "mgr" && p.role != "ceo")
+    };
+    let best = |all: &mut dyn Iterator<Item = &'_ Person>| -> Option<String> {
+        let skill = |p: &Person| p.sk.iter().fold(0.0, |a: f64, v| a.max(**v));
+        let mut top: Option<(f64, f64, String)> = None;
+        for p in all {
+            let (lead, main) = (*p.lead, skill(p));
+            let better = |t: &(f64, f64, String)| lead > t.0 || (lead == t.0 && main > t.1);
+            if top.as_ref().is_none_or(better) {
+                top = Some((lead, main, p.id.clone()));
+            }
+        }
+        top.map(|t| t.2)
+    };
+    let need = LEAD_BAR[3];
+    let pick = best(&mut staff().filter(|p| *p.level >= 2.0 && *p.lead >= need));
+    let near = if pick.is_none() {
+        best(&mut staff())
+    } else {
+        None
+    };
+    let mut roles: Vec<(&str, usize)> = Vec::new();
+    for p in staff() {
+        match roles.iter_mut().find(|r| r.0 == p.role) {
+            Some(r) => r.1 += 1,
+            None => roles.push((&p.role, 1)),
+        }
+    }
+    let role = roles
+        .into_iter()
+        .reduce(|a, b| if b.1 > a.1 { b } else { a });
+    Some(Leaderless {
+        team: t.id.clone(),
+        by: by.map(|i| s.people[i].id.clone()),
+        pick,
+        near,
+        role: role.map_or("backend", |r| r.0).to_owned(),
+        need,
+    })
 }
 
 /// What an organization looked like when its work was last shared out.

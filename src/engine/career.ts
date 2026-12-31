@@ -42,5 +42,5 @@ export function nextStep(s: GameState, job: JobContract) {
   const track = s.employment?.track ?? 0;
   return { ...job.next, skill: TRACK_SKILLS[track], title: jobTitle(track, job.next.to, false, year(s)) };
 }
-/** Your chance at each job on the board, and whether they know your work. */
-export const chances = (s: GameState) => ask<{ id: string; odds: number; known: boolean }[]>(s, { q: "chances" });
+/** Your chance at each job on the board, whether they know your work, and how well you know its tools. */
+export const chances = (s: GameState) => ask<{ id: string; odds: number; known: boolean; techs: number[] }[]>(s, { q: "chances" });

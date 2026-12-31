@@ -22,15 +22,15 @@ use crate::severance::{has_or_awaits, severance};
 use crate::staff::top_role;
 use crate::staffing;
 use crate::state::{
-    ActivityTarget, Allocation, Deal, Feature, GameState, GameStateEntitie, JobPost, MaEvent,
-    Office, Person, ProductHist, Sub, TargetProduct, Team,
+    ActivityTarget, Allocation, Deal, Feature, FeedMessage, GameState, GameStateEntitie, JobPost,
+    MaEvent, Office, Person, ProductHist, Sub, TargetProduct, Team,
 };
 use crate::subsidiaries::refresh;
 use crate::tables::{City, tables};
 use crate::world::big_money;
 
 /// The most people a merger can take in at once.
-const MERGE_MAX: f64 = 60.0;
+pub const MERGE_MAX: f64 = 60.0;
 /// The staff of a typical software company, about half of it engineering.
 const MIX: [(&str, f64); 11] = [
     ("backend", 0.2),
@@ -733,6 +733,55 @@ fn plan(s: &GameState, team: &str, place: Option<&str>) -> Result<Plan, Reply> {
         city,
         cc,
     })
+}
+/// A client team that could become a company, or what stops it.
+#[derive(Serialize)]
+pub struct SpinOut {
+    team: String,
+    error: Option<FeedMessage>,
+    /// where it could be based, the best first
+    places: Vec<SpinPlace>,
+}
+#[derive(Serialize)]
+struct SpinPlace {
+    key: String,
+    cc: String,
+    city: String,
+    members: usize,
+    cost: f64,
+}
+pub fn spin_outs(s: &GameState) -> Vec<SpinOut> {
+    let ours = |t: &&Team| t.sub.as_ref().is_none_or(String::is_empty) && delivers(t);
+    let one = |t: &Team| {
+        let (error, places) = match plan(s, &t.id, None) {
+            Err(why) => (why, Vec::new()),
+            Ok(p) => {
+                let mut all = places(s, t);
+                if all.is_empty() {
+                    all.push(Place {
+                        cc: p.cc,
+                        city: p.city,
+                        members: p.members,
+                        desks: 0,
+                    });
+                }
+                (None, all)
+            }
+        };
+        let place = |l: Place| SpinPlace {
+            key: format!("{}:{}", l.cc, l.city),
+            cost: setup_cost(s, &l.cc),
+            cc: l.cc,
+            city: l.city,
+            members: l.members,
+        };
+        SpinOut {
+            team: t.id.clone(),
+            error,
+            places: places.into_iter().map(place).collect(),
+        }
+    };
+    s.teams.iter().filter(ours).map(one).collect()
 }
 /// Level of an executive.
 const TOP_MANAGER: f64 = 7.0;

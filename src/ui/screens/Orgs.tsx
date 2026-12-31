@@ -7,23 +7,13 @@ import { openDeep } from "../kit";
 // [M120] Organizations: teams grouped by duty; each can split its products among its teams automatically or leave
 // each team's products to the player (the default, #409).
 import type { Duty, GameState } from "../../engine";
+import type { TargetRef } from "../../engine/types";
 import { dispatch } from "../store";
-import {
-  ORG_PRESETS,
-  directorsFor,
-  planOrg,
-  orgItems,
-  directorTitles,
-  teamLoads,
-  leadSuggestions,
-  manualProducts,
-  productDuty,
-} from "../../engine/orgs";
+import { ORG_PRESETS, directorTitles, leaderless, manualProducts, orgState, productDuty, teamLoads } from "../../engine/orgs";
 import type { ReactNode } from "react";
 import { Av, CardModal, LeadAv } from "../kit";
 import { openPerson } from "../face";
 import { useState } from "react";
-import { targetKey } from "../../engine/work";
 import { staffRow, titleOf } from "../../engine/people";
 import { seatOf } from "../../engine/exec";
 import { teamState } from "../../engine/teamPage";
@@ -47,12 +37,10 @@ const DUTY_L: Partial<Record<Duty, string>> = perLang(() => ({
 export function Orgs({ s }: { s: GameState }) {
   const orgs = s.orgs ?? [],
     free = s.teams.filter((t) => !orgs.some((o) => o.teams.includes(t.id)) && t.members.length);
-  const nameOf = (k: string) => {
-    const [kind, id] = k.split(":");
-    return kind === "product"
-      ? (s.products.find((p) => p.id === id)?.name ?? "?")
-      : tr("Client: {{v0}}", { v0: s.contracts.find((c) => c.id === id)?.client ?? "?" });
-  };
+  const nameOf = (t: TargetRef) =>
+    t.kind === "product"
+      ? (s.products.find((p) => p.id === t.id)?.name ?? "?")
+      : tr("Client: {{v0}}", { v0: s.contracts.find((c) => t.kind === "contract" && c.id === t.id)?.client ?? "?" });
   return (
     <div className="card stack" style={{ gap: 10 }}>
       <div className="row between">
@@ -76,9 +64,8 @@ export function Orgs({ s }: { s: GameState }) {
       </div>
       <ClientPolicyCard s={s} compact />
       {orgs.map((o) => {
-        const plan = planOrg(s, o),
-          items = orgItems(s, o),
-          dirs = directorsFor(s, o),
+        const { work, directors } = orgState(s, o.id),
+          dirs = s.people.filter((p) => directors.includes(p.id)),
           dir = s.people.find((p) => p.id === o.director),
           hasProductScope = productDuty(o),
           manual = manualProducts(o);
@@ -225,7 +212,7 @@ export function Orgs({ s }: { s: GameState }) {
                 </select>
               )}
             </div>
-            {o.teams.length > 0 && items.length > 0 && (
+            {work.length > 0 && (
               <div
                 className="small"
                 title={
@@ -239,19 +226,19 @@ export function Orgs({ s }: { s: GameState }) {
                 {o.teams.map((id) => {
                   const t = s.teams.find((x) => x.id === id);
                   if (!t) return null;
-                  const mine = [...plan.entries()].filter(([, ts]) => ts.includes(id)).map(([k]) => k);
+                  const mine = work.filter((w) => w.teams.includes(id));
                   return (
                     <div key={id}>
                       <b>{teamLabel(t)}</b>:{" "}
                       {mine.length ? (
-                        mine.map((k) => `${nameOf(k)}${(plan.get(k)?.length ?? 1) > 1 ? tr(" (shared)") : ""}`).join(", ")
+                        mine.map((w) => `${nameOf(w.target)}${w.teams.length > 1 ? tr(" (shared)") : ""}`).join(", ")
                       ) : (
                         <span className="mute">{tr("nothing yet")}</span>
                       )}
                       <span className="dim tiny">
                         {" "}
                         {tr("· load {{v0}}", {
-                          v0: mine.reduce((a, k) => a + (items.find((i) => targetKey(i.target) === k)?.load ?? 0), 0).toFixed(1),
+                          v0: mine.reduce((a, w) => a + w.load, 0).toFixed(1),
                         })}
                       </span>
                     </div>
@@ -370,8 +357,8 @@ export function OrgChart({ s }: { s: GameState }) {
             {l
               ? tr("Lead: {{name}}", { name: l.name })
               : (() => {
-                  const g = leadSuggestions(s).find((x) => x.team.id === t.id);
-                  return g?.pick ? tr("No lead · suggested: {{v0}}", { v0: g.pick.name.split(" ")[0] }) : tr("No lead");
+                  const pick = s.people.find((p) => p.id === leaderless(s).find((x) => x.team === t.id)?.pick);
+                  return pick ? tr("No lead · suggested: {{v0}}", { v0: pick.name.split(" ")[0] }) : tr("No lead");
                 })()}
             {t.members.length > 12 && (
               <span
@@ -735,7 +722,14 @@ export function OrgHow() {
 
 /** [M120] Teams without a lead: who the director suggests, with one click to promote or to post a Team Lead job. */
 export function LeadSuggestions({ s }: { s: GameState }) {
-  const all = leadSuggestions(s),
+  const who = (id: string | null) => s.people.find((p) => p.id === id),
+    all = leaderless(s).map((x) => ({
+      ...x,
+      team: s.teams.find((t) => t.id === x.team)!,
+      by: who(x.by),
+      pick: who(x.pick),
+      near: who(x.near),
+    })),
     [more, setMore] = useState(false),
     xs = more ? all : all.slice(0, 4);
   if (!all.length) return null;

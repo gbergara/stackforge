@@ -2,9 +2,8 @@
 import type { IndustryId } from "./data/industries";
 import type { Stance } from "./placements";
 import type { CollectionsPolicy } from "./collectionsPolicy";
-import type { Allocation, GameState, JobPost, Product, RoleId, Duty } from "./types";
+import type { Allocation, ClientPolicy, GameState, JobPost, Product, RoleId, Duty } from "./types";
 import type { CategoryId, Model } from "./data/categories";
-import type { ClientPolicy } from "./contracts";
 
 export type Action =
   | { t: "noop" }

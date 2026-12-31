@@ -3,9 +3,12 @@ use std::collections::HashMap;
 
 use crate::assign::{Matrix, greedy, hungarian};
 use crate::crew::{Crew, is_founder, lead_share};
+use crate::feed::msg;
 use crate::js::round;
 use crate::json::{Map, Num};
-use crate::state::{ActivityTarget, Allocation, GameState, Product, Task, Team, TeamAssign};
+use crate::state::{
+    ActivityTarget, Allocation, FeedMessage, GameState, Person, Product, Task, Team, TeamAssign,
+};
 use crate::tables::tables;
 
 /// [M119] Projects one person looks after at most.
@@ -203,27 +206,82 @@ pub fn give_share(alloc: &mut [Allocation]) {
     }
 }
 
-/// [M96] Days between changes of a team's split: every day with the founder, less often without a good lead.
-fn every(s: &GameState, crew: &Crew, t: &Team) -> f64 {
-    let members = crew.members(t);
-    let mut lead: Option<f64> = None;
-    for p in members
-        .iter()
-        .map(|i| &s.people[*i])
-        .filter(|p| !is_founder(p) && lead_share(p) > 0.0)
-    {
-        lead = Some(lead.map_or(*p.lead, |l| l.max(*p.lead)));
+/// [M96] Who changes a team's split, and every how many days: every day with the founder, less often without a good lead.
+fn tuner<'a>(s: &'a GameState, crew: &Crew, t: &Team) -> (Option<&'a Person>, f64) {
+    let (mut me, mut lead): (Option<&Person>, Option<&Person>) = (None, None);
+    for p in crew.members(t).into_iter().map(|i| &s.people[i]) {
+        if is_founder(p) {
+            me = me.or(Some(p));
+        } else if lead_share(p) > 0.0 && lead.is_none_or(|l| *p.lead > *l.lead) {
+            lead = Some(p);
+        }
     }
-    let me = members
-        .iter()
-        .map(|i| &s.people[*i])
-        .find(|p| is_founder(p));
     match (me, lead) {
-        (Some(_), None) => 1.0,
-        (Some(me), Some(l)) if *me.lead >= l => 1.0,
-        (_, Some(l)) => round(14.0 * (1.0 - l / 100.0)).max(1.0),
-        (None, None) => 14.0,
+        (Some(me), None) => (Some(me), 1.0),
+        (Some(me), Some(l)) if *me.lead >= *l.lead => (Some(me), 1.0),
+        (_, Some(l)) => (Some(l), round(14.0 * (1.0 - *l.lead / 100.0)).max(1.0)),
+        (None, None) => (None, 14.0),
     }
+}
+fn every(s: &GameState, crew: &Crew, t: &Team) -> f64 {
+    tuner(s, crew, t).1
+}
+/// The same, in words.
+pub fn tuned_by(s: &GameState, crew: &Crew, t: &Team) -> FeedMessage {
+    let (who, n) = tuner(s, crew, t);
+    let name = || who.map_or("", |p| p.name.split(' ').next().unwrap_or_default());
+    match who {
+        Some(p) if is_founder(p) => msg("you, daily", &[]),
+        Some(_) if n == 1.0 => msg("{{name}}, daily", &[("name", name().into())]),
+        Some(_) => msg(
+            "{{name}}, every {{n}} days",
+            &[("name", name().into()), ("n", n.into())],
+        ),
+        None => msg("the team itself, every two weeks (no lead)", &[]),
+    }
+}
+/// Everyone in the team does mobile work only.
+pub fn mobile_only(s: &GameState, crew: &Crew, t: &Team) -> bool {
+    let members = crew.members(t);
+    t.mobile_only == Some(true)
+        || !members.is_empty() && members.into_iter().all(|i| s.people[i].role == "mobile")
+}
+/// The team's products with no mobile work open.
+pub fn no_mobile(s: &GameState, at: &Places, t: &Team) -> Vec<String> {
+    let idle = |a: &Allocation| {
+        let i = at.product(&a.target)?;
+        (mobile_work(&s.products[i]) == (false, false)).then(|| s.products[i].id.clone())
+    };
+    t.alloc.iter().filter_map(idle).collect()
+}
+/// The most products a team can look after; no limit when it covers them all.
+pub fn most_products(t: &Team) -> Option<usize> {
+    (!all_products(t)).then(|| PER_PERSON.max(PER_PERSON * t.members.len()))
+}
+/// [M119] Cognitive load (Skelton & Pais 2019, Team Topologies): why a team that builds has too much to look after.
+pub fn spread_thin(s: &GameState, at: &Places, t: &Team) -> Option<FeedMessage> {
+    let builds = covers(t, "build") && !back_office(t) && !all_products(t);
+    if !builds || t.focus.as_deref() == Some("clients") {
+        return None;
+    }
+    let on =
+        |a: &&Allocation| a.target.kind == "product" && *a.share > 0.0 && at.valid(s, &a.target);
+    let (prods, n) = (t.alloc.iter().filter(on).count(), t.members.len());
+    if prods < 2 {
+        return None;
+    }
+    if n >= 2 && prods > n.div_ceil(3).max(1) {
+        return Some(msg(
+            "{{prods}} products for {{n}} people: each product gets little attention and nobody owns one. Team Topologies: about one product area per team.",
+            &[("prods", prods.into()), ("n", n.into())],
+        ));
+    }
+    (n > 9).then(|| {
+        msg(
+            "{{n}} people: past the 5–9 a team can coordinate. Split it by product.",
+            &[("n", n.into())],
+        )
+    })
 }
 /// New or finished work is split at once; otherwise the split changes at the team's pace.
 pub fn due(s: &GameState, crew: &Crew, at: &Places, t: &Team) -> bool {

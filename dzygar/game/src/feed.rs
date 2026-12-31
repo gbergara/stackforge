@@ -93,6 +93,11 @@ impl From<String> for Value {
         Self(Json::from(v))
     }
 }
+impl From<usize> for Value {
+    fn from(v: usize) -> Self {
+        (v as f64).into()
+    }
+}
 impl From<f64> for Value {
     fn from(v: f64) -> Self {
         Self(serde_json::to_value(Num(v)).unwrap_or_default())

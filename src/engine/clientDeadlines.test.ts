@@ -1,8 +1,8 @@
 // [#176, #164] A team with more client work than it can finish on time: earliest deadline first, an explanation that
 // says what each job really gets, and estimates that count holidays and sick days.
-import { contractsTick, newGame, workloadShares } from "../testPlay";
+import { staffRow } from "./people";
+import { contractsTick, newGame, workloadShares, paceOf } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { availability } from "./contracts";
 
 const job = (id: string, dl: number, left: number) =>
   ({
@@ -42,11 +42,17 @@ describe("[#176] an overbooked team", () => {
   it("estimates count an employee's paid leave, not the founder's", () => {
     const s = newGame(4, "mad"),
       me = s.people.find((p) => p.founder)!;
-    expect(availability(s, me)).toBe(1);
-    const emp = { ...me, founder: false, id: "e1" };
+    // the same person, where the law gives more days off and where it gives fewer
+    const emp = { ...me, founder: false, id: "e1", role: "backend" as const, hired: s.day - 400, mode: "remote" as const };
     s.people.push(emp);
-    expect(availability(s, emp)).toBeLessThan(0.95);
-    expect(availability(s, emp)).toBeGreaterThan(0.8);
+    const at = (cc: string) => {
+      Object.assign(emp, { cc, city: undefined });
+      return { days: staffRow(s, "e1").vacAllow, pace: paceOf(s, emp) };
+    };
+    const spain = at("ES"),
+      mexico = at("MX");
+    expect(spain.days).toBeGreaterThan(mexico.days);
+    expect(spain.pace / mexico.pace).toBeCloseTo((1 - spain.days / 252) / (1 - mexico.days / 252), 4);
   });
 });
 

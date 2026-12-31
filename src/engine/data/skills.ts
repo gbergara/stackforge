@@ -208,20 +208,6 @@ export const DUTY_SK: Record<string, Partial<Skills>> = {
   strategy: { mgmt: 0.22, fin: 0.22, sales: 0.16, ops: 0.3, design: 0.1 },
   legal: { law: 0.6, ops: 0.4 },
 };
-/** A weighted skill: Σ wₖ·skillₖ. */
-/** A person's skills brought in step with their older values first (anything may have changed those today). */
-const fresh = (p: Src): Skills => {
-  if ("id" in p && p.skills) syncSkills(p as Person);
-  return skillsOf(p);
-};
-export const skillMix = (p: Src, w: Partial<Skills>) => {
-  const sx = fresh(p);
-  let v = 0;
-  for (const k in w) v += sx[k as SkillId] * (w[k as SkillId] ?? 0);
-  return v;
-};
-/** One skill's value. */
-export const sv = (p: Src, k: SkillId) => fresh(p)[k];
 
 // ── step 4: hiring ──
 /** The skill a specialist role is hired for, kept from its own track (#130, #131, support). */
@@ -236,3 +222,5 @@ export function adSkills(role: string, w: readonly number[]): SkillId[] {
   );
   return [...(sig ? [sig] : []), ...rest].slice(0, 3);
 }
+/** Practice makes perfect: proficiency approaches 100 exponentially with time spent using it (Newell & Rosenbloom 1981). */
+export const TECH_K = 0.0115;

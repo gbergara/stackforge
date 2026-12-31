@@ -1,5 +1,7 @@
 //! New client work: how many offers arrive, who sends them and on what terms (`offerMarket` in
 //! `src/engine/contracts.ts`).
+use serde::Serialize;
+
 use crate::clients::{city_price, day_rate, weekend};
 use crate::contracts::profile;
 use crate::feed::{feed, msg};
@@ -227,20 +229,40 @@ pub fn offer(s: &mut GameState, project: bool, from: Option<&str>) -> Option<Off
     })
 }
 
+/// How many offers come on a weekday: small jobs, projects, and what finding clients multiplies the small ones by.
+#[derive(Serialize)]
+pub struct Arrivals {
+    gigs: f64,
+    projects: f64,
+    effort: f64,
+}
+pub fn arrivals(s: &GameState) -> Arrivals {
+    let (day, busy) = (*s.day, *s.today.bizdev);
+    let mood = demand(s.year());
+    let effort = 1.0 + adbudg(busy, 0.0, 1.5, 1.2, 0.6);
+    let employed = s.employment.is_some();
+    Arrivals {
+        gigs: if employed {
+            0.0
+        } else {
+            mood * (0.3 + *s.rep / 100.0).min(0.9)
+                * if *s.prospect_until > day { 3.0 } else { 1.0 }
+                * effort
+        },
+        projects: if s.company.is_none() || s.people.len() < 3 || employed {
+            0.0
+        } else {
+            mood * (0.015 + adbudg(busy, 0.0, 0.25, 1.3, 1.0) + *s.rep / 4_000.0)
+        },
+        effort,
+    }
+}
 /// Today's new offers, and what brand marketing does for the company's name.
 pub fn offers(s: &mut GameState) {
     let day = *s.day;
     s.offers.retain(|o| *o.exp > day);
     let part = if weekend(s) { 0.1 } else { 1.0 };
-    let effort = *s.today.bizdev;
-    let mood = demand(s.year());
-    let gigs = if s.employment.is_some() {
-        0.0
-    } else {
-        mood * (0.3 + *s.rep / 100.0).min(0.9)
-            * if *s.prospect_until > day { 3.0 } else { 1.0 }
-            * (1.0 + adbudg(effort, 0.0, 1.5, 1.2, 0.6))
-    };
+    let gigs = arrivals(s).gigs;
     let count = |s: &GameState, kind: &str| s.offers.iter().filter(|o| o.kind == kind).count();
     let mut k = s.rng().poisson(gigs * part);
     while k > 0.0 && count(s, "gig") < 6 {
@@ -248,12 +270,7 @@ pub fn offers(s: &mut GameState) {
         s.offers.extend(o);
         k -= 1.0;
     }
-    let small = s.company.is_none() || s.people.len() < 3 || s.employment.is_some();
-    let projects = if small {
-        0.0
-    } else {
-        mood * (0.015 + adbudg(effort, 0.0, 0.25, 1.3, 1.0) + *s.rep / 4_000.0)
-    };
+    let projects = arrivals(s).projects;
     let mut k = s.rng().poisson(projects * part);
     while k > 0.0 && count(s, "project") < 3 {
         k -= 1.0;

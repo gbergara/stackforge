@@ -19,23 +19,19 @@ import { deserialize, serialize, type GameState, type Offer, type Person } from 
 import { employerSS } from "./ledger";
 import { desksUsed, officeMonthly } from "./offices";
 import { entitySetupCost } from "./employment";
-import {
-  groupSubHeads,
-  isOutsourcingSub,
-  outsourcingCapacity,
-  outsourcingClients,
-  outsourcingMonths,
-  outsourcingStats,
-  outsourcingSubs,
-  spinLocations,
-  spinOutPlan,
-} from "./outsourcing";
-import { salePrice, subValue, type Sub } from "./acquisitions";
-import { subsidiaryReview } from "./subsidiaryReview";
+import { armOf, companies, spinOuts } from "./group";
+import { groupSubHeads, isOutsourcingSub, outsourcingSubs } from "./outsourcing";
+import type { Sub } from "./acquisitions";
+import { say } from "../i18n/messages";
 import { ranking } from "./ranking";
 import { toReplace, turnover } from "./exits";
 import type { Org } from "./orgs";
 
+/** Whether a team could become a company of its own: undefined when it isn't a client team, else what stops it. */
+const spin = (s: GameState, team: string) => {
+  const x = spinOuts(s).find((v) => v.team === team);
+  return x && { ...x, error: x.error && say(x.error) };
+};
 function setup(seed = 266) {
   const s = newGame(seed, "mad", "OutCo", 2012);
   s.savings += 3000;
@@ -135,31 +131,27 @@ describe("[#266] outsourcing subsidiary", () => {
   it("rejects founder/C-level, product work, back-office teams, empty teams and bad setup", () => {
     const s = setup();
     const founder = s.people.find((p) => p.founder)!;
-    expect(spinOutPlan(s, "t0")).toMatchObject({ ok: false });
+    expect(spin(s, "t0")).toBeUndefined();
     const [a] = [hire(s, "Ana Dev")];
     // Back-office teams have no product allocation; they must never appear as outsourcing candidates.
     team(s, "fin", "Finance", [a], false);
-    const finPlan = spinOutPlan(s, "fin");
-    expect(finPlan).toMatchObject({ ok: false });
-    if (!finPlan.ok) expect(finPlan.error).toMatch(/Only client-delivery teams/);
+    expect(spin(s, "fin")).toBeUndefined();
+    expect(act(s, { t: "spinOut", team: "fin", name: "Fin" })).toMatch(/Only client-delivery teams/);
     team(s, "leaders", "Founder Client Team", [founder, a], true);
-    const leaderPlan = spinOutPlan(s, "leaders");
-    expect(leaderPlan).toMatchObject({ ok: false });
-    if (!leaderPlan.ok) expect(leaderPlan.error).toContain(founder.name);
+    expect(spin(s, "leaders")!.error).toContain(founder.name);
     team(s, "empty", "Empty", []);
-    expect(spinOutPlan(s, "empty")).toMatchObject({ ok: false });
+    expect(spin(s, "empty")!.error).toMatch(/nobody in it/);
     team(s, "prod", "Product", [a]);
     s.teams.find((t) => t.id === "prod")!.alloc = [{ target: { kind: "product", id: "p1" }, share: 1 }];
-    expect(spinOutPlan(s, "prod")).toMatchObject({ ok: false });
+    expect(spin(s, "prod")!.error).toMatch(/product work/);
     team(s, "t1", "Client Squad", [a]);
-    const plan = spinOutPlan(s, "t1");
-    expect(plan).toMatchObject({ ok: true, cc: "ES", city: "mad" });
+    expect(spin(s, "t1")).toMatchObject({ error: null, places: [{ cc: "ES", city: "mad" }] });
     s.cash = 0;
     expect(act(s, { t: "spinOut", team: "t1", name: "NoCash" })).toContain("costs");
     s.cash = 500_000;
     expect(act(s, { t: "spinOut", team: "t1", name: "OutCo" })).toContain("already a company");
     expect(act(s, { t: "spinOut", team: "t1", name: "OkCo" })).toContain("OkCo");
-    expect(spinOutPlan(s, "t1")).toMatchObject({ ok: false });
+    expect(spin(s, "t1")).toBeUndefined();
     expect(founder.founder).toBe(true);
   });
 
@@ -176,17 +168,17 @@ describe("[#266] outsourcing subsidiary", () => {
     expect(act(s, { t: "takeOffer", id: "test-offer", team: "t1", share: 1 })).toContain("Contract signed");
     const c = s.contracts.find((c) => c.sub === x.id)!;
     expect(c.paidDep).toBe(5000);
-    let st = outsourcingStats(s, x);
+    let st = armOf(s, x.id);
     expect(st.revenue).toBe(5000);
     expect(x.earnedRev).toBe(5000);
     expect(st.heads).toBe(2);
-    expect(st.monthlyPayroll).toBeCloseTo(3000 * (1 + employerSS(s, a)) + 4000 * (1 + employerSS(s, b)), 2);
+    expect(st.payroll).toBeCloseTo(3000 * (1 + employerSS(s, a)) + 4000 * (1 + employerSS(s, b)), 2);
     // the founder shares the HQ office, so the subsidiary is allocated the desks its people occupy
     const founder = s.people.find((p) => p.founder)!;
     founder.office = "of0";
     const used = desksUsed(s, s.offices[0]!);
-    st = outsourcingStats(s, x);
-    expect(st.monthlyOffice).toBeCloseTo((officeMonthly(s, s.offices[0]!) * 2) / used, 5);
+    st = armOf(s, x.id);
+    expect(st.office).toBeCloseTo((officeMonthly(s, s.offices[0]!) * 2) / used, 5);
 
     // Finish the work: the unpaid invoice belongs to the subsidiary too.
     for (const t of c.tasks) t.done = t.total;
@@ -198,21 +190,19 @@ describe("[#266] outsourcing subsidiary", () => {
     receivablesTick(s);
     expect(s.receivables.some((r) => r.id === inv.id)).toBe(false);
     expect(x.earnedRev).toBe(10_000);
-    st = outsourcingStats(s, x);
+    st = armOf(s, x.id);
     expect(st.revenue).toBe(10_000);
-    const detail = outsourcingClients(s, x);
-    expect(detail.rows[0]).toMatchObject({ name: "Acme", revenue: 10_000, payments: 2, contracts: 0 });
-    expect(detail.rows[0].satisfaction).not.toBeNull();
-    const months = outsourcingMonths(s, x, 12);
+    expect(st.clients[0]).toMatchObject({ name: "Acme", revenue: 10_000, contracts: 0 });
+    expect(st.clients[0].satisfaction).not.toBeNull();
+    const months = st.history;
     expect(months).toHaveLength(12);
     expect(months.at(-1)!.revenue).toBe(10_000);
-    expect(months.at(-1)!.profit).toBeCloseTo(10_000 - months.at(-1)!.cost, 5);
+    expect(months.at(-1)!.cost).toBeCloseTo(st.cost, 5);
     // [#350] founded today: measured over the one month it has existed, not over twelve
     expect(st.months).toBe(1);
-    expect(st.monthlyProfit).toBeCloseTo(10_000 - st.avgCost, 5);
-    expect(st.margin).toBeCloseTo((10_000 - st.avgCost) / 10_000, 5);
-    expect(st.contracts).toBe(0);
-    expect(subsidiaryReview({ ...s, subs: [x] } as GameState)).toBeNull();
+    expect(st.monthlyProfit).toBeCloseTo(10_000 - st.cost, 5);
+    expect(st.margin).toBeCloseTo((10_000 - st.cost) / 10_000, 5);
+    expect(companies(s).review).toBeNull(); // the portfolio review is for companies you bought
   });
 
   it("moves teams in, closes the subsidiary, and protects against passive-sub actions", () => {
@@ -242,8 +232,8 @@ describe("[#266] outsourcing subsidiary", () => {
     expect(trimSub(s, x.id, 1)).toContain("real people");
     expect(sellSub(s, x.id)).toContain("Nobody would pay"); // [#356] no paid work yet
     expect(s.subs!.some((v) => v.id === x.id)).toBe(true);
-    expect(subsidiaryReview(s)?.items.map((i) => i.sub.id)).toEqual(["acq"]);
-    expect(subValue(s, x)).toBe(0);
+    expect(companies(s).review?.items).toEqual(["acq"]);
+    expect(armOf(s, x.id).price).toBe(0);
 
     const headsBefore = s.people.length + groupSubHeads(s);
     expect(ranking(s).find((r) => r.id === "me")!.heads).toBe(headsBefore);
@@ -307,14 +297,10 @@ describe("[#266] outsourcing subsidiary", () => {
     c.mode = "remote";
     c.cc = "EE";
     c.office = "of0";
-    const locs = spinLocations(s, "t1");
+    const locs = spin(s, "t1")!.places;
     expect(locs.map((l) => `${l.cc}:${l.city}`)).toEqual(expect.arrayContaining(["ES:mad", "PT:lis", "EE:tll"]));
-    const lis = locs.find((l) => l.key === "PT:lis")!;
-    expect(lis).toMatchObject({ officeMembers: 1 });
-    expect(locs.find((l) => l.key === "EE:tll")).toMatchObject({ remoteMembers: 1 });
-    const plan = spinOutPlan(s, "t1", "PT:lis");
-    expect(plan).toMatchObject({ ok: true, cc: "PT", city: "lis", cost: entitySetupCost("PT", s) });
-    expect(spinOutPlan(s, "t1", "DE:ber")).toMatchObject({ ok: false });
+    expect(locs.find((l) => l.key === "PT:lis")).toMatchObject({ members: 1, cost: entitySetupCost("PT", s) });
+    expect(act(s, { t: "spinOut", team: "t1", name: "Berlin", place: "DE:ber" })).toContain("can't start there");
     const msg = act(s, { t: "spinOut", team: "t1", name: "Lisbon Delivery", place: "PT:lis" });
     expect(msg).toContain("Lisbon Delivery");
     expect(outsourcingSubs(s)[0]).toMatchObject({ cc: "PT", city: "lis" });
@@ -351,14 +337,14 @@ describe("[#266] outsourcing subsidiary", () => {
     team(s, "t1", "Client Squad", [a, b]);
     act(s, { t: "spinOut", team: "t1", name: "BenchCo" });
     const x = outsourcingSubs(s)[0]!;
-    let cap = outsourcingCapacity(s, x);
-    expect(cap).toMatchObject({ billable: 2, bench: 2, client: 0, project: 0, endingSoon: 0, utilization: null });
-    expect(cap.benchCost).toBeCloseTo(outsourcingStats(s, x).monthlyPayroll, 4);
+    let cap = armOf(s, x.id);
+    expect(cap).toMatchObject({ bench: 2, rents: true, billed: null });
+    expect(cap.benchCost).toBeCloseTo(cap.payroll, 4);
     s.offers.push(offer(20_000, 0.5));
     expect(act(s, { t: "takeOffer", id: "test-offer", team: "t1", share: 1 })).toContain("Contract signed");
-    cap = outsourcingCapacity(s, x);
-    expect(cap).toMatchObject({ project: 2, bench: 0, benchCost: 0, endingSoon: 1 });
-    expect(cap.people.map((v) => v.on)).toEqual(["Acme", "Acme"]);
+    cap = armOf(s, x.id);
+    expect(cap).toMatchObject({ bench: 0, benchCost: 0 });
+    expect(cap.people.map((v) => [v.state, v.on])).toEqual(Array(2).fill(["project", ["Acme"]]));
   });
 
   it("deletes a subsidiary team while another remains, and refuses the last one", () => {
@@ -401,7 +387,7 @@ describe("[#266] outsourcing subsidiary", () => {
       bad: false,
       sub: x.id,
     } as never);
-    const price = salePrice(s, x),
+    const { price } = armOf(s, x.id),
       cash = s.cash;
     expect(price).toBeGreaterThan(0);
     expect(act(s, { t: "sellSub", id: x.id })).toContain("DeliveryCo sold");

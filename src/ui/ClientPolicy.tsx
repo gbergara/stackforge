@@ -1,53 +1,43 @@
 // [#275] Client work intake policy and capacity: set by the VP of Sales or the Client work director.
 import { fmt$, type GameState } from "../engine";
-import {
-  autoPick,
-  clientPolicy,
-  clientPolicyActor,
-  clientPolicyCheck,
-  clientTeams,
-  gigPayFor,
-  salesLead,
-  teamFreeIn,
-  type ClientPolicy,
-} from "../engine/contracts";
+import { clientWork, offerView } from "../engine/clientWork";
+import type { ClientPolicy } from "../engine/types";
+import { say } from "../i18n/messages";
 import { tr, tx } from "../i18n";
 import { dispatch } from "./store";
 import { openDeep, Pill } from "./kit";
 
 export function ClientPolicyCard({ s, compact = false }: { s: GameState; compact?: boolean }) {
-  const pol = clientPolicy(s),
-    actor = clientPolicyActor(s),
-    teams = clientTeams(s),
-    allowed = teams.filter((t) => !pol.teams.length || pol.teams.includes(t.id)),
-    sp = salesLead(s),
+  const work = clientWork(s),
+    { policy: pol, decides: actor, seller: sp } = work,
+    set0 = s.clientPolicy,
+    teams = work.teams.filter((t) => t.client),
     autoOn = s.autoClients?.on ?? false,
-    pick = autoPick(s);
+    pick = s.offers.find((o) => o.id === work.pick);
   const set = (v: Partial<ClientPolicy>) => dispatch({ t: "clientPolicy", v }),
     toggle = () => dispatch({ t: "autoClients", v: { on: !autoOn } });
-  const blocked = s.offers
-    .map((o) => {
-      const checks = (allowed.length ? allowed : teams).map((t) => clientPolicyCheck(s, o, t.id));
-      return checks.some((c) => c.ok) ? null : { o, reasons: checks[0]?.reasons ?? [] };
-    })
-    .filter(Boolean) as { o: (typeof s.offers)[number]; reasons: string[] }[];
+  const blocked = s.offers.flatMap((o) => {
+    const reasons = offerView(s, o.id).blocked;
+    return reasons ? [{ o, reasons }] : [];
+  });
+  const day = (o: (typeof s.offers)[number]) => fmt$(Math.round(offerView(s, o.id).pay / Math.max(1, o.d)));
   return (
     <div className="card stack" style={{ gap: 8 }} data-client-policy="">
       <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
         <div>
           <h3 style={{ margin: 0 }}>{tr("Client work intake policy")}</h3>
           <span className="small mute">
-            {pol.setByName
+            {set0?.setByName
               ? tr("Set by {{name}} ({{role}}) · day {{day}}", {
-                  name: pol.setByName,
-                  role: tr(pol.setByRole ?? "CEO"),
-                  day: pol.setDay ?? s.day,
+                  name: set0.setByName,
+                  role: tr(set0.setByRole ?? "CEO"),
+                  day: set0.setDay ?? s.day,
                 })
               : actor
-                ? tr("Default rules. {{name}} ({{role}}) can tune them.", { name: actor.name, role: actor.role })
+                ? tr("Default rules. {{name}} ({{role}}) can tune them.", { name: actor.name, role: say(actor.role) })
                 : tr("Default rules. Hire a VP of Sales or a Client work director to tune them.")}
           </span>
-          {actor && <span className="tiny mute"> · {tr("{{role}} skill {{skill}}", { role: actor.role, skill: actor.skill })}</span>}
+          {actor && <span className="tiny mute"> · {tr("{{role}} skill {{skill}}", { role: say(actor.role), skill: actor.skill })}</span>}
         </div>
         <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
           <Pill k={autoOn ? "good" : "info"}>{autoOn ? tr("Autopilot on") : tr("Autopilot off")}</Pill>
@@ -103,13 +93,13 @@ export function ClientPolicyCard({ s, compact = false }: { s: GameState; compact
         </span>
         {sp && autoOn && (
           <span className="dim tiny">
-            {pick.o
+            {pick
               ? tr("Next pick: {{client}}, {{title}} ({{v2}} a day).", {
-                  client: pick.o.client,
-                  title: pick.o.title,
-                  v2: fmt$(Math.round(gigPayFor(s, pick.o) / pick.o.d)),
+                  client: pick.client,
+                  title: tx(pick.title),
+                  v2: day(pick),
                 })
-              : pick.why}
+              : work.why && say(work.why)}
           </span>
         )}
       </div>
@@ -117,13 +107,9 @@ export function ClientPolicyCard({ s, compact = false }: { s: GameState; compact
         <span className="small warn">{tr("No client team yet: make a team responsible for Client work on Team → Teams.")}</span>
       ) : (
         <div className="stack" style={{ gap: 4 }}>
-          {teams.map((t) => {
-            const f = teamFreeIn(s, t.id),
-              jobs = s.contracts.filter((c) =>
-                s.teams.find((x) => x.id === t.id)?.alloc.some((a) => a.target.kind === "contract" && a.target.id === c.id),
-              ).length,
-              lim = pol.maxJobs > 0 ? pol.maxJobs : Math.max(1, Math.ceil(t.members.length / 3)),
-              on = !pol.teams.length || pol.teams.includes(t.id);
+          {teams.map((f) => {
+            const t = s.teams.find((x) => x.id === f.id)!,
+              { jobs, limit: lim, allowed: on } = f;
             return (
               <div key={t.id} className="row between small" style={{ gap: 8, flexWrap: "wrap" }}>
                 <span>
@@ -247,8 +233,7 @@ export function ClientPolicyCard({ s, compact = false }: { s: GameState; compact
           <b className="small">{tr("Blocked offers ({{n}})", { n: blocked.length })}</b>
           {blocked.slice(0, 4).map(({ o, reasons }) => (
             <span key={o.id} className="tiny mute">
-              <b>{tx(o.title)}</b> · {o.client} · {fmt$(Math.round(gigPayFor(s, o) / Math.max(1, o.d)))}/{tr("day")} —{" "}
-              {reasons.slice(0, 2).join(" ")}
+              <b>{tx(o.title)}</b> · {o.client} · {day(o)}/{tr("day")} — {reasons.slice(0, 2).map(say).join(" ")}
             </span>
           ))}
         </div>

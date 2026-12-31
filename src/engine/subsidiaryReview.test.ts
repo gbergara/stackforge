@@ -2,8 +2,8 @@
 import { act, makePerson, newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import type { GameState, Person, RoleId, Sk } from "./index";
-import { MERGE_MAX, subValue, trimPlan, type Sub } from "./acquisitions";
-import { subsidiaryAdvice, subsidiaryReview, suggestedTrim } from "./subsidiaryReview";
+import type { Sub } from "./acquisitions";
+import { companies, ownedOf, trimPlan } from "./group";
 
 const SK: Sk = [60, 60, 60, 60];
 function setup(seed = 311) {
@@ -47,10 +47,10 @@ describe("[#311] subsidiary portfolio review", () => {
   it("needs a finance advisor and at least one subsidiary", () => {
     const s = setup();
     sub(s, "NoAdvice");
-    expect(subsidiaryReview(s)).toBeNull();
+    expect(companies(s).review).toBeNull();
     s.subs = [];
     hire(s, "accountant", { track: "mgr", level: 7, lead: 90 }, "Cfo Person");
-    expect(subsidiaryReview(s)).toBeNull();
+    expect(companies(s).review).toBeNull();
   });
 
   it("recommends sell, trim, merge and keep from real numbers", () => {
@@ -58,43 +58,42 @@ describe("[#311] subsidiary portfolio review", () => {
     const cfo = hire(s, "accountant", { track: "mgr", level: 7, lead: 90 }, "Cfo Person");
     const legal = hire(s, "lawyer", { track: "mgr", level: 7, lead: 80 }, "Law Person");
     const coo = hire(s, "coo", { track: "mgr", level: 7, lead: 80 }, "Co Person");
-    const sell = sub(s, "SellCo", { rev: 100_000, margin: -0.05, g: -0.05, heads: 5 });
-    const trim = sub(s, "TrimCo", { rev: 300_000, margin: 0.03, g: 0.1, heads: 10 });
+    sub(s, "SellCo", { rev: 100_000, margin: -0.05, g: -0.05, heads: 5 });
+    sub(s, "TrimCo", { rev: 300_000, margin: 0.03, g: 0.1, heads: 10 });
     sub(s, "MergeCo", { rev: 300_000, margin: 0.2, g: 0.05, heads: 10 });
     sub(s, "KeepCo", { rev: 500_000, margin: 0.25, g: 0.2, heads: 10 });
-    sub(s, "BigCo", { rev: 2_000_000, margin: 0.2, g: 0.1, heads: MERGE_MAX + 20 });
-    const review = subsidiaryReview(s)!;
-    expect(review.advisor.id).toBe(cfo.id);
+    sub(s, "BigCo", { rev: 2_000_000, margin: 0.2, g: 0.1, heads: companies(s).mergeMax + 20 });
+    const review = companies(s).review!;
+    expect(review.advisor).toBe(cfo.id);
     expect(review.seat).toBe("CFO");
     expect(review.confidence).toBe("confident");
-    expect(review.legal?.id).toBe(legal.id);
-    expect(review.coo?.id).toBe(coo.id);
-    const by = Object.fromEntries(review.items.map((x) => [x.sub.id, x]));
+    expect(review.legal).toBe(legal.id);
+    expect(review.coo).toBe(coo.id);
+    const by = Object.fromEntries(companies(s).owned.map((x) => [x.id, x]));
     expect(by.SellCo.action).toBe("sell");
     expect(by.TrimCo.action).toBe("trim");
     expect(by.MergeCo.action).toBe("merge");
     expect(by.KeepCo.action).toBe("keep");
     expect(by.BigCo.action).toBe("keep");
     expect(by.BigCo.canMerge).toBe(false);
-    expect(review.items.map((x) => x.sub.id)).toEqual(["SellCo", "TrimCo", "MergeCo", "KeepCo", "BigCo"]);
-    expect(by.SellCo.sellPrice).toBe(Math.round((subValue(s, sell) * 0.9) / 1000) * 1000);
+    expect(review.items).toEqual(["SellCo", "TrimCo", "MergeCo", "KeepCo", "BigCo"]);
+    expect(by.SellCo.price).toBe(Math.round((by.SellCo.worth * 0.9) / 1000) * 1000);
     expect(by.SellCo.monthlyProfit).toBeLessThan(0);
-    const trimPlan1 = suggestedTrim(s, trim);
+    const trimPlan1 = by.TrimCo.trim;
     expect(trimPlan1.n).toBe(2);
     expect(trimPlan1.margin).toBeGreaterThanOrEqual(0.05);
-    expect(by.TrimCo.sub.id).toBe(trim.id);
   });
 
   it("applies the first-year integration penalty and falls back to the finance team", () => {
     const s = setup(312);
     const acc = hire(s, "accountant", { level: 1, lead: 50 }, "Acc Person");
     const young = sub(s, "YoungCo", { margin: 0.08, g: 0.05, heads: 10, since: s.day - 100 });
-    const review = subsidiaryReview(s)!;
-    expect(review.advisor.id).toBe(acc.id);
+    const review = companies(s).review!;
+    expect(review.advisor).toBe(acc.id);
     expect(review.seat).toBe("Finance team");
-    const a = subsidiaryAdvice(s, young);
+    const a = ownedOf(s, young.id);
     expect(a.young).toBe(true);
-    expect(a.effectiveMargin).toBeCloseTo(0.02, 5);
+    expect(a.margin).toBeCloseTo(0.02, 5);
     expect(a.action).toBe("trim");
   });
 
@@ -108,12 +107,12 @@ describe("[#311] subsidiary portfolio review", () => {
       g: 0.04,
       since: s.day - 182,
     });
-    expect(subsidiaryAdvice(s, x).action).toBe("trim");
-    const plan = suggestedTrim(s, x);
+    expect(ownedOf(s, x.id).action).toBe("trim");
+    const plan = ownedOf(s, x.id).trim;
     expect(plan.n).toBeGreaterThan(1);
-    if (plan.n > 1) expect(trimPlan(s, x, plan.n - 1).margin - 0.06).toBeLessThan(0.05);
+    if (plan.n > 1) expect(trimPlan(s, x.id, plan.n - 1).margin - 0.06).toBeLessThan(0.05);
     expect(plan.margin - 0.06).toBeGreaterThanOrEqual(0.05);
     act(s, { t: "trimSub", id: x.id, n: plan.n });
-    expect(subsidiaryAdvice(s, x).action).not.toBe("trim");
+    expect(ownedOf(s, x.id).action).not.toBe("trim");
   });
 });

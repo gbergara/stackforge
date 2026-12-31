@@ -5,8 +5,7 @@ import { officeName } from "./offices";
 import { say, type FeedMessage } from "../i18n/messages";
 import { activityLabel } from "./activity";
 import { tr } from "../i18n/core";
-import { homeCc } from "./data/offices";
-import { holidayLabel, holidayRule } from "./holidays";
+import { holidayLabel } from "./holidays";
 // People: schedule and fatigue, learning by doing, morale and the career ladder.
 import type { GameState, Person, Sk } from "./types";
 import { dateOf, dow, firstName } from "./core";
@@ -218,14 +217,6 @@ export const moneyStress = (s: GameState) => {
   const f = s.people.find((x) => x.founder);
   return !!f && income(s) < livingCost(s) && s.savings <= 0;
 };
-export const stressMult = (s: GameState, p: Person) => (p.founder && moneyStress(s) ? 0.9 : 1);
-
-export function employerHours(s: GameState): number {
-  return [1, 2, 3, 4, 5].includes(dow(s)) && !holidayRule(s, homeCc(s)) ? 8 : 0;
-}
-
-/** Effective person-days of work today: hours/8 × fatigue efficiency. */
-export const labor = (p: Person) => (p.hours / 8) * rested(p.fatigue);
 
 /** Skill weights an activity trains. */
 export const maxLevel = (p: Pick<Person, "track">) => (p.track === "mgr" ? TOP_MGR : TOP_IC);
@@ -341,6 +332,8 @@ export interface PersonCard extends StaffRow {
   severance: Severance;
   /** what morale is heading toward, and why */
   morale: { target: number; parts: { k: string; v: number; tip: FeedMessage | null }[] };
+  /** the tools they know, best first, out of 100 */
+  techs: [tool: string, level: number][];
 }
 export const staff = (s: GameState) => ask<StaffRow[]>(s, { q: "staff" });
 const places = new WeakMap<StaffRow[], Map<string, StaffRow>>();

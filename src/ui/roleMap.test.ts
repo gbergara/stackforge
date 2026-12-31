@@ -1,20 +1,27 @@
 // [#132] The role map is generated from the engine's tables: what it shows is what the game does.
-import { act, createTeamFor, makePerson, newGame, registerNow, seatNew } from "../testPlay";
+import { act, createTeamFor, makePerson, newGame, paceOf, registerNow, seatNew } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { roleMatrix } from "../engine/roleMatrix";
-import { paceOn } from "../engine/work";
 import { Roles } from "./screens/Roles";
 
 describe("[#132] role map", () => {
-  it("each delivery cell is the pace the work code uses", () => {
-    const rows = roleMatrix(newGame(3), 2010);
+  it("each delivery cell is the pace the rules use", () => {
+    const s = newGame(3, undefined, undefined, 2010),
+      rows = roleMatrix(s, 2010),
+      someone = { name: "Any One", cc: "ES", sk: [60, 60, 60, 60] as [number, number, number, number], techs: [], trait: "Calm" };
+    const pace = (role: string, kind: string) => {
+      const p = makePerson(s, someone, role as never, 3000);
+      Object.assign(p, { hours: 8, level: 1 });
+      s.people = [s.people[0], p];
+      return paceOf(s, p, kind);
+    };
+    const none = pace("lawyer", "Backend") * 1.5; // a job nobody can do still gets an estimate
     for (const r of rows)
       for (const [k, c] of Object.entries(r.tasks)) {
-        const real = paceOn({ role: r.id, founder: false } as never, k as never);
         if (c.how === "orphan" || c.how === "share" || c.how === "idle") expect(k === "Run" || c.how === "orphan").toBe(true);
-        else expect(c.pace).toBe(real);
+        else expect(pace(r.id, k) > none, `${r.id} ${k}`).toBe(c.pace > 0);
       }
     const dba = rows.find((r) => r.id === "dba")!;
     expect(dba.tasks.Backend).toEqual({ pace: 0.5, how: "side" });

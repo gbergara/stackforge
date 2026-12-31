@@ -83,8 +83,24 @@ pub fn entity_monthly(cc: &str) -> f64 {
     round((250.0 + 450.0 * best_pay(cc).clamp(0.2, 3.0)) / 10.0) * 10.0
 }
 
-/// What a company costs a month today: pay, its part of the offices and its own accounts.
+/// What a company costs a month today.
+pub struct Costs {
+    pub pay: f64,
+    /// its part of the offices
+    pub rent: f64,
+    /// its own accounts
+    pub entity: f64,
+}
+impl Costs {
+    pub fn all(&self) -> f64 {
+        self.pay + self.rent + self.entity
+    }
+}
 pub fn monthly_cost(s: &GameState, x: &Sub, at: &HashMap<&str, usize>) -> f64 {
+    costs(s, x, at).all()
+}
+/// The people in its teams, with their places in the game's list.
+pub fn costs(s: &GameState, x: &Sub, at: &HashMap<&str, usize>) -> Costs {
     let mut members: Map<usize> = Map::new();
     for t in s.teams.iter().filter(|t| t.sub.as_ref() == Some(&x.id)) {
         for id in &t.members {
@@ -120,7 +136,7 @@ pub fn monthly_cost(s: &GameState, x: &Sub, at: &HashMap<&str, usize>) -> f64 {
         x.cc.as_deref()
             .filter(|cc| !cc.is_empty())
             .map_or(0.0, entity_monthly);
-    pay + rent + entity
+    Costs { pay, rent, entity }
 }
 pub fn is_outsourcing(x: &Sub) -> bool {
     x.kind.as_deref() == Some("outsourcing")

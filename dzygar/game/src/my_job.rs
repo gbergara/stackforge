@@ -1,6 +1,7 @@
 //! Your own day job as the screens show it: the contract, the month's pay, holidays, leaving, and the way up.
 use serde::Serialize;
 
+use crate::crew::tech_level;
 use crate::dayjob::{job_country, owed_notice, probation_end};
 use crate::jobhunt::{Step, known, next_step, passes, range_top};
 use crate::js::round;
@@ -102,6 +103,8 @@ pub struct Chance {
     odds: f64,
     /// they know your work
     known: bool,
+    /// how well you know each tool it uses, out of 100
+    techs: Vec<f64>,
 }
 pub fn chances(s: &GameState) -> Vec<Chance> {
     let Some(me) = s.founder() else {
@@ -111,6 +114,12 @@ pub fn chances(s: &GameState) -> Vec<Chance> {
         id: o.id.clone(),
         odds: passes(s, me, o),
         known: known(s, &o.company) > 0.0,
+        techs: o
+            .techs
+            .iter()
+            .flatten()
+            .map(|t| tech_level(&s.people[me], t))
+            .collect(),
     };
     s.job_board.iter().map(chance).collect()
 }

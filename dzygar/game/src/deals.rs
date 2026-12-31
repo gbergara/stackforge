@@ -72,7 +72,7 @@ const TIMES_SALES: [(f64, f64); 16] = [
     (2024.0, 7.0),
 ];
 /// What a buyer pays on top (Betton, Eckbo & Thorburn 2008).
-const PREMIUM: f64 = 0.3;
+pub const PREMIUM: f64 = 0.3;
 
 /// What buyers pay for a euro of a software company's yearly sales.
 pub fn times_sales(at: f64) -> f64 {
@@ -81,6 +81,11 @@ pub fn times_sales(at: f64) -> f64 {
 /// The value of a company from its sales, growth and margin.
 pub fn worth(at: f64, rev: f64, g: f64, margin: f64) -> f64 {
     rev * times_sales(at) * (1.0 + 2.5 * g).clamp(0.5, 3.0) * (0.6 + 2.0 * margin).clamp(0.3, 1.4)
+}
+
+/// What looking at the books of a company for sale costs.
+pub fn check_cost(d: &Deal) -> f64 {
+    (round((*d.price * 0.01) / 100.0) * 100.0).max(5_000.0)
 }
 
 pub fn deals(s: &mut GameState) {

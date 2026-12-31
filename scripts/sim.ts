@@ -1,7 +1,7 @@
-import { act, newGame, registerNow, tick, veteran } from "../src/testPlay";
+import { act, fitting, newGame, registerNow, tick, veteran } from "../src/testPlay";
 // Headless playthrough with a simple policy, printing a yearly report. Usage: npm run sim -- [seed] [years]
 import { fmt$, dateStr, type GameState } from "../src/engine";
-import { gigPayFor, offerEta, teamMeetsBar } from "../src/engine/contracts";
+import { offerView } from "../src/engine/clientWork";
 import { insights } from "../src/engine/insights";
 
 const seed = +(process.argv[2] || 1),
@@ -13,11 +13,11 @@ let built = false;
 for (let d = 0; d < years * 365; d++) {
   // policy: take the best-paying gig we can do; start a product after €4k; register after 3 gigs; hire as income allows
   if (!s.employment && s.contracts.length === 0) {
-    const ok = s.offers
-      .filter((o) => o.kind === "gig" && teamMeetsBar(s, "t0", o).ok && offerEta(s, o, "t0", built ? 0.7 : 1) <= o.dl)
-      .sort((a, b) => gigPayFor(s, b) / b.d - gigPayFor(s, a) / a.d)[0];
+    const ok = fitting(s, "t0", built ? 0.7 : 1).find((o) => o.kind === "gig");
     if (ok)
-      log(`take gig ${ok.title} ${fmt$(gigPayFor(s, ok))} ${act(s, { t: "takeOffer", id: ok.id, team: "t0", share: built ? 0.7 : 1 })}`);
+      log(
+        `take gig ${ok.title} ${fmt$(offerView(s, ok.id).pay)} ${act(s, { t: "takeOffer", id: ok.id, team: "t0", share: built ? 0.7 : 1 })}`,
+      );
   }
   if (!built && (s.company ? s.cash : s.savings) > 4000) {
     act(s, {

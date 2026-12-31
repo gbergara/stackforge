@@ -12,7 +12,7 @@ import { terms } from "../../engine/jobMarket";
 import { useState } from "react";
 import { fmt$, fmtK, shortDate, year, type GameState } from "../../engine";
 import { PendingLine } from "../bankAccount";
-import { owedTotal } from "../../engine/contracts";
+import { owedTotal } from "../../engine/clientWork";
 import { businessAssets, funds, pendingCash, sumO, profitStreak, bookLabel, ssLabel } from "../../engine/ledger";
 import { debt, debtService, lendersNow, lending, loanQuote, type LenderOffer } from "../../engine/finance";
 import { baseRate } from "../../engine/data/finance";

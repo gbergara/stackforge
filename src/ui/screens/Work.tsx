@@ -10,7 +10,6 @@ import { ClientStats } from "./ClientStats";
 import { Invoices } from "./Finance";
 import { CollectionTimeline } from "../CollectionHistory";
 import { useDeepTab } from "../kit";
-import { adbudg } from "../../engine/models";
 import { owedBy } from "../../engine/collections";
 import { useEffect, useState } from "react";
 import { fmt$, isSolo, shortDate, year, type GameState, type Offer } from "../../engine";
@@ -20,25 +19,25 @@ import { netPay, salaryStr } from "../../engine/life";
 import { Flag } from "../face";
 import { CNAME } from "../../engine/data/people";
 import {
-  TRAIT_GOOD,
-  TRAIT_LABEL,
-  contractPct,
-  gigLambda,
-  gigPayFor,
-  knowsClient,
+  PEN_CAP,
+  bendLabel,
+  clientWork,
+  fitOf,
+  jobQuote,
+  jobView,
+  moreTime,
+  offerView,
   owedTotal,
-  profile,
-  projectLambda,
-  teamMeetsBar,
-} from "../../engine/contracts";
+  teamWork,
+  type Bend,
+  type OfferView,
+} from "../../engine/clientWork";
+import { say } from "../../i18n/messages";
 import { dayRate } from "../../engine/data/gigs";
-import { nextJobShare, techLevel } from "../../engine/work";
-import { offerEta, salesLead, clientPolicyCheck } from "../../engine/contracts";
 import { cityById, homeCityOf } from "../../engine/data/offices";
 import { openDeep } from "../kit";
 import { Av, Bar, Pill, Tabs, type Props } from "../kit";
 import { careerTabOf } from "../careerTabs";
-import { slowdown, etaAt, contractShare, penRate, PEN_CAP, teamFreeIn, jobNeeds } from "../../engine/contracts";
 import { LV, flag } from "../../engine/data/people";
 import { SKILL_DEF, SKILL_IDS, skillsOf } from "../../engine/data/skills";
 import { chances, myJob, nextStep } from "../../engine/career";
@@ -47,23 +46,19 @@ export const roleLabel = (x: { role?: string; lvl?: number; track?: number }) =>
 import { core, titleOf } from "../../engine/people";
 import { seatOf } from "../../engine/exec";
 import { demand } from "../../engine/macro";
-import { extensionP, flexKnown, flexLabel, typeFlex } from "../../engine/extensions";
 import { dispatch } from "../store";
 import { ClientPolicyCard } from "../ClientPolicy";
 import { TeamPicker } from "../TeamPicker";
 import { OutsourcingSubs } from "../OutsourcingSubs";
 
-function Traits({ s, name }: { s: GameState; name: string }) {
-  if (!knowsClient(s, name))
-    return <span className="dim tiny">{tr("New client: you'll learn how they negotiate and pay by working with them.")}</span>;
-  const pr = profile(s, name);
-  const t = Object.entries(pr).filter(([k, v]) => TRAIT_LABEL[k][v]);
+function Traits({ traits }: { traits: OfferView["traits"] }) {
+  if (!traits) return <span className="dim tiny">{tr("New client: you'll learn how they negotiate and pay by working with them.")}</span>;
   return (
     <div className="reqs">
-      {t.length ? (
-        t.map(([k, v]) => (
-          <Pill key={k} k={TRAIT_GOOD.has(v) ? "good" : "bad"}>
-            {tx(TRAIT_LABEL[k][v])}
+      {traits.length ? (
+        traits.map((t) => (
+          <Pill key={t.l.key} k={t.good ? "good" : "bad"}>
+            {say(t.l)}
           </Pill>
         ))
       ) : (
@@ -73,25 +68,21 @@ function Traits({ s, name }: { s: GameState; name: string }) {
   );
 }
 
-const eta = offerEta;
-
-function FlexLine({ s, client, type, big }: { s: GameState; client: string; type: string; big: boolean }) {
-  const c = s.clients[client];
-  const k = c ? flexKnown(c) : { f: typeFlex(type, big), known: false };
+function FlexLine({ bend: k, type }: { bend: Bend; type: string }) {
   return (
     <span className="small mute" title={tr("How readily they move a deadline if you ask")}>
-      {tr("Deadlines:")} <b className={k.f >= 0.45 ? "good" : k.f < 0.28 ? "bad" : "warn"}>{tx(flexLabel(k.f))}</b>
+      {tr("Deadlines:")} <b className={k.v >= 0.45 ? "good" : k.v < 0.28 ? "bad" : "warn"}>{tx(bendLabel(k.v))}</b>
       {k.known ? "" : tr(" (typical for a {{type}}; you'll know after working with them)", { type: tx(type) })}
     </span>
   );
 }
 function ExtBox({ s, c }: { s: GameState; c: import("../../engine").Contract }) {
   const [days, setDays] = useState(7);
-  const p = extensionP(s, c, days),
+  const p = moreTime(s, c.id, days),
     asks = c.asks ?? 0;
   return (
     <div className="row small" style={{ gap: 8, marginBottom: 8 }}>
-      <FlexLine s={s} client={c.client} type={c.ctype} big={!!c.big} />
+      <FlexLine bend={jobView(s, c.id).bend} type={c.ctype} />
       {c.ext ? <Pill k="info">{tr("+{{ext}} days granted", { ext: c.ext })}</Pill> : null}
       <span style={{ marginLeft: "auto" }} className="row">
         <div className="seg" role="group" aria-label={tr("Extra days")}>
@@ -311,7 +302,7 @@ export function CV({ s }: { s: GameState }) {
 
 const lvlWord = (v: number) => (v >= 5 ? techRank(v) : tr("new to you"));
 function Needs({ s, o }: { s: GameState; o: Offer }) {
-  const rows = jobNeeds(s, o);
+  const rows = offerView(s, o.id).parts;
   return (
     <div className="needs" role="group" aria-label={tr("What the job is made of")}>
       {rows.map((r) => (
@@ -345,24 +336,19 @@ function OfferList({ s, def }: { s: GameState; def: number }) {
     <div className="md">
       <div className="mdlist" role="listbox" aria-label={tr("Offers")}>
         {list.map((x) => {
-          const bar = teamMeetsBar(s, tid, x);
+          const bar = fitOf(s, x.id, tid),
+            view = offerView(s, x.id);
           return (
             <button key={x.id} role="option" aria-selected={x.id === o?.id} className="mditem" onClick={() => setSel(x.id)}>
               <div className="row between" style={{ flexWrap: "nowrap" }}>
                 <b className="ell">{tx(x.title)}</b>
-                <span className="num">{fmt$(gigPayFor(s, x))}</span>
+                <span className="num">{fmt$(view.pay)}</span>
               </div>
               <div className="row between small mute" style={{ flexWrap: "nowrap" }}>
                 <span className="ell">
                   {x.client}
                   {(() => {
-                    const t = [
-                      ...new Set(
-                        jobNeeds(s, x)
-                          .map((n) => n.tech)
-                          .filter(Boolean),
-                      ),
-                    ];
+                    const t = [...new Set(view.parts.map((n) => n.tech).filter(Boolean))];
                     return t.length ? ` · ${t.join(", ")}` : "";
                   })()}
                 </span>
@@ -380,16 +366,20 @@ function OfferList({ s, def }: { s: GameState; def: number }) {
 function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
   const eligible = s.teams.filter((t) => t.members.length);
   const ct = eligible.find((t) => t.focus === "clients");
-  const [team, setTeam] = useState((ct && teamMeetsBar(s, ct.id, o) ? ct : eligible[0])?.id ?? "t0");
+  const [team, setTeam] = useState((ct && fitOf(s, o.id, ct.id).ok ? ct : eligible[0])?.id ?? "t0");
   const busy = (s.teams.find((t) => t.id === team)?.alloc.length ?? 0) > 0;
   // [#220] a team with fixed percentages starts from the share it gives client jobs; you can still move it for this one
-  const tm = s.teams.find((t) => t.id === team),
-    fixed = tm ? nextJobShare(tm as never) : null;
-  const [share, setShare] = useState(fixed ?? def);
-  const bar = teamMeetsBar(s, team, o);
-  const pay = gigPayFor(s, o);
-  const days = eta(s, o, team, busy ? share : 1);
-  const late = days > o.dl;
+  const work = clientWork(s),
+    view = offerView(s, o.id),
+    tm = teamWork(s, team),
+    seller = work.seller;
+  const [share, setShare] = useState(tm?.next ?? def);
+  const bar = fitOf(s, o.id, team);
+  const pay = view.pay;
+  const quote = jobQuote(s, o.id, team, busy ? share : 1),
+    days = quote?.days ?? null;
+  const late = days == null || days > o.dl;
+  const titleAt = (id: string) => tx(s.contracts.find((c) => c.id === id)?.title ?? "");
   const blocked = s.employment
     ? tr("You have a full-time job.")
     : o.kind === "project" && !s.company
@@ -428,7 +418,7 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
         </div>
       </div>
       <p className="mute small">{tx(o.desc)}</p>
-      <Traits s={s} name={o.client} />
+      <Traits traits={view.traits} />
       <div className="reqs">
         <Pill k={bar.ok ? "good" : "bad"}>{tr("Skill {{need}}+", { need: o.need })}</Pill>
         <Pill>{tr("~{{d}} person-days", { d: o.d })}</Pill>
@@ -451,16 +441,16 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
         <button className="btn sm" disabled={o.neg.n || !o.net} onClick={() => dispatch({ t: "negotiate", id: o.id, kind: "net" })}>
           {tr("Pay on delivery")}
         </button>
-        {salesLead(s) && !(o.neg.p && o.neg.t && o.neg.d && o.neg.n) && (
+        {seller && !(o.neg.p && o.neg.t && o.neg.d && o.neg.n) && (
           <button
             className="btn sm primary"
             title={tr(
               "{{v0}} reads the client (sales skill {{v1}}): pushes the price only where there's room, asks for time if the deadline is tight, and for a deposit and faster payment when the client is open to it",
-              { v0: salesLead(s)!.name.split(" ")[0], v1: Math.round(salesLead(s)!.sk[3]) },
+              { v0: seller.name.split(" ")[0], v1: seller.skill },
             )}
             onClick={() => dispatch({ t: "salesNegotiate", id: o.id, team })}
           >
-            {tr("Let {{v0}} negotiate", { v0: salesLead(s)!.name.split(" ")[0] })}
+            {tr("Let {{v0}} negotiate", { v0: seller.name.split(" ")[0] })}
           </button>
         )}
       </div>
@@ -531,33 +521,27 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
             v0: shortDate(s, ask<number>(s, { q: "due", days: o.dl })),
           })}
         </span>{" "}
-        · <FlexLine s={s} client={o.client} type={o.ctype} big={o.big} />{" "}
+        · <FlexLine bend={view.bend} type={o.ctype} />{" "}
         {tr("· late: −{{v0}}% a day, up to −{{v1}}%; very late and they cancel · open {{v2}} more days", {
-          v0: Math.round(penRate(o) * 100),
+          v0: Math.round(view.penalty * 100),
           v1: Math.round(PEN_CAP * 100),
           v2: o.exp - s.day,
         })}
       </p>
-      {(() => {
-        const f = teamFreeIn(s, team);
-        return f.days > 0 ? (
-          <p className="small mute">
-            {tr("{{name}} is {{v1}}% committed to client work and free again in ≈{{days}} days.", {
-              name: teamLabel(s.teams.find((t) => t.id === team) ?? { name: "" }),
-              v1: Math.round(f.committed * 100),
-              days: f.days,
-            })}
-          </p>
-        ) : null;
-      })()}
-      {(() => {
-        const chk = clientPolicyCheck(s, o, team);
-        return chk.ok ? null : (
-          <p className="tiny warn" style={{ margin: 0 }}>
-            {tr("Policy check:")} {chk.reasons.slice(0, 2).join(" ")} {tr("You can still take it manually.")}
-          </p>
-        );
-      })()}
+      {tm && tm.free > 0 && (
+        <p className="small mute">
+          {tr("{{name}} is {{v1}}% committed to client work and free again in ≈{{days}} days.", {
+            name: teamLabel(s.teams.find((t) => t.id === team) ?? { name: "" }),
+            v1: Math.round(tm.committed * 100),
+            days: tm.free,
+          })}
+        </p>
+      )}
+      {!!quote?.against.length && (
+        <p className="tiny warn" style={{ margin: 0 }}>
+          {tr("Policy check:")} {quote.against.slice(0, 2).map(say).join(" ")} {tr("You can still take it manually.")}
+        </p>
+      )}
       <div className="row" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
         {eligible.length > 1 && (
           <TeamPicker s={s} label={tr("Team")} value={team} onChange={setTeam} teams={eligible} allowNone={false} style={{ width: 220 }} />
@@ -579,7 +563,7 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
           </label>
         )}
         <span className={"small " + (late ? "warn" : "mute")}>
-          {tr("≈ {{v0}} working days{{v1}}", { v0: Number.isFinite(days) ? days : "—", v1: late ? tr(" · late (−10%)") : "" })}
+          {tr("≈ {{v0}} working days{{v1}}", { v0: days ?? "—", v1: late ? tr(" · late (−10%)") : "" })}
         </span>
         <span className="spacer" />
         <button
@@ -594,20 +578,20 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
       {blocked && <span className="warn tiny">{blocked}</span>}
       {busy &&
         !blocked &&
-        slowdown(s, team, share).map(({ c, left, now, after }) => (
-          <span key={c.id} className={"tiny " + (after != null && after > left ? "warn" : "mute")}>
+        quote?.others.map(({ id, left, now, after }) => (
+          <span key={id} className={"tiny " + (after != null && after > left ? "warn" : "mute")}>
             {now != null && after != null
               ? after > left
                 ? tr("Slows {{title}}: ≈{{now}}d → ≈{{after}}d, {{d}} days past its deadline", {
-                    title: c.title,
+                    title: titleAt(id),
                     now,
                     after,
                     d: after - left,
                   })
-                : tr("Slows {{title}}: ≈{{now}}d → ≈{{after}}d, {{d}} days to spare", { title: c.title, now, after, d: left - after })
+                : tr("Slows {{title}}: ≈{{now}}d → ≈{{after}}d, {{d}} days to spare", { title: titleAt(id), now, after, d: left - after })
               : left < 0
-                ? tr("Slows {{title}}: already {{d}} days late", { title: c.title, d: -left })
-                : tr("Slows {{title}}: {{left}} days to its deadline (not enough progress yet to estimate)", { title: c.title, left })}
+                ? tr("Slows {{title}}: already {{d}} days late", { title: titleAt(id), d: -left })
+                : tr("Slows {{title}}: {{left}} days to its deadline (not enough progress yet to estimate)", { title: titleAt(id), left })}
           </span>
         ))}
     </article>
@@ -838,8 +822,8 @@ export function JobsForYou({ s }: { s: GameState }) {
                     )}
                     {o.techs?.length ? (
                       <div className="chips" style={{ marginTop: 3 }}>
-                        {o.techs.map((t) => {
-                          const v = techLevel(s.people.find((p) => p.founder)!, t);
+                        {o.techs.map((t, i) => {
+                          const v = chance.get(o.id)?.techs[i] ?? 0;
                           return (
                             <span
                               key={t}
@@ -893,9 +877,8 @@ function WorkBriefing({ s, go }: { s: GameState; go: (tab: string) => void }) {
     overdueTotal = overdue.reduce((a, i) => a + i.amt, 0),
     risky = s.contracts.filter((c) => {
       const left = c.dl - (s.day - c.start),
-        sh = contractShare(s, c),
-        eta = sh ? etaAt(s, c, sh.share) : null;
-      return left < 0 || !sh || (eta != null && eta > left);
+        { team, eta } = jobView(s, c.id);
+      return left < 0 || !team || (eta != null && eta > left);
     }),
     expiring = s.offers.filter((o) => o.exp - s.day <= 3);
   if (!overdue.length && !risky.length && !expiring.length) return null;
@@ -959,7 +942,8 @@ export function Work({ s }: Props) {
     }
   };
 
-  const owed = owedTotal(s);
+  const owed = owedTotal(s),
+    { arrivals } = clientWork(s);
   return (
     <>
       <div className="head slim">
@@ -969,7 +953,7 @@ export function Work({ s }: Props) {
         </div>
         <div className="row" style={{ gap: 18 }}>
           {(() => {
-            const m = 1 + adbudg(s.today.bizdev, 0, 1.5, 1.2, 0.6);
+            const { gigs, effort: m } = arrivals;
             return (
               <div
                 className="tstat"
@@ -979,7 +963,7 @@ export function Work({ s }: Props) {
                 )}
               >
                 <span>{tr("New gigs{{v0}}", { v0: m > 1.05 ? tr(" · ×{{v0}} from new business", { v0: m.toFixed(1) }) : "" })}</span>
-                <b>{tr("~{{v0}}/mo{{v1}}", { v0: (gigLambda(s) * 22).toFixed(0), v1: s.prospectUntil > s.day ? " ×3" : "" })}</b>
+                <b>{tr("~{{v0}}/mo{{v1}}", { v0: (gigs * 22).toFixed(0), v1: s.prospectUntil > s.day ? " ×3" : "" })}</b>
               </div>
             );
           })()}
@@ -988,7 +972,7 @@ export function Work({ s }: Props) {
             title={s.company && s.people.length >= 3 ? tr("Sales on new business finds more") : tr("Needs a company of 3+")}
           >
             <span>{tr("Projects")}</span>
-            <b>{s.company && s.people.length >= 3 ? tr("~{{v0}}/mo", { v0: (projectLambda(s) * 22).toFixed(1) }) : "—"}</b>
+            <b>{s.company && s.people.length >= 3 ? tr("~{{v0}}/mo", { v0: (arrivals.projects * 22).toFixed(1) }) : "—"}</b>
           </div>
           <div className="tstat">
             <span>{tr("Delivered")}</span>
@@ -1066,15 +1050,14 @@ export function Work({ s }: Props) {
                         {left < 0 ? tr("{{v0}} days late", { v0: -left }) : tr("{{left}} days left", { left })}
                       </Pill>
                       {(() => {
-                        const sh = contractShare(s, c),
-                          e = sh ? etaAt(s, c, sh.share) : null;
+                        const { eta: e, share } = jobView(s, c.id);
                         return e != null ? (
                           <span className={"tiny " + (e > left ? "bad" : "good")}>
                             {e > left ? tr("At this pace: {{v0}} days late", { v0: e - left }) : tr("At this pace: done in ≈{{e}}d", { e })}
-                            {sh
+                            {team
                               ? tr(" · {{v0}}% of {{name}}", {
-                                  v0: Math.round(sh.share * 100),
-                                  name: teamLabel(s.teams.find((t) => t.id === sh.team) ?? { name: "" }),
+                                  v0: Math.round(share * 100),
+                                  name: teamLabel(team),
                                 })
                               : ""}
                           </span>
@@ -1083,11 +1066,10 @@ export function Work({ s }: Props) {
                     </div>
                   </div>
                   <div style={{ margin: "10px 0" }}>
-                    <Bar v={contractPct(c)} />
+                    <Bar v={jobView(s, c.id).pct} />
                   </div>
                   {(() => {
-                    const sh = contractShare(s, c),
-                      e = sh ? etaAt(s, c, sh.share) : null,
+                    const e = jobView(s, c.id).eta,
                       el = s.day - c.start,
                       end = Math.max(c.dl, el + (e ?? c.dl - el)),
                       pctOf = (x: number) => `${Math.min(100, (100 * x) / end)}%`;

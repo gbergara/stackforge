@@ -10,6 +10,7 @@ use crate::companies::suggested_trim;
 use crate::crew::is_founder;
 use crate::cuts::{cost_cuts, step};
 use crate::feed::{FeedText, Value, list, msg};
+use crate::group_page::{HEALTHY, advice, working};
 use crate::hr::keeps;
 use crate::js::{euros, fixed, grouped, pow, round, text};
 use crate::json::{Json, Map, Num};
@@ -23,7 +24,7 @@ use crate::rivals::{openings, pulls};
 use crate::runway::{EASY_MONTHS, SAFE_MONTHS, burn, pace, payroll};
 use crate::split::{covers, duties, ticket_rate};
 use crate::staff::seat_holder;
-use crate::staffing::{can_send, paid_time, task_of};
+use crate::staffing::{can_send, paid_time};
 use crate::state::{
     FeedMessage, GameState, MonthClose, Person, Product, StaffRequest, Step, Sub, Team,
 };
@@ -34,10 +35,6 @@ const SUPPORT_OVER: f64 = 1.5;
 const SUPPORT_SHORT: f64 = 0.8;
 const DEBT_HIGH: f64 = 50.0;
 const PRICE_LOW: f64 = 0.75;
-/// Time a healthy services company bills.
-const BILLED: f64 = 0.75;
-/// Largest company you can fold into yours.
-const MERGE_MOST: f64 = 60.0;
 /// Fixes that fit in a quarter.
 const FIXES: usize = 6;
 
@@ -344,21 +341,6 @@ fn person<'a>(s: &'a GameState, id: &str) -> Option<&'a Person> {
     s.people.iter().find(|p| p.id == id)
 }
 
-/// [#311] What to do with a company you bought: keep, merge, sell or trim.
-fn portfolio(s: &GameState, x: &Sub) -> &'static str {
-    let young = *s.day - *x.since < 365.0;
-    let margin = *x.margin - if young { 0.06 } else { 0.0 };
-    let (g, merges) = (*x.g, *x.heads <= MERGE_MOST);
-    if margin < 0.05 && g >= 0.03 && *x.heads >= 2.0 {
-        "trim"
-    } else if (margin < 0.0 && g < 0.0) || (g < 0.03 && margin < 0.12) {
-        "sell"
-    } else if !merges || (g >= 0.12 && margin >= 0.15) {
-        "keep"
-    } else {
-        "merge"
-    }
-}
 /// The people an outsourcing company could bill for, those of them waiting for work, and what these cost a month.
 struct Bench {
     billable: f64,
@@ -366,42 +348,13 @@ struct Bench {
     cost: f64,
 }
 fn bench(s: &GameState, x: &Sub) -> Bench {
-    let deals = s.subs.iter().flatten();
-    let deals = deals.flat_map(|x| x.deals.iter().flatten());
-    let placed: HashSet<&String> = deals.flat_map(|a| &a.people).collect();
-    let (mut billable, mut idle, mut cost) = (0.0, 0.0, 0.0);
-    for (t, team) in s.teams.iter().enumerate() {
-        if team.sub.as_ref() != Some(&x.id) {
-            continue;
-        }
-        let here = |c: &crate::state::Contract| {
-            crate::contracts::share_of(s, &c.id).is_some_and(|(at, _)| at == t)
-        };
-        let jobs = s.contracts.iter().any(here);
-        for id in &team.members {
-            let Some(p) = person(s, id) else { continue };
-            if placed.contains(id) {
-                billable += 1.0;
-                continue;
-            }
-            if x.md.as_ref() == Some(id) || task_of(&p.role).is_none() {
-                continue;
-            }
-            billable += 1.0;
-            let waits = p
-                .activities
-                .iter()
-                .any(|a| a.detail.as_ref().is_some_and(|d| d.kind == "waiting") && *a.share > 0.9);
-            if !jobs || waits {
-                idle += 1.0;
-                cost += *p.salary * (1.0 + employer_security(s, p));
-            }
-        }
-    }
+    let all = working(s, x);
+    let billable = all.iter().filter(|w| !matches!(w.state, "lead" | "other"));
+    let idle = || all.iter().filter(|w| w.state == "bench");
     Bench {
-        billable,
-        idle,
-        cost,
+        billable: billable.count() as f64,
+        idle: idle().count() as f64,
+        cost: idle().fold(0.0, |a, w| a + w.cost),
     }
 }
 /// Whether its managing director is still in the company.
@@ -1427,7 +1380,7 @@ impl Report {
             };
             let go = format!("sub?sub={}", x.id);
             if !is_outsourcing(x) {
-                let act = portfolio(s, x);
+                let act = advice(s, x);
                 if (*x.margin < -0.02 || *x.g < -0.05) && matches!(act, "sell" | "trim") {
                     let act = is(if act == "sell" { "sell" } else { "trim staff" });
                     let id = format!("subsidiary-{}", x.id);
@@ -1501,7 +1454,7 @@ impl Report {
             let billed = paid_time(x).unwrap_or(1.0);
             let v = services(s, x);
             let profit = v.revenue / v.months - v.usual_cost;
-            if age > 90.0 && billable > 0.0 && billed < BILLED - 0.1 && idle > 0.0 {
+            if age > 90.0 && billable > 0.0 && billed < HEALTHY - 0.1 && idle > 0.0 {
                 let id = format!("arm-bench-{}", x.id);
                 let f = fix(
                     &id,
@@ -1794,11 +1747,11 @@ pub fn done(s: &mut GameState, id: &str) -> bool {
     };
     let the = |at: usize| &s.subs.as_ref().expect("a company you own")[at];
     if let Some(at) = sub("subsidiary-") {
-        return at.is_none_or(|at| !matches!(portfolio(s, the(at)), "sell" | "trim"));
+        return at.is_none_or(|at| !matches!(advice(s, the(at)), "sell" | "trim"));
     }
     if let Some(at) = sub("arm-bench-") {
         return at.is_none_or(|at| {
-            paid_time(the(at)).unwrap_or(1.0) >= BILLED - 0.1 || bench(s, the(at)).idle == 0.0
+            paid_time(the(at)).unwrap_or(1.0) >= HEALTHY - 0.1 || bench(s, the(at)).idle == 0.0
         });
     }
     if let Some(at) = sub("arm-director-") {

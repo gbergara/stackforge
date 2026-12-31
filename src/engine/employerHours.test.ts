@@ -1,6 +1,5 @@
-import { act, createProduct, hoursDay, newGame } from "../testPlay";
+import { act, allocateDay, createProduct, hoursDay, newGame } from "../testPlay";
 import { expect, it } from "vitest";
-import { sharesOf } from "./work";
 
 it.each([0, 0.2, 0.5])("reserves employer hours only on workdays with side share %s", (v) => {
   const s = newGame(7);
@@ -20,8 +19,9 @@ it.each([0, 0.2, 0.5])("reserves employer hours only on workdays with side share
   for (const day of [1, 0, 5, 6]) {
     s.day = day;
     hoursDay(s);
-    const shares = sharesOf(s, founder);
-    const hours = (kind: string) => founder.hours * (shares.find((x) => x.target.kind === kind)?.share ?? 0);
+    allocateDay(s);
+    const shares = founder.activities;
+    const hours = (kind: string) => founder.hours * shares.reduce((a, x) => a + (x.target?.kind === kind ? x.share : 0), 0);
     expect(hours("employer")).toBeCloseTo(day === 1 ? 8 : 0);
     expect(hours("product")).toBeCloseTo((day === 1 ? 10 : 8) * v);
     if (day !== 1) expect(s.today.jobShare).toBe(0);

@@ -9,7 +9,7 @@ use crate::collections;
 use crate::companies;
 use crate::crew::is_founder;
 use crate::dayjob::{self, note_private};
-use crate::deals::{COLORS, times_sales, worth};
+use crate::deals::{COLORS, check_cost, times_sales, worth};
 use crate::employment;
 use crate::ending;
 use crate::equipment;
@@ -1868,7 +1868,7 @@ fn due_diligence(s: &mut GameState, id: &str) -> Reply {
     if d.dd == Some(true) {
         return None;
     }
-    let cost = (round((*d.price * 0.01) / 100.0) * 100.0).max(5_000.0);
+    let cost = check_cost(d);
     if *s.cash < cost {
         return Some(msg(
             "Due diligence costs {{v0}}. You have {{v1}}.",
@@ -1933,13 +1933,13 @@ pub fn services(s: &GameState, x: &Sub) -> Services {
         months,
     }
 }
-/// What a buyer pays for a company you own.
-pub fn sub_price(s: &GameState, x: &Sub) -> f64 {
+/// What a company you own is worth.
+pub fn sub_worth(s: &GameState, x: &Sub) -> f64 {
     let when = s.date().map_or(0.0, |d| {
         let (y, m, _) = d.parts();
         y as f64 + (m - 1) as f64 / 12.0
     });
-    let value = if is_outsourcing(x) {
+    if is_outsourcing(x) {
         let v = services(s, x);
         // [#350] it has to hire for every euro it adds
         let growth = v.growth.clamp(-0.2, 0.2);
@@ -1947,8 +1947,11 @@ pub fn sub_price(s: &GameState, x: &Sub) -> f64 {
             * (SERVICES_WORTH / times_sales(when).max(0.01)).min(1.0)
     } else {
         worth(when, *x.rev, *x.g, *x.margin)
-    };
-    (round((value * 0.9) / 1_000.0) * 1_000.0).max(0.0)
+    }
+}
+/// What a buyer pays for it.
+pub fn sub_price(s: &GameState, x: &Sub) -> f64 {
+    (round((sub_worth(s, x) * 0.9) / 1_000.0) * 1_000.0).max(0.0)
 }
 fn sale(x: &Sub, price: f64) -> MaEvent {
     let items = x.items.as_ref();

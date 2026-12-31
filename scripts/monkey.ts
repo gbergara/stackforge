@@ -6,7 +6,6 @@ import type { StackGroup } from "../src/engine/data/tech";
 import { year } from "../src/engine/core";
 import { multiple } from "../src/engine/funding";
 import { mrr } from "../src/engine/ledger";
-import { gigPayFor, offerEta, teamMeetsBar } from "../src/engine/contracts";
 import { checks } from "./invariants";
 import { marketCap } from "../src/engine/market";
 import { usedPCs } from "../src/engine/gear";
@@ -19,7 +18,17 @@ import { advisor } from "../src/engine/advisor";
 import { TOP_MGR, topRole } from "../src/engine/data/people";
 // Monkey test: random valid actions every day + invariant checks. Bug hunting only.
 import { dateStr, type Action, type GameState } from "../src/engine";
-import { act as actAhead, listCompany, makePerson, newGame, registerNow, tick as dayAhead, veteran, windUp } from "../src/testPlay";
+import {
+  fitting,
+  act as actAhead,
+  listCompany,
+  makePerson,
+  newGame,
+  registerNow,
+  tick as dayAhead,
+  veteran,
+  windUp,
+} from "../src/testPlay";
 import { changedByHand, pass, play, startRules } from "../src/ui/rules";
 import { terms } from "../src/engine/jobMarket";
 import { deskNeed, roomIn } from "../src/engine/offices";
@@ -208,9 +217,7 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
   // with the sales autopilot on, it alone takes jobs (it checks the team's limit and other work's deadlines)
   if (!s.autoClients?.on && ct?.members.length && !s.contracts.some((c) => (c as { team?: string }).team === ct!.id)) {
     const team = ct.id,
-      ok = s.offers
-        .filter((o) => teamMeetsBar(s, team, o).ok && offerEta(s, o, team, 1) <= o.dl)
-        .sort((x, y) => gigPayFor(s, y) / y.d - gigPayFor(s, x) / x.d)[0];
+      ok = fitting(s, team)[0];
     if (ok) A(s, { t: "takeOffer", id: ok.id, team, share: 1 } as never);
   }
   // someone left: a product team or the client-work team without an engineer advertises for one straight away

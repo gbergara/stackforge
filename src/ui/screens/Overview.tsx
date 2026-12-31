@@ -11,7 +11,7 @@ import { oneOffSales, mrr, payroll, rentNow, hostingNow, ssLabel } from "../../e
 import { insights } from "../../engine/insights";
 import { displayFeed } from "../../engine/feedText";
 import { fmtOkr, goalNow } from "../../engine/exec";
-import { owedTotal } from "../../engine/contracts";
+import { owedTotal } from "../../engine/clientWork";
 import { stageLabel, verStr } from "../../engine/products";
 import { cuota } from "../../engine/tax";
 import { Chart, Pill, Tabs, type Props } from "../kit";

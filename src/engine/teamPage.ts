@@ -27,6 +27,25 @@ export interface TeamState {
   /** every manager on the team, the active lead first */
   managers: TeamManager[];
   needs: Need[];
+  /** finance, people or legal only: it serves the whole company */
+  back: boolean;
+  /** it covers every live product, or only builds */
+  all: boolean;
+  builds: boolean;
+  /** the most products it can take: 2 a person; no limit when it covers them all */
+  most: number | null;
+  /** projects at once, and the time they leave to engineers and to support and sales */
+  projects: number;
+  keeps: [engineers: number, support: number];
+  /** what coordination leaves of its members' time */
+  overhead: number;
+  /** why it is spread thin */
+  thin: FeedMessage | null;
+  /** it only does mobile work, and its products with none to do */
+  mobile: boolean;
+  noMobile: string[];
+  /** who re-tunes how it splits its time, and how often */
+  tuned: FeedMessage;
 }
 export interface TeamPage {
   teams: TeamState[];

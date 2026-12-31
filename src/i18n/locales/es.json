@@ -12256,7 +12256,7 @@
   "{{list}} …": "{{list}} …",
   "accountants": "contables",
   "recruiters": "reclutadores",
-  "Pending this month: {{v}} \u00b7 balance after it: {{b}}": "Pendiente este mes: {{v}} · saldo después: {{b}}",
+  "Pending this month: {{v}} · balance after it: {{b}}": "Pendiente este mes: {{v}} · saldo después: {{b}}",
   "Debt collector's fees": "Gastos de la empresa de cobros",
   "Debt due again after the court's plan": "Deuda exigible de nuevo tras el plan del juzgado",
   "Debt frozen by the court": "Deuda congelada por el juzgado",
@@ -12306,5 +12306,8 @@
   "Choose each team's products manually": "Elegir manualmente los productos de cada equipo",
   "Products chosen by hand for each team.": "Productos elegidos a mano para cada equipo.",
   "{{name}} leaves this team's products to you: choose them here.": "{{name}} te deja elegir los productos de este equipo: elígelos aquí.",
-  "{{org}} lets this team choose its products in its team card. To cover every live product, remove the team from the organization in Team → Organization, then enable automatic coverage here.": "{{org}} deja que este equipo elija sus productos en su ficha. Para cubrir todos los productos activos, saca al equipo de la organización en Equipo → Organización y activa aquí la cobertura automática."
+  "{{org}} lets this team choose its products in its team card. To cover every live product, remove the team from the organization in Team → Organization, then enable automatic coverage here.": "{{org}} deja que este equipo elija sus productos en su ficha. Para cubrir todos los productos activos, saca al equipo de la organización en Equipo → Organización y activa aquí la cobertura automática.",
+  "you, daily": "tú, a diario",
+  "{{name}}, daily": "{{name}}, a diario",
+  "{{name}}, every {{n}} days": "{{name}}, cada {{n}} días"
 }

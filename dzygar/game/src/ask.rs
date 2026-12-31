@@ -13,10 +13,10 @@ use crate::permits::{self, Worker};
 use crate::ranking::{rank_at, year_month};
 use crate::state::{GameState, Okr};
 use crate::{
-    alerts, banks, budget, clients, cuts, exec, first_steps, forecast, goals, hiring, job_market,
-    layoffs, league, ma_history, my_job, offices, payreview, people_page, plans, privacy,
-    product_advice, pulse, quarter, reliability, relocation, seats, severance, strategist,
-    strategy, team_page, vacations,
+    alerts, banks, budget, client_page, clients, companies, cuts, exec, first_steps, forecast,
+    goals, group_page, hiring, job_market, layoffs, league, ma_history, movers, my_job, offices,
+    orgs, payreview, people_page, plans, privacy, product_advice, pulse, quarter, reliability,
+    relocation, seats, severance, strategist, strategy, team_page, vacations,
 };
 
 #[derive(Deserialize)]
@@ -185,6 +185,32 @@ enum Question {
         from: String,
         to: String,
     },
+    /// client work: offers, jobs and the rules for new ones; a job for a team with a part of its time; more days for one
+    ClientWork,
+    JobQuote {
+        id: String,
+        team: String,
+        share: Num,
+    },
+    MoreTime {
+        id: String,
+        days: Num,
+    },
+    /// who could work on a product's move to another technology
+    Movers {
+        id: String,
+    },
+    /// every organization: its work, how loaded its teams are and who could direct it; and the teams without a lead
+    Orgs,
+    /// the companies you own and those for sale
+    Companies,
+    /// the client teams that could become a company of their own
+    SpinOuts,
+    /// what letting some of a company's people go does to it
+    Trim {
+        id: String,
+        n: Num,
+    },
     /// your own day job, and your chances at the ones on the board
     MyJob,
     Chances,
@@ -351,6 +377,19 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
         }
         Question::Asking { id } => json(&offices::asking(s, &id)),
         Question::Deals => json(&ma_history::deals(s)),
+        Question::ClientWork => json(&client_page::page(&mut s.clone())),
+        Question::JobQuote { id, team, share } => {
+            json(&client_page::quote(&mut s.clone(), &id, &team, *share))
+        }
+        Question::MoreTime { id, days } => json(&client_page::more_time(s, &id, *days)),
+        Question::Movers { id } => json(&movers::movers(&mut s.clone(), &id)),
+        Question::Orgs => json(&orgs::page(s)),
+        Question::Companies => json(&group_page::companies(&mut s.clone())),
+        Question::SpinOuts => json(&companies::spin_outs(s)),
+        Question::Trim { id, n } => {
+            let x = s.subs.iter().flatten().find(|x| x.id == id);
+            json(&x.map(|x| companies::trim_plan(s, x, *n)))
+        }
         Question::Teams => json(&team_page::teams(&mut s.clone())),
         Question::TeamFor {
             role,

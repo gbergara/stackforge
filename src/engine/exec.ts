@@ -426,14 +426,6 @@ export const okrValue = (o: { kind: string }, v: number): FeedText =>
                 : Math.round(v).toLocaleString(numLoc());
 export const fmtOkr = (o: { kind: string }, v: number) => say(okrValue(o, v));
 
-/** [M117] The CEO works through the plan's steps it may take on its own; some fail (skill). */
-/** A leader's skill at getting things done in their seat (0–100): leadership and the craft of the seat. */
-export const leaderSkill = (p: Person) =>
-  topRole(p.role)
-    ? ceoSkill(p)
-    : 0.5 * (p.lead ?? 0) +
-      0.5 * Math.max(p.sk[3], roleOf(p.role).d === "eng" || roleOf(p.role).d === "ops" || roleOf(p.role).d === "qa" ? p.sk[0] : p.sk[3]);
-
 /** [M116] C-levels sit in Leadership, not in a delivery team: the CEO, and Executive-level managers (7: CTO, CMO, CFO, VP of Sales…). */
 export const isCLevel = (p: Person) => !p.founder && (topRole(p.role) || (p.track === "mgr" && p.level >= TOP_MGR));
 const fam = (d: string) => (["eng", "ops", "qa"].includes(d) ? "eng" : d);

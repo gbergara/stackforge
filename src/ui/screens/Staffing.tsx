@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { fmt$ } from "../../engine";
-import { migrationStaff } from "../../engine/work";
 import { isTeamManager, otherManagers } from "../../engine/teamPage";
+import { ask } from "../../engine/ask";
+import type { TargetRef } from "../../engine/types";
 import { tr } from "../../i18n";
 import { openDeep, type Props } from "../kit";
 import { ManagerWarning } from "../ManagerWarning";
@@ -36,12 +37,33 @@ export function Staffing({ s }: Pick<Props, "s">) {
     </div>
   );
 }
+/** Who could work on a product's move (dzygar/game/src/movers.rs): ids of tasks, teams and people. */
+interface Movers {
+  tasks: string[];
+  teams: string[];
+  options: { person: string; tasks: string[]; from: string | null; team: string; before: Part[]; after: Part[] }[];
+}
+interface Part {
+  target: TargetRef;
+  share: number;
+}
 function Move({ s, product }: Pick<Props, "s"> & { product: Props["s"]["products"][number] }) {
   const heading = useRef<HTMLButtonElement>(null);
   const [id, set] = useState("");
   const m = product.mig!;
   const days = s.day - (m.moved ?? m.start);
-  const { tasks, teams, options } = migrationStaff(s, product);
+  const found = ask<Movers>(s, { q: "movers", id: product.id }),
+    task = (x: string) => m.tasks.find((t) => t.id === x)!,
+    team = (x: string | null) => s.teams.find((t) => t.id === x),
+    tasks = found.tasks.map(task),
+    teams = found.teams;
+  const options = found.options.map((o) => ({
+    ...o,
+    p: s.people.find((p) => p.id === o.person)!,
+    skills: o.tasks.map(task),
+    from: team(o.from),
+    team: team(o.team)!,
+  }));
   const current = options.filter((o) => o.team === o.from);
   const choices = options.filter((o) => o.team !== o.from);
   const key = (o: (typeof choices)[number]) => JSON.stringify([o.p.id, o.team.id]);

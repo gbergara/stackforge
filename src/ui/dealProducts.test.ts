@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { fmtK } from "../engine";
-import { dealItems } from "../engine/dealProducts";
+import { forSale } from "../engine/group";
 import { setLang } from "../i18n";
 import { DealProductDetail, DealProductsList } from "./DealProducts";
 import { Acquire } from "./screens/Acquire";
@@ -41,7 +41,7 @@ describe("[#277] deal product UI", () => {
   it("lists products with seller claims before due diligence and verified numbers after", () => {
     const s = setup();
     const d = s.world!.deals!.find((x) => x.products >= 2)!;
-    const items = dealItems(s, d);
+    const items = forSale(s, d.id)!.items;
     const before = renderToStaticMarkup(createElement(DealProductsList, { s, d, onOpen: () => {} }));
     expect(before).toContain("Unverified: seller claims");
     expect(before).toContain("View product");
@@ -60,7 +60,7 @@ describe("[#277] deal product UI", () => {
   it("opens the product detail with summary, pricing, tech, history and risks hidden/revealed by due diligence", () => {
     const s = setup(278);
     const d = s.world!.deals!.find((x) => x.products >= 2)!;
-    const t = dealItems(s, d)[0];
+    const t = forSale(s, d.id)!.items[0];
     const own = createProduct(s, {
       name: "My same-category app",
       cat: t.cat,
@@ -113,7 +113,7 @@ describe("[#277] deal product UI", () => {
     const es = renderToStaticMarkup(createElement(DealProductsList, { s, d: s.world!.deals![0], onOpen: () => {} }));
     expect(es).toContain("Sin verificar: cifras del vendedor");
     expect(es).toContain("Ver producto");
-    const t = dealItems(s, s.world!.deals![0])[0];
+    const t = forSale(s, s.world!.deals![0].id)!.items[0];
     const det = renderToStaticMarkup(createElement(DealProductDetail, { s, d: s.world!.deals![0], t }));
     expect(det).toContain("Resumen del producto");
     expect(det).toContain("Precios");

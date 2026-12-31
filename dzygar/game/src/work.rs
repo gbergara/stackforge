@@ -14,7 +14,7 @@ use crate::split::{
 use crate::stack::migration;
 use crate::state::{
     Activity, ActivityTarget, ExitRecSnapSkills, GameState, GameStateToday, ProductGtm, Task,
-    TaskContext,
+    TaskContext, Team,
 };
 use crate::tables::tables;
 
@@ -155,8 +155,8 @@ fn job_tech(track: usize, year: f64, company: &str) -> Option<&'static str> {
         .copied()
 }
 
-struct Day {
-    crew: Crew,
+pub struct Day {
+    pub crew: Crew,
     at: Places,
     given: Projects,
     /// the client of everybody rented out by an outsourcing company
@@ -167,7 +167,7 @@ struct Day {
 }
 
 impl Day {
-    fn new(s: &GameState, crew: Crew, at: Places) -> Self {
+    pub fn new(s: &GameState, crew: Crew, at: Places) -> Self {
         let deals = s
             .subs
             .iter()
@@ -489,6 +489,18 @@ impl Day {
         }
         migration(s, at);
         done
+    }
+
+    /// Whether someone would work on a product's move to another technology with a part of their time.
+    pub fn would_move(&self, s: &GameState, at: usize, i: usize, team: &Team, share: f64) -> bool {
+        let only = s.people[i].role == "mobile" || team.mobile_only == Some(true);
+        let all = if only {
+            self.mobile_split(s, at, i)
+        } else {
+            by_duty(self.split(s, at, i), crate::split::duties(team))
+        };
+        all.iter()
+            .any(|(k, w)| *k == Job::Move && w * share > 0.001)
     }
 
     fn mobile_split(&self, s: &GameState, at: usize, i: usize) -> Vec<(Job, f64)> {

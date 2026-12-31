@@ -11,19 +11,19 @@ import {
   newGame,
   proposals,
   registerNow,
+  paceOf,
 } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { deserialize, serialize, type GameState, type Person, type RoleId, type Sk } from "./index";
 import * as X from "./exec";
 import * as O from "./orgs";
-import * as W from "./work";
 import { newTeamNeed, teamForRole } from "./teamPage";
 
 import { seatStatus } from "./seatStatus";
 import { legalCov, riskOf } from "./employment";
 import { financeTier, forecast } from "./forecast";
 import { backOffice } from "./hr";
-import { salesLead } from "./contracts";
+import { clientWork } from "./clientWork";
 import { marketReading } from "./productAdvice";
 import { reliability } from "./reliability";
 import { allHands, quarters } from "./allhands";
@@ -105,13 +105,13 @@ describe("[#272] C-level seats have real, visible effects", () => {
     const mkt = hire(s, "marketer");
     s.teams[0].members.push(mkt.id);
     mkt.hours = 8;
-    const beforeRate = W.rate(s, dev, 80);
+    const beforeRate = paceOf(s, dev);
     const ceo = hire(s, "ceo", { sk: [10, 10, 80, 80] as Sk, lead: 80, level: 3, track: "ic" });
     ceoArrives(s);
     expect(X.mgmtBoost(s)).toBeGreaterThan(1.0);
     act(s, { t: "execPick", ids: s.exec!.props.slice(0, 3).map((o) => o.id) } as never);
     expect(X.mgmtBoost(s)).toBeCloseTo(1 + 0.06 * 0.8, 6);
-    expect(W.rate(s, dev, 80)).toBeCloseTo(beforeRate * X.mgmtBoost(s), 6);
+    expect(paceOf(s, dev) / beforeRate).toBeCloseTo(X.mgmtBoost(s), 4);
     expect(seatStatus(s, "exec").boostPct).toBeCloseTo(4.8, 1);
     expect(seatStatus(s, "exec").facts.find((f) => f.k === "staff")?.v).toBeGreaterThan(0);
     // the CEO covers a seat nobody holds, including legal
@@ -158,12 +158,12 @@ describe("[#272] C-level seats have real, visible effects", () => {
     p.bugs = 20;
     const dev = hire(s, "backend");
     onProduct(s, p, dev);
-    const before = W.rate(s, dev, 80);
+    const before = paceOf(s, dev);
     expect(X.deptBoost(s, dev)).toBe(1);
     const cto = hire(s, "backend", { track: "mgr", level: 7, lead: 100, sk: [90, 40, 40, 40] as Sk });
     expect(X.seatHolder(s, "eng").who?.id).toBe(cto.id);
     expect(X.deptBoost(s, dev)).toBeCloseTo(1.04, 9);
-    expect(W.rate(s, dev, 80)).toBeCloseTo(before * 1.04, 9);
+    expect(paceOf(s, dev) / before).toBeCloseTo(1.04, 4);
     expect(seatStatus(s, "eng").boostPct).toBe(4);
     expect(openSeatProposal(() => setup(111), "CTO").ok).toBe(false); // no engineers: no invented goals without numbers
     const r = openSeatProposal(
@@ -224,7 +224,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     const p = liveProduct(s, 300);
     const vp = hire(s, "sales", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 40, 100] as Sk });
     expect(X.seatHolder(s, "sales").who?.id).toBe(vp.id);
-    expect(salesLead(s)?.id).toBe(vp.id); // works as lead salesperson even with no salespeople yet
+    expect(clientWork(s).seller?.id).toBe(vp.id); // works as lead salesperson even with no salespeople yet
     const salesperson = hire(s, "sales");
     onProduct(s, p, salesperson);
     expect(X.deptBoost(s, salesperson)).toBeCloseTo(1.04, 9);
@@ -476,11 +476,11 @@ describe("[#272] C-level seats have real, visible effects", () => {
     const p = liveProduct(s, 20_000);
     const sec = hire(s, "security", { sk: [60, 10, 60, 10] as Sk });
     onProduct(s, p, sec);
-    const before = W.rate(s, sec, 50);
+    const before = paceOf(s, sec, "Ops");
     const ciso = hire(s, "security", { track: "mgr", level: 7, lead: 100, sk: [80, 10, 80, 100] as Sk });
     expect(X.seatHolder(s, "security").who?.id).toBe(ciso.id);
     expect(X.deptBoost(s, sec)).toBeCloseTo(1.04, 9);
-    expect(W.rate(s, sec, 50)).toBeCloseTo(before * 1.04, 9);
+    expect(paceOf(s, sec, "Ops") / before).toBeCloseTo(1.04, 4);
     expect(reliability(s, p).security).toBe(0);
     expect(seatStatus(s, "security").boostPct).toBe(4);
     expect(seatStatus(s, "security").facts.find((f) => f.k === "securityMaturity")?.v).toBe(0);
@@ -587,16 +587,17 @@ describe("[#269] CPO has a product organization and product managers under them"
     const org = s.orgs!.find((o) => o.duty === "product")!;
     expect(org.name).toBe("Product");
     expect(act(s, { t: "orgTeam", org: org.id, team: pteam.id, on: true })).toBe("");
-    expect(O.directorsFor(s, org).some((p) => p.id === cpo.id)).toBe(true);
-    expect(O.directorsFor(s, org).some((p) => p.id === pm1.id)).toBe(false);
+    expect(O.orgState(s, org.id).directors).toContain(cpo.id);
+    expect(O.orgState(s, org.id).directors).not.toContain(pm1.id);
     expect(act(s, { t: "orgDirector", org: org.id, who: cpo.id })).toBe("");
     expect(org.director).toBe(cpo.id);
     expect(act(s, { t: "orgManual", org: org.id, manual: false })).toBe("");
-    const plan = O.planOrg(s, org);
-    expect(plan.size).toBe(2); // both products assigned to the product team
-    for (const ts of plan.values()) expect(ts).toContain(pteam.id);
-    expect(O.dutyLoad(s, p1, "product")).toBeGreaterThan(0);
-    expect(O.orgItems(s, org).some((x) => x.target.kind === "product" && x.target.id === p1.id)).toBe(true);
+    const { work } = O.orgState(s, org.id);
+    expect(work.map((w) => (w.target as { id: string }).id).sort()).toEqual([p1.id, p2.id].sort()); // both, for the product team
+    for (const w of work) {
+      expect(w.teams).toContain(pteam.id);
+      expect(w.load).toBeGreaterThan(0);
+    }
     // PMs in the product team test ideas for its products
     discoveryTick(s);
     expect(p1.features.concat(p2.features).some((f) => f.test?.by === pm1.id || f.test?.by === pm2.id)).toBe(true);

@@ -4,14 +4,14 @@ import { tr, tx } from "../../i18n";
 import { dispatch } from "../store";
 import { fmt$, shortDate, type GameState } from "../../engine";
 import { useState } from "react";
-import { ddCost, subValue, worth, PREMIUM, MERGE_MAX, trimPlan, type Sub } from "../../engine/acquisitions";
+import type { Sub } from "../../engine/acquisitions";
+import { companies, forSale, ownedOf, trimPlan } from "../../engine/group";
 import { personCard, titleOf } from "../../engine/people";
 import { openPerson } from "../face";
 import { fmtRev, rankAtRev, fmtRank } from "../../engine/ranking";
 import { money } from "../../engine/forecast";
 import { CardModal, Pill, openDeep } from "../kit";
 import { DealProductDetail, DealProductsList } from "../DealProducts";
-import { dealItems } from "../../engine/dealProducts";
 import { Flag } from "../face";
 import { OutsourcingSubs } from "../OutsourcingSubs";
 import { isOutsourcingSub } from "../../engine/outsourcing";
@@ -24,10 +24,11 @@ function pc(v: number) {
 
 export function Acquire({ s }: { s: GameState }) {
   const deals = s.world?.deals ?? [],
+    { typical, premium, mergeMax: MERGE_MAX } = companies(s),
     my = money(s).sales.ttm;
   const [dealProd, setDealProd] = useState<{ dealId: string; prodId: string } | null>(null);
   const openDeal = dealProd ? s.world?.deals?.find((x) => x.id === dealProd.dealId) : undefined;
-  const openProd = openDeal ? dealItems(s, openDeal).find((t) => t.id === dealProd?.prodId) : undefined;
+  const openProd = openDeal ? forSale(s, openDeal.id)?.items.find((t) => t.id === dealProd?.prodId) : undefined;
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="card stack" style={{ gap: 8 }}>
@@ -83,7 +84,7 @@ export function Acquire({ s }: { s: GameState }) {
         <p className="small mute">
           {tr(
             "Price = revenue × today's software multiple × growth, plus a ≈{{v0}}% premium for control. Most acquisitions underdeliver: the first year carries integration costs.",
-            { v0: Math.round(PREMIUM * 100) },
+            { v0: Math.round(premium * 100) },
           )}
         </p>
         <div className="alert tip">
@@ -171,11 +172,11 @@ export function Acquire({ s }: { s: GameState }) {
                   {!d.dd && (
                     <button
                       className="btn sm"
-                      disabled={s.cash < ddCost(d)}
+                      disabled={s.cash < forSale(s, d.id)!.check}
                       onClick={() => dispatch({ t: "dueDiligence", id: d.id })}
                       title={tr("Your accountants and lawyers go through their books: you learn the real margin before you decide")}
                     >
-                      {tr("Check the books (due diligence) · {{v0}}", { v0: fmt$(ddCost(d)) })}
+                      {tr("Check the books (due diligence) · {{v0}}", { v0: fmt$(forSale(s, d.id)!.check) })}
                     </button>
                   )}
                   <button
@@ -220,7 +221,7 @@ export function Acquire({ s }: { s: GameState }) {
       <p className="tiny dim">
         {tr(
           "Worth = revenue × the software multiple of the day ({{v0}} per €1M of revenue at 20% margin, no growth). Goodwill is written off over 10 years in your P&L. Formulas: Engine → Buying companies.",
-          { v0: fmtRev(worth(s, 1e6, 0, 0.2)) },
+          { v0: fmtRev(1e6 * typical) },
         )}
       </p>
     </div>
@@ -283,7 +284,7 @@ function AcquiredStaff({ s }: { s: GameState }) {
 function TrimSub({ s, x }: { s: GameState; x: Sub }) {
   const [n, setN] = useState(Math.max(1, Math.round(x.heads * 0.1)));
   if (x.heads < 2) return null;
-  const p = trimPlan(s, x, n);
+  const p = trimPlan(s, x.id, n);
   return (
     <details className="tiny">
       <summary>{tr("Cut staff")}</summary>
@@ -308,7 +309,7 @@ function TrimSub({ s, x }: { s: GameState; x: Sub }) {
 export function Subsidiaries({ s, buy }: { s: GameState; buy?: boolean }) {
   const subs = (s.subs ?? []).filter((x) => !isOutsourcingSub(x));
   const total = subs.reduce((a, x) => a + x.rev, 0),
-    profit = subs.reduce((a, x) => a + x.rev * (x.margin - (s.day - x.since < 365 ? 0.06 : 0)), 0);
+    profit = companies(s).owned.reduce((a, x) => a + x.monthlyProfit, 0);
   return (
     <div className="stack" style={{ gap: 10 }}>
       <SubsidiaryReviewCard s={s} />
@@ -320,8 +321,7 @@ export function Subsidiaries({ s, buy }: { s: GameState; buy?: boolean }) {
             {subs.length ? (
               <>
                 {tr("{{length}} subsidiar{{v1}} ·", { length: subs.length, v1: subs.length === 1 ? "y" : "ies" })} <b>{fmtRev(total)}</b>{" "}
-                {tr("revenue a year ·")} <b className={profit >= 0 ? "good" : "bad"}>{fmt$(Math.round(profit / 12))}</b>{" "}
-                {tr("profit a month")}
+                {tr("revenue a year ·")} <b className={profit >= 0 ? "good" : "bad"}>{fmt$(Math.round(profit))}</b> {tr("profit a month")}
               </>
             ) : (
               tr("Companies you buy and keep running on their own show up here. Each can be merged in or sold at any time.")
@@ -360,8 +360,7 @@ export function Subsidiaries({ s, buy }: { s: GameState; buy?: boolean }) {
             </thead>
             <tbody>
               {subs.map((x) => {
-                const v = subValue(s, x),
-                  young = s.day - x.since < 365;
+                const { worth, price, young, margin, canMerge } = ownedOf(s, x.id);
                 return (
                   <tr key={x.id}>
                     <td>
@@ -379,15 +378,15 @@ export function Subsidiaries({ s, buy }: { s: GameState; buy?: boolean }) {
                     </td>
                     <td className="r num">{fmtRev(x.rev)}</td>
                     <td className={"r num " + (x.g >= 0 ? "good" : "bad")}>{pc(x.g)}</td>
-                    <td className={"r num " + (x.margin - (young ? 0.06 : 0) >= 0 ? "" : "bad")}>{pc(x.margin - (young ? 0.06 : 0))}</td>
+                    <td className={"r num " + (margin >= 0 ? "" : "bad")}>{pc(margin)}</td>
                     <td className="r num">{x.heads}</td>
                     <td className={"r num " + ((x.earned ?? 0) >= 0 ? "good" : "bad")}>{fmt$(Math.round(x.earned ?? 0))}</td>
                     <td data-sort={x.paid} className="r num">
                       {fmt$(x.paid)}
                     </td>
-                    <td className={"r num " + (v >= x.paid ? "good" : "bad")}>{fmt$(Math.round(v))}</td>
+                    <td className={"r num " + (worth >= x.paid ? "good" : "bad")}>{fmt$(Math.round(worth))}</td>
                     <td className="row" style={{ gap: 4 }}>
-                      {x.heads <= MERGE_MAX && (
+                      {canMerge && (
                         <button
                           className="btn sm"
                           onClick={() => dispatch({ t: "mergeSub", id: x.id })}
@@ -403,7 +402,7 @@ export function Subsidiaries({ s, buy }: { s: GameState; buy?: boolean }) {
                         onClick={() => dispatch({ t: "sellSub", id: x.id })}
                         title={tr("Buyers pay ≈90% of what it's worth")}
                       >
-                        {tr("Sell · {{v0}}", { v0: fmt$(Math.round(v * 0.9)) })}
+                        {tr("Sell · {{v0}}", { v0: fmt$(price) })}
                       </button>
                     </td>
                   </tr>

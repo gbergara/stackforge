@@ -3,7 +3,7 @@ import { act, dealsMonth, mergeSub, newGame, registerNow, seedWorld } from "../t
 import { describe, expect, it } from "vitest";
 import type { GameState } from "./index";
 import type { Deal } from "./acquisitions";
-import { dealItems, makeTargetProducts, targetRisks } from "./dealProducts";
+import { forSale } from "./group";
 import { CATS } from "./data/categories";
 import { year } from "./core";
 import { citiesIn } from "./data/offices";
@@ -53,13 +53,9 @@ describe("[#277] target company products and due diligence", () => {
       expect(t.features.filter((f) => f.status === "todo")).toHaveLength(t.actual.backlog);
     }
     // deterministic for the same deal
-    const again = makeTargetProducts(s, d);
-    expect(again).toEqual(d.items);
-    // old deals with no items get a deterministic fallback of the right length
-    const old = { ...d, items: undefined } as Deal;
-    const fallback = dealItems(s, old);
-    expect(fallback).toHaveLength(d.products);
-    expect(dealItems(s, old)).toEqual(fallback);
+    const { items } = d;
+    delete d.items; // as in an old deal: it gets the same ones again
+    expect(forSale(s, d.id)!.items).toEqual(items);
   });
 
   it("due diligence reveals verified product numbers and risks without changing the records", () => {
@@ -75,14 +71,9 @@ describe("[#277] target company products and due diligence", () => {
     expect(JSON.stringify(d.items)).toBe(before);
     // risks derive from the verified picture
     const t = d.items![0];
-    const risky = {
-      ...t,
-      headcount: 1,
-      actual: { ...t.actual, bugs: 18, debt: 40, uptime: 0.97, security: 30, churn: CATS[t.cat].churn * 3, rating: 2.4, growth: -0.2 },
-    };
-    expect(targetRisks(s, risky)).toEqual(
-      expect.arrayContaining(["highChurn", "buggy", "techDebt", "unstable", "weakSecurity", "lowRating", "shrinking"]),
-    );
+    t.headcount = 1;
+    Object.assign(t.actual, { bugs: 18, debt: 40, uptime: 0.97, security: 30, churn: CATS[t.cat].churn * 3, rating: 2.4, growth: -0.2 });
+    expect(forSale(s, d.id)!.risks[0]).toEqual(["highChurn", "buggy", "techDebt", "unstable", "weakSecurity", "lowRating", "shrinking"]);
   });
 
   it("buying and merging in preserves the target products' names, figures, features, stack and history", () => {

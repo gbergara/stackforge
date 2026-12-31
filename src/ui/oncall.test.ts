@@ -1,11 +1,10 @@
 // [#36] The error-budget policy halts feature work; out-of-hours incidents page the on-call engineer.
-import { act, createProduct, ebPolicyDay, makePerson, newGame, registerNow, reliabilityDay } from "../testPlay";
+import { act, createProduct, ebPolicyDay, makePerson, newGame, registerNow, reliabilityDay, workday } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { reliability } from "../engine/reliability";
-import { productBuckets } from "../engine/work";
 import { Reliability } from "./screens/Products";
 
 function setup() {
@@ -35,13 +34,15 @@ function setup() {
 describe("[#36] error-budget policy and on-call", () => {
   it("a spent budget stops feature work until it recovers; the policy can be turned off", () => {
     const { s, p, dev } = setup();
-    expect(productBuckets(p, dev).some(([k]) => k === "F")).toBe(true);
+    s.teams[0].members.push(dev.id);
+    s.teams[0].alloc = [{ target: { kind: "product", id: p.id }, share: 1 }];
+    const builds = () => workday(s, dev).some((a) => a.detail?.kind === "task");
+    expect(builds()).toBe(true);
     p.incidents = [{ d: s.day - 3, h: 5, users: 5000, cause: "a bad deploy" }];
     ebPolicyDay(s);
     expect(p.ebHalt).toBe(s.day);
-    const b = productBuckets(p, dev);
-    expect(b.some(([k]) => k === "F")).toBe(false);
-    expect(b.some(([k]) => k === "Bugfix")).toBe(true);
+    expect(builds()).toBe(false);
+    expect(dev.activities.some((a) => a.detail?.kind === "bugs")).toBe(true);
     expect(s.feed.some((f) => /feature releases stop/.test(JSON.stringify(f.title)))).toBe(true);
     expect(renderToStaticMarkup(createElement(Reliability, { s, p }))).toContain("Feature releases stopped");
     s.day += 31;
@@ -53,7 +54,7 @@ describe("[#36] error-budget policy and on-call", () => {
     act(s, { t: "ebPolicy", id: p.id, on: false });
     ebPolicyDay(s);
     expect(p.ebHalt).toBeUndefined();
-    expect(productBuckets(p, dev).some(([k]) => k === "F")).toBe(true);
+    expect(builds()).toBe(true);
   });
 
   it("an outage out of hours tires the on-call engineer; the panel shows the rota", () => {

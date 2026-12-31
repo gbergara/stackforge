@@ -1118,7 +1118,7 @@ export interface GameState {
   /** [M105] sales autopilot rules for client work */
   autoClients?: { on: boolean; minDay: number; maxJobs: number; neg?: { price?: boolean; time?: boolean; pay?: boolean } };
   /** [#275] client work intake/capacity policy set by the VP of Sales or Client work director */
-  clientPolicy?: import("./contracts").ClientPolicy;
+  clientPolicy?: ClientPolicy;
   /** [#298] automatic hiring preference by country: preferred countries first, avoided countries skipped */
   hiringPrefs?: { prefer?: string[]; avoid?: string[] };
   ack: Record<string, { day: number; level: "bad" | "warn" | "tip" }>;
@@ -1206,4 +1206,22 @@ export interface JobClauses {
   nc: number;
   ip: boolean;
   conf: boolean;
+}
+
+/** [#275] Client work intake and capacity policy. Optional fields keep old saves loading; legacy autoClients minDay /
+ * maxJobs / neg are the fallback until a policy is saved. */
+export interface ClientPolicy {
+  maxJobs?: number;
+  maxShare?: number;
+  minDay?: number;
+  minDays?: number;
+  maxDays?: number;
+  risk?: "strict" | "balanced" | "bold";
+  neg?: { price?: boolean; time?: boolean; pay?: boolean };
+  teams?: string[];
+  spread?: "even" | "fill";
+  setBy?: string;
+  setByName?: string;
+  setByRole?: string;
+  setDay?: number;
 }

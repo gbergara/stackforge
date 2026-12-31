@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { GameState, Product } from "../../engine";
 import { orgOf } from "../../engine/orgs";
 import { teamLabel } from "../../engine/teamNames";
-import { mobileWork, DUTIES, peopleOn, covers, allProducts } from "../../engine/work";
+import { DUTIES, peopleOn, covers } from "../../engine/work";
+import { teamState } from "../../engine/teamPage";
 import { tr, tx } from "../../i18n";
 import { Bar, CardModal, openDeep } from "../kit";
 import { SortableTable } from "../SortableTable";
@@ -148,10 +149,7 @@ export function ProductTeams({
                 <div className="team-coverage-grid">
                   {rows.map(({ t, share }) => {
                     const org = orgOf(s, t);
-                    const mobile =
-                      t.mobileOnly ||
-                      (t.members.length > 0 && t.members.every((id) => s.people.find((x) => x.id === id)?.role === "mobile"));
-                    const work = mobileWork(p);
+                    const { mobile, noMobile, all } = teamState(s, t.id);
                     const n = t.members.filter((id) => active.has(id)).length;
                     return (
                       <div className="team-coverage small" key={t.id}>
@@ -174,7 +172,7 @@ export function ProductTeams({
                         <div className="mute">
                           {org
                             ? tr("Organization · {{name}}", { name: tx(org.name) })
-                            : allProducts(t)
+                            : all
                               ? tr("Covers every live product")
                               : tr("Selected products")}
                         </div>
@@ -183,7 +181,7 @@ export function ProductTeams({
                             ? tr("Active today · {{n}} of {{total}} members", { n, total: t.members.length })
                             : tr("No members")}
                         </div>
-                        {mobile && !work.feature && !work.migration && <div className="warn">{tr("No open mobile tasks")}</div>}
+                        {mobile && noMobile.includes(p.id) && <div className="warn">{tr("No open mobile tasks")}</div>}
                         {!share && <b className="warn">{tr("No time allocated")}</b>}
                       </div>
                     );

@@ -1,7 +1,8 @@
 // [#277] Target company product list and product-detail card for deals and due diligence.
 import { fmt$, fmtK, fmtN, shortDate, type GameState } from "../engine";
 import type { Deal } from "../engine/acquisitions";
-import { dealItems, targetRisks, type TargetHistoryEvent, type TargetMetrics, type TargetProduct } from "../engine/dealProducts";
+import type { TargetHistoryEvent, TargetMetrics, TargetProduct } from "../engine/dealProducts";
+import { forSale } from "../engine/group";
 import { CATS, MODELS } from "../engine/data/categories";
 import { STACKS, type StackGroup } from "../engine/data/tech";
 import { INDUSTRY } from "../engine/data/industries";
@@ -27,7 +28,7 @@ export function dealMetricSummary(m: TargetMetrics, model: TargetProduct["model"
 }
 
 export function DealProductsList({ s, d, onOpen }: { s: GameState; d: Deal; onOpen: (productId: string) => void }) {
-  const items = dealItems(s, d);
+  const { items, risks } = forSale(s, d.id)!;
   const verified = !!d.dd;
   const users = items.reduce((a, t) => a + (verified ? t.actual.users : t.claimed.users), 0);
   const mrr = items.reduce((a, t) => a + (verified ? t.actual.mrr : t.claimed.mrr), 0);
@@ -55,7 +56,7 @@ export function DealProductsList({ s, d, onOpen }: { s: GameState; d: Deal; onOp
         <Pill k={verified ? "good" : "warn"}>{verified ? tr("Verified") : tr("Unverified: seller claims")}</Pill>
       </div>
       <div className="grid g2">
-        {items.map((t) => {
+        {items.map((t, i) => {
           const m = verified ? t.actual : t.claimed,
             overlap = s.products.filter((p) => p.cat === t.cat);
           return (
@@ -83,9 +84,9 @@ export function DealProductsList({ s, d, onOpen }: { s: GameState; d: Deal; onOp
                 <button type="button" className="btn sm" onClick={() => onOpen(t.id)}>
                   {tr("View product")}
                 </button>
-                {verified && targetRisks(s, t).length > 0 && (
+                {verified && risks[i].length > 0 && (
                   <span className="tiny warn">
-                    {tr("{{n}} risk{{v1}} found", { n: targetRisks(s, t).length, v1: targetRisks(s, t).length === 1 ? "" : "s" })}
+                    {tr("{{n}} risk{{v1}} found", { n: risks[i].length, v1: risks[i].length === 1 ? "" : "s" })}
                   </span>
                 )}
               </div>
@@ -102,8 +103,9 @@ export function DealProductsList({ s, d, onOpen }: { s: GameState; d: Deal; onOp
   );
 }
 
-function RiskList({ s, t }: { s: GameState; t: TargetProduct }) {
-  const risks = targetRisks(s, t);
+function RiskList({ s, d, t }: { s: GameState; d: Deal; t: TargetProduct }) {
+  const { items, risks: all } = forSale(s, d.id)!,
+    risks = all[items.findIndex((x) => x.id === t.id)] ?? [];
   if (!risks.length) return <div className="small good">{tr("No major product red flags found in due diligence.")}</div>;
   return (
     <div className="stack" style={{ gap: 4 }}>
@@ -406,7 +408,7 @@ export function DealProductDetail({ s, d, t }: { s: GameState; d: Deal; t: Targe
         <section className="card stack" style={{ gap: 6 }}>
           <h3>{verified ? tr("Verified risks") : tr("Risks hidden until due diligence")}</h3>
           {verified ? (
-            <RiskList s={s} t={t} />
+            <RiskList s={s} d={d} t={t} />
           ) : (
             <div className="small muted">
               {tr(

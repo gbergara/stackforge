@@ -4,7 +4,8 @@ import { act, applyOrg, createProduct, newGame, registerNow } from "../testPlay"
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { manualProducts, planOrg, productDuty } from "../engine/orgs";
+import { type Org, manualProducts, orgState, productDuty } from "../engine/orgs";
+import type { GameState } from "../engine";
 import { setLang } from "../i18n";
 import { Orgs } from "./screens/Orgs";
 import { TeamCard } from "./screens/Team";
@@ -38,6 +39,8 @@ function setup(seed: number) {
 }
 afterEach(() => setLang("en"));
 
+const split = (s: GameState, o: Org) => Object.fromEntries(orgState(s, o.id).work.map((w) => [(w.target as { id: string }).id, w.teams]));
+
 describe("[#409] organizations can leave product choices to their teams", () => {
   it("defaults to manual, preserves a team's products on apply and old saves; unchecking restores the automatic split", () => {
     const { s, t, a, b } = setup(409);
@@ -51,8 +54,7 @@ describe("[#409] organizations can leave product choices to their teams", () => 
     expect(act(s, { t: "orgTeam", org: o.id, team: t.id, on: true })).toBe("");
     applyOrg(s, o);
     expect(t.alloc.filter((x) => x.target.kind === "product").map((x) => (x.target as { id: string }).id)).toEqual([a.id]);
-    expect(planOrg(s, o).get(`product:${a.id}`)).toEqual([t.id]);
-    expect(planOrg(s, o).has(`product:${b.id}`)).toBe(false);
+    expect(split(s, o)).toEqual({ [a.id]: [t.id] });
 
     // an old save without the field behaves as manual (enabled by default)
     delete o.manualProducts;
@@ -69,7 +71,7 @@ describe("[#409] organizations can leave product choices to their teams", () => 
         .map((x) => (x.target as { id: string }).id)
         .sort(),
     ).toEqual([a.id, b.id].sort());
-    expect(planOrg(s, o).size).toBe(2);
+    expect(Object.keys(split(s, o)).sort()).toEqual([a.id, b.id].sort());
 
     expect(act(s, { t: "orgManual", org: o.id, manual: true })).toBe("");
     expect(manualProducts(o)).toBe(true);

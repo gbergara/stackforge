@@ -19,7 +19,7 @@ const store = {
 globalThis.localStorage ??= store;
 globalThis.sessionStorage ??= store;
 globalThis.location ??= { hash: "" } as Location;
-import { clientTeams } from "../engine/contracts";
+import { clientWork } from "../engine/clientWork";
 import { upgrade } from "../engine/state";
 
 describe("[#219] client teams and the Sales autopilot", () => {
@@ -34,7 +34,7 @@ describe("[#219] client teams and the Sales autopilot", () => {
     act(s, { t: "teamFocus", team: s.teams[0].id, clients: true });
     act(s, { t: "teamFocus", team: "t2", clients: true });
     expect(s.teams[0].focus).toBe("clients");
-    expect(clientTeams(s).length).toBeGreaterThanOrEqual(1);
+    expect(clientWork(s).teams.filter((t) => t.client).length).toBeGreaterThanOrEqual(1);
   });
   it("with a salesperson, the panel never offers to hire one, and finds the client team", () => {
     const s = game();

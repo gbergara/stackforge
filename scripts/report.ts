@@ -1,9 +1,9 @@
-import { act, newGame, registerNow, tick } from "../src/testPlay";
+import { fitting, act, newGame, registerNow, tick } from "../src/testPlay";
 // Plays the game from zero with two simple strategies over several seeds and writes the results as JSON
 // for the playthrough report page. Usage: npx vite-node scripts/report.ts [years] [seeds]
 import { writeFileSync } from "node:fs";
 import { dateStr, type GameState } from "../src/engine";
-import { gigPayFor, offerEta, teamMeetsBar } from "../src/engine/contracts";
+import { offerView } from "../src/engine/clientWork";
 import { usedPCs } from "../src/engine/gear";
 import { rankAtRev } from "../src/engine/ranking";
 import { money } from "../src/engine/forecast";
@@ -94,13 +94,12 @@ function play(seed: number, strat: "solo" | "grow" | "job"): Run {
       ev("job", `Quit ${c} to go solo, with €${Math.round(s.savings)} saved`);
     }
     if (!employed && !s.employment && s.contracts.length === 0) {
-      const ok = s.offers
-        .filter((o) => o.kind === "gig" && teamMeetsBar(s, "t0", o).ok && offerEta(s, o, "t0", built ? 0.7 : 1) <= o.dl)
-        .sort((a, b) => gigPayFor(s, b) / b.d - gigPayFor(s, a) / a.d)[0];
+      const ok = fitting(s, "t0", built ? 0.7 : 1).find((o) => o.kind === "gig");
       if (ok) {
+        const pay = offerView(s, ok.id).pay;
         const r = act(s, { t: "takeOffer", id: ok.id, team: "t0", share: built ? 0.7 : 1 });
         if (s.gigsDone < 3 || s.gigsDone % 10 === 0)
-          ev("gig", `Took “${ok.title}” for €${Math.round(gigPayFor(s, ok))}${/signed/.test(r) ? "" : ` (${r.slice(0, 60)})`}`);
+          ev("gig", `Took “${ok.title}” for €${Math.round(pay)}${/signed/.test(r) ? "" : ` (${r.slice(0, 60)})`}`);
       }
     }
     if (!employed && !built && (s.company ? s.cash : s.savings) > 4000) {

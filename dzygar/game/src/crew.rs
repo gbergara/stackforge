@@ -416,7 +416,7 @@ impl Crew {
     }
 
     /// [M10] [M26] Brooks and Ringelmann: coordination costs time, less with a good lead.
-    fn overhead(&self, s: &GameState, i: usize) -> f64 {
+    pub fn overhead(&self, s: &GameState, i: usize) -> f64 {
         let Some(t) = self.team[i].map(|t| &s.teams[t]) else {
             return 1.0;
         };

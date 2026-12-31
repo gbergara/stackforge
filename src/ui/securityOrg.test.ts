@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newTeamNeed, teamForRole } from "../engine/teamPage";
-import { ORG_PRESETS, directorsFor, dutyLoad, orgItems } from "../engine/orgs";
+import { ORG_PRESETS, orgState } from "../engine/orgs";
 import { reliability } from "../engine/reliability";
 import { OrgChart, Orgs } from "./screens/Orgs";
 
@@ -91,14 +91,13 @@ describe("[#250] Security team under a CISO", () => {
     const o = s.orgs!.find((x) => x.duty === "security")!;
     expect(o.name).toBe("Security");
     expect(act(s, { t: "orgTeam", org: o.id, team: sec.id, on: true })).toBe("");
-    expect(directorsFor(s, o).map((x) => x.id)).toContain(ciso.id);
-    expect(directorsFor(s, o).map((x) => x.id)).not.toContain(eng.id);
+    expect(orgState(s, o.id).directors).toContain(ciso.id);
+    expect(orgState(s, o.id).directors).not.toContain(eng.id);
     expect(act(s, { t: "orgDirector", org: o.id, who: ciso.id })).toBe("");
     expect(o.director).toBe(ciso.id);
     expect(o.teams).toContain(sec.id);
     expect(sec.alloc.some((a) => a.target.kind === "product" && (a.target as { id: string }).id === p.id)).toBe(true);
-    expect(dutyLoad(s, p, "security")).toBe(reliability(s, p).needed);
-    expect(dutyLoad(s, p, "sre")).toBe(reliability(s, p).needed);
+    expect(orgState(s, o.id).work.find((w) => (w.target as { id: string }).id === p.id)!.load).toBe(reliability(s, p).needed);
     // The browser check verifies the chart's parent/child hierarchy.
     const orgHtml = renderToStaticMarkup(createElement(Orgs, { s }));
     expect(orgHtml).toContain(ciso.name);
@@ -118,7 +117,7 @@ describe("[#250] Security team under a CISO", () => {
     expect(newOrg(s, "legal")).toBe("");
     const legal = s.orgs!.find((o) => o.duty === "legal")!;
     legal.scope = [p.id];
-    expect(orgItems(s, legal)).toEqual([]);
+    expect(orgState(s, legal.id).work).toEqual([]);
     const html = renderToStaticMarkup(createElement(Orgs, { s: { ...s, orgs: [legal] } }));
     expect(html).not.toContain("What it covers");
     expect(html).not.toContain('type="checkbox"');

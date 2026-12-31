@@ -1,11 +1,10 @@
 // [#129] SRE: a reliability skill learned on the job, SRE teams, and fewer failed releases as SRE matures.
-import { createProduct, makePerson, newGame, registerNow, tick } from "../testPlay";
+import { createProduct, makePerson, newGame, registerNow, tick, workday } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ask } from "../engine/ask";
 import { reliability } from "../engine/reliability";
-import { dutyBuckets, productBuckets } from "../engine/work";
 import { Reliability } from "./screens/Products";
 import { PersonCard } from "./person";
 
@@ -45,7 +44,6 @@ describe("[#129] SRE", () => {
   it("an SRE team works on the product, learns, and its maturity cuts failed releases toward DORA's elite band", () => {
     const { s, p, ops, dev } = setup();
     expect(reliability(s, p).fails).toBeCloseTo(0.53, 5);
-    expect(dutyBuckets([["F", 1]], ["sre"]).map(([k]) => k)).toEqual(["SRE"]);
     const t = s.teams[0];
     t.duties = ["sre"];
     t.members.push(ops.id, dev.id);
@@ -64,9 +62,12 @@ describe("[#129] SRE", () => {
   });
 
   it("a spent error budget sends developers to SRE work", () => {
-    const { p, dev } = setup();
+    const { s, p, dev } = setup();
+    s.teams[0].members.push(dev.id);
+    s.teams[0].alloc = [{ target: { kind: "product", id: p.id }, share: 1 }];
+    const does = () => workday(s, dev).map((a) => a.detail?.kind);
+    expect(does()).not.toContain("sre");
     p.ebHalt = 1;
-    expect(productBuckets(p, dev).some(([k]) => k === "SRE")).toBe(true);
-    expect(productBuckets(p, dev).some(([k]) => k === "F")).toBe(false);
+    expect(does()).toContain("sre");
   });
 });

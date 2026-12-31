@@ -1,13 +1,12 @@
 // [#183] One stored skill set: engine (toSkills, familyOf, syncSkills) → state (Person.skills, on load and each day)
 // → UI (the CV and the person card's skill list).
-import { createProduct, newGame, stallMonth, tick } from "../testPlay";
+import { createProduct, newGame, stallMonth, tick, makeOffer } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { deserialize, serialize } from "../engine/index";
 import { familyOf, ROLE_OCC, SKILL_IDS, syncSkills, toSkills } from "../engine/data/skills";
-import { taskFit } from "../engine/work";
-import { salesLead } from "../engine/contracts";
+import { clientWork, fitOf } from "../engine/clientWork";
 import { ROLES } from "../engine/data/people";
 import { CV } from "./screens/Work";
 import { skillsOf as listOf } from "./skills";
@@ -85,14 +84,16 @@ describe("[#183] step 3: work uses and trains the named skills", () => {
     const s = newGame(4, "mad"),
       p = s.people[0];
     syncSkills(p);
-    const before = taskFit(p, "Design", null);
+    s.offers = [{ ...makeOffer(s, "gig")!, id: "job", mix: { Design: 1 } }];
+    const design = () => fitOf(s, "job", "t0").best,
+      before = design();
     p.skills!.design = Math.min(100, p.skills!.design! + 30);
     p.sk[1] = familyOf(p.skills as never, p.role, 1);
-    expect(taskFit(p, "Design", null)).toBeGreaterThan(before);
+    expect(design()).toBeGreaterThan(before);
     const a = { ...p, id: "a", role: "sales", sk: [10, 10, 10, 30], skills: undefined },
       b = { ...p, id: "b", role: "sales", sk: [10, 10, 10, 70], skills: undefined };
     s.people.push(a as never, b as never);
-    expect(salesLead(s)?.id).toBe("b");
+    expect(clientWork(s).seller?.id).toBe("b");
   });
 });
 

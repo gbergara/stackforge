@@ -16,8 +16,6 @@ const KANO_HALF = 540;
 export const THETA = 0.12; // share of waiting customers who give up each day // days until a feature's delight halves
 const stageName = (p: Product) => (p.stage === "dev" ? tr("In development") : p.stage === "beta" ? tr("Beta") : tr("Live"));
 export const stageLabel = (p: Product) => (p.frozen != null ? tr("{{stage}} · frozen", { stage: stageName(p) }) : stageName(p));
-/** Roles that keep working on a frozen product (it stays live; only development stops). */
-export const FROZEN_KEEP = ["ops", "support", "sales", "marketing"];
 export const verStr = (p: Product) =>
   p.stage === "dev" ? "in dev" : `${p.ver[0]}.${p.ver[1]}${p.ver[2] ? "." + p.ver[2] : ""}${p.stage === "beta" ? " beta" : ""}`;
 export const stackOpt = (g: StackGroup, v: string | null) => (v ? STACKS[g].find((o) => o.v === v) : undefined);

@@ -49,6 +49,24 @@ pub fn profile(s: &GameState, client: &str) -> Profile {
         patience: of(1),
     }
 }
+/// What stands out in how a client behaves, and whether it's good for you.
+pub fn traits(s: &GameState, client: &str) -> Vec<(&'static str, bool)> {
+    let p = profile(s, client);
+    let all = [
+        (p.price, "Tough negotiator", "Generous budget"),
+        (p.patience, "Always in a hurry", "Very patient"),
+        (p.deposit, "Happy to pay upfront", "Never pays upfront"),
+        (p.terms, "Strict payment terms", "Flexible about payment"),
+        (p.pays, "Pays like clockwork", "Slow payer"),
+    ];
+    let good = ["Happy to pay upfront", "Pays like clockwork"];
+    let shown = all.into_iter().filter_map(|(v, first, last)| match v {
+        0 => Some((first, good.contains(&first))),
+        2 => Some((last, !good.contains(&first))),
+        _ => None,
+    });
+    shown.collect()
+}
 /// The chance that a client pays on time.
 pub fn reliability(s: &GameState, client: &str) -> f64 {
     let usual = [0.98, 0.85, 0.6][usize::from(profile(s, client).pays)];
@@ -191,11 +209,14 @@ pub fn release(s: &mut GameState, id: &str) {
     }
 }
 
-fn penalty_rate(c: &Contract) -> f64 {
-    let big = c
-        .big
-        .unwrap_or_else(|| tables().big_types.contains(&c.client));
-    if big { 0.02 } else { 0.01 }
+/// The part of the pay a client takes off for each day late: big ones write stricter contracts.
+pub fn penalty(big: Option<bool>, client: &str) -> f64 {
+    let known = || tables().big_types.iter().any(|x| x == client);
+    if big.unwrap_or_else(known) {
+        0.02
+    } else {
+        0.01
+    }
 }
 
 /// [M78] Good work moves reputation toward a ceiling set by the size of the work.
@@ -326,7 +347,7 @@ fn deliver(s: &mut GameState, i: usize) {
     let took = *s.day - *c.start;
     let days_late = (took - *c.dl).max(0.0);
     let late = (took > *c.dl).then_some(days_late);
-    let cut = (penalty_rate(&c) * days_late).min(PENALTY_CAP);
+    let cut = (penalty(c.big, &c.client) * days_late).min(PENALTY_CAP);
     let pay = round(*c.pay * (1.0 - cut));
     informal_income(s, c.client.clone(), pay);
     invoice(s, &c, (pay - *c.paid_dep).max(0.0), late, cut);
@@ -453,7 +474,7 @@ fn overdue(s: &mut GameState, id: &str) {
             "{{client}} expected it by now. The penalty clause costs {{v1}}% of the fee per day, up to {{v2}}%.",
             &[
                 ("client", c.client.clone().into()),
-                ("v1", round(penalty_rate(&c) * 100.0).into()),
+                ("v1", round(penalty(c.big, &c.client) * 100.0).into()),
                 ("v2", round(PENALTY_CAP * 100.0).into()),
             ],
         );

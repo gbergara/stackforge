@@ -15,6 +15,10 @@ export type Question =
         | "advisor"
         | "alerts"
         | "teams"
+        | "clientWork"
+        | "orgs"
+        | "companies"
+        | "spinOuts"
         | "seats"
         | "firstSteps"
         | "quarters"
@@ -35,6 +39,10 @@ export type Question =
         | "chances";
     }
   | { q: "person" | "asking" | "moves"; id: string }
+  | { q: "jobQuote"; id: string; team: string; share: number }
+  | { q: "moreTime"; id: string; days: number }
+  | { q: "movers"; id: string }
+  | { q: "trim"; id: string; n: number }
   | { q: "raises"; budget: number; edits: Record<string, number> }
   | { q: "raise"; id: string; pct: number }
   | { q: "markets"; role: string; level: number; from: number; shown: string[] }

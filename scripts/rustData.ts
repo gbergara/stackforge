@@ -7,7 +7,7 @@ import { JOB_W, ROLES, SIDE, TASK_W, bandFor } from "../src/engine/data/people";
 import { DUTY_SK, SKILL_DEF, SKILL_IDS, TASK_SK, adSkills, importance, type SkillId } from "../src/engine/data/skills";
 import { MENTOR_TIME, SCHED_DAYS, TRAINING } from "../src/engine/people";
 import { STACKS } from "../src/engine/data/tech";
-import { TECH_K } from "../src/engine/work";
+import { TECH_K } from "../src/engine/data/skills";
 
 const f = (n: number) => (Number.isInteger(n) ? `${n}.0` : String(n)),
   arr = (a: readonly number[]) => `[${a.map(f).join(", ")}]`,
