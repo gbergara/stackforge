@@ -808,6 +808,7 @@ export const ACTIONS: Record<string, Make> = {
     org: one(r, s.orgs ?? []),
     scope: r.chance(0.5) ? "all" : some(r, s.products, 0.5).map((p) => p.id),
   }),
+  orgManual: (s, r) => ({ t: "orgManual", org: one(r, s.orgs ?? []), manual: r.chance(0.5) }),
   orgDirector: (s, r) => ({
     t: "orgDirector",
     org: one(r, s.orgs ?? []),

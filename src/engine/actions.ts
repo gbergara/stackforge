@@ -36,6 +36,7 @@ export type Action =
   | { t: "newOrg"; duty: Duty }
   | { t: "orgTeam"; org: string; team: string; on: boolean }
   | { t: "orgScope"; org: string; scope: "all" | string[] }
+  | { t: "orgManual"; org: string; manual: boolean }
   | { t: "orgDirector"; org: string; who?: string }
   | { t: "orgBalance"; org: string }
   | { t: "autoOrgs" }

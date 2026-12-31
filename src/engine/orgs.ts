@@ -23,11 +23,17 @@ export interface Org {
   duty: Duty;
   teams: string[];
   scope: "all" | string[];
+  /** keep each team's products as the player set them instead of splitting the org's work automatically (default on) */
+  manualProducts?: boolean;
   director?: string;
   day?: number;
   sig?: string /** [M120] last day the director moved people */;
   moved?: number;
 }
+/** Duties that cover products (not client work or back-office teams). */
+export const productDuty = (o: Pick<Org, "duty">) => o.duty !== "clients" && !BACK_OFFICE.includes(o.duty);
+/** Whether the org leaves each team to choose its products by hand; old saves default to on. */
+export const manualProducts = (o: Pick<Org, "duty" | "manualProducts">) => productDuty(o) && o.manualProducts !== false;
 
 export const ORG_PRESETS: [Duty, string][] = [
   ["build", "Engineering"],
@@ -75,6 +81,21 @@ export function orgItems(s: GameState, o: Org): { target: TargetRef; load: numbe
         target: { kind: "contract", id: c.id } as TargetRef,
         load: 0.3 + c.tasks.reduce((x, k) => x + Math.max(0, k.total - k.done), 0) / 20,
       }));
+  if (manualProducts(o)) {
+    const out: { target: TargetRef; load: number }[] = [];
+    for (const id of o.teams) {
+      const t = s.teams.find((x) => x.id === id);
+      if (!t) continue;
+      for (const a of t.alloc) {
+        if (a.target.kind !== "product" || a.share <= 0) continue;
+        const pid = a.target.id;
+        if (!pid || out.some((x) => x.target.kind === "product" && x.target.id === pid)) continue;
+        const p = s.products.find((x) => x.id === pid);
+        if (p) out.push({ target: { kind: "product", id: p.id } as TargetRef, load: dutyLoad(s, p, o.duty) * focusOf(p, o.duty) });
+      }
+    }
+    return out;
+  }
   return s.products
     .filter(
       (p) =>
@@ -106,6 +127,23 @@ const capOf = (s: GameState, t: Team) =>
 
 /** The split: target key → team ids (one owner; a team with nothing shares the busiest item). */
 export function planOrg(s: GameState, o: Org): Map<string, string[]> {
+  if (manualProducts(o)) {
+    const out = new Map<string, string[]>();
+    for (const id of o.teams) {
+      const t = s.teams.find((x) => x.id === id);
+      if (!t) continue;
+      for (const a of t.alloc) {
+        if (a.target.kind !== "product" || a.share <= 0) continue;
+        const pid = a.target.id;
+        if (!pid || !s.products.some((p) => p.id === pid)) continue;
+        const k = targetKey(a.target),
+          owners = out.get(k) ?? [];
+        if (!owners.includes(id)) owners.push(id);
+        out.set(k, owners);
+      }
+    }
+    return out;
+  }
   const pol = o.duty === "clients" ? clientPolicy(s) : null;
   const all = o.teams.flatMap((id) => {
     const t = s.teams.find((x) => x.id === id);

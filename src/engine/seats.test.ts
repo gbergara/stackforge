@@ -591,6 +591,7 @@ describe("[#269] CPO has a product organization and product managers under them"
     expect(O.directorsFor(s, org).some((p) => p.id === pm1.id)).toBe(false);
     expect(act(s, { t: "orgDirector", org: org.id, who: cpo.id })).toBe("");
     expect(org.director).toBe(cpo.id);
+    expect(act(s, { t: "orgManual", org: org.id, manual: false })).toBe("");
     const plan = O.planOrg(s, org);
     expect(plan.size).toBe(2); // both products assigned to the product team
     for (const ts of plan.values()) expect(ts).toContain(pteam.id);

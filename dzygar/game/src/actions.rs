@@ -382,6 +382,10 @@ pub enum Action {
         org: String,
         scope: Json,
     },
+    OrgManual {
+        org: String,
+        manual: bool,
+    },
     OrgDirector {
         org: String,
         who: Option<String>,
@@ -1333,6 +1337,7 @@ fn run(s: &mut GameState, a: Action) -> Reply {
         Action::NewOrg { duty } => orgs::create(s, &duty),
         Action::OrgTeam { org, team, on } => orgs::put(s, &org, &team, on),
         Action::OrgScope { org, scope } => orgs::set_scope(s, &org, scope),
+        Action::OrgManual { org, manual } => orgs::set_manual(s, &org, manual),
         Action::OrgDirector { org, who } => orgs::set_director(s, &org, who),
         Action::OrgBalance { org } => orgs::balance(s, &org),
         Action::AutoOrgs => orgs::set_up(s),

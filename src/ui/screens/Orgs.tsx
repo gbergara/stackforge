@@ -4,15 +4,26 @@ import { teamLabel } from "../../engine/teamNames";
 import { SortableTable } from "../SortableTable";
 import { tr, perLang, tx } from "../../i18n";
 import { openDeep } from "../kit";
-// [M120] Organizations: teams grouped by duty; each splits its work among its teams automatically.
+// [M120] Organizations: teams grouped by duty; each can split its products among its teams automatically or leave
+// each team's products to the player (the default, #409).
 import type { Duty, GameState } from "../../engine";
 import { dispatch } from "../store";
-import { ORG_PRESETS, directorsFor, planOrg, orgItems, directorTitles, teamLoads, leadSuggestions } from "../../engine/orgs";
+import {
+  ORG_PRESETS,
+  directorsFor,
+  planOrg,
+  orgItems,
+  directorTitles,
+  teamLoads,
+  leadSuggestions,
+  manualProducts,
+  productDuty,
+} from "../../engine/orgs";
 import type { ReactNode } from "react";
 import { Av, CardModal, LeadAv } from "../kit";
 import { openPerson } from "../face";
 import { useState } from "react";
-import { BACK_OFFICE, targetKey } from "../../engine/work";
+import { targetKey } from "../../engine/work";
 import { staffRow, titleOf } from "../../engine/people";
 import { seatOf } from "../../engine/exec";
 import { teamState } from "../../engine/teamPage";
@@ -49,7 +60,7 @@ export function Orgs({ s }: { s: GameState }) {
           <h3 style={{ margin: 0 }}>{tr("Organizations")}</h3>
           <p className="small mute" style={{ margin: 0 }}>
             {tr(
-              "Group teams by what they do. Each organization covers every product (or the ones you pick) and splits them among its teams by workload and each product's priorities. No more adding products to teams by hand.",
+              "Group teams by what they do. Each organization can split its products among its teams automatically, or let each team choose its products manually (the default).",
             )}
           </p>
         </div>
@@ -69,7 +80,8 @@ export function Orgs({ s }: { s: GameState }) {
           items = orgItems(s, o),
           dirs = directorsFor(s, o),
           dir = s.people.find((p) => p.id === o.director),
-          hasProductScope = o.duty !== "clients" && !BACK_OFFICE.includes(o.duty);
+          hasProductScope = productDuty(o),
+          manual = manualProducts(o);
         return (
           <div key={o.id} className="gitem stack" style={{ gap: 6 }}>
             <div className="row between">
@@ -78,6 +90,22 @@ export function Orgs({ s }: { s: GameState }) {
               </b>
               <div className="row" style={{ gap: 6 }}>
                 {hasProductScope && (
+                  <label
+                    className="row small"
+                    style={{ gap: 4 }}
+                    title={tr(
+                      "When checked, each team in this organization chooses its products in its team card. When unchecked, the organization splits its products among its teams automatically.",
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={manual}
+                      onChange={(e) => dispatch({ t: "orgManual", org: o.id, manual: e.target.checked })}
+                    />
+                    {tr("Choose each team's products manually")}
+                  </label>
+                )}
+                {hasProductScope && !manual && (
                   <select
                     aria-label={tr("What it covers")}
                     value={o.scope === "all" ? "all" : "some"}
@@ -141,7 +169,7 @@ export function Orgs({ s }: { s: GameState }) {
                 </button>
               </div>
             </div>
-            {hasProductScope && o.scope !== "all" && (
+            {hasProductScope && !manual && o.scope !== "all" && (
               <div className="row small" style={{ gap: 8, flexWrap: "wrap" }}>
                 {s.products.map((p) => (
                   <label key={p.id} className="row" style={{ gap: 4 }}>
@@ -200,9 +228,13 @@ export function Orgs({ s }: { s: GameState }) {
             {o.teams.length > 0 && items.length > 0 && (
               <div
                 className="small"
-                title={tr(
-                  "Longest Processing Time first (Graham 1969): busiest work first, each to the team with the most spare capacity; work stays with its team unless moving it helps by 20% (10% with a director)",
-                )}
+                title={
+                  manual
+                    ? tr("Products chosen by hand for each team.")
+                    : tr(
+                        "Longest Processing Time first (Graham 1969): busiest work first, each to the team with the most spare capacity; work stays with its team unless moving it helps by 20% (10% with a director)",
+                      )
+                }
               >
                 {o.teams.map((id) => {
                   const t = s.teams.find((x) => x.id === id);

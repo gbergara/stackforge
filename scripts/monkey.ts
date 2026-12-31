@@ -1045,6 +1045,10 @@ for (const seed of seeds) {
           act(s, { t: "orgScope", org: o.id, scope: rnd() < 0.5 ? "all" : s.products.filter(() => rnd() < 0.5).map((p) => p.id) } as never);
       },
       () => {
+        const o = pick(s.orgs ?? []);
+        if (o) act(s, { t: "orgManual", org: o.id, manual: rnd() < 0.5 } as never);
+      },
+      () => {
         const o = pick(s.orgs ?? []),
           who = pick(s.people.filter((p) => !p.founder));
         if (o) act(s, { t: "orgDirector", org: o.id, who: rnd() < 0.8 ? who?.id : undefined } as never);

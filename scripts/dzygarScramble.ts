@@ -153,7 +153,17 @@ export function scramble(s: GameState, seed: number) {
   }
   s.orgs =
     s.teams.length > 2
-      ? [{ id: "o1", name: "Platform", duty: "build", teams: [s.teams[1].id], scope: "all", director: r.pick(s.people).id }]
+      ? [
+          {
+            id: "o1",
+            name: "Platform",
+            duty: "build",
+            teams: [s.teams[1].id],
+            scope: "all",
+            manualProducts: r.pick([undefined, true, false]),
+            director: r.pick(s.people).id,
+          },
+        ]
       : [];
 
   s.research = maybe(0.8, {
@@ -352,7 +362,10 @@ export function scrambleRest(s: GameState, seed: number) {
         });
       }
   }
-  for (const o of s.orgs ?? []) if (r.chance(0.5)) o.scope = s.products.filter(() => r.chance(0.6)).map((p) => p.id);
+  for (const o of s.orgs ?? []) {
+    if (r.chance(0.5)) o.scope = s.products.filter(() => r.chance(0.6)).map((p) => p.id);
+    if (r.chance(0.5)) o.manualProducts = r.chance(0.5);
+  }
   s.suits = Array.from({ length: r.int(0, 3) }, (_, i) => ({
     id: `l${i}`,
     rival: `Rival ${i}`,
@@ -1614,7 +1627,14 @@ export function scrambleOwned(s: GameState, seed: number, step: number) {
     }
     for (const p of s.products) Object.assign(p, { launchDay: maybe(0.5, near()), betaDay: maybe(0.5, near()) });
     s.orgs = maybe(0.6, [
-      { id: "o1", name: "Engineering", duty: "build", teams: s.teams.slice(0, 2).map((t) => t.id), scope: "all" },
+      {
+        id: "o1",
+        name: "Engineering",
+        duty: "build",
+        teams: s.teams.slice(0, 2).map((t) => t.id),
+        scope: "all",
+        manualProducts: r.pick([undefined, true, false]),
+      },
     ]) as GameState["orgs"];
     s.rounds = maybe(0.6, [{ k: "seed", l: "Seed", day: near(), inv: 1e5, pre: 4e5, by: "Fund" }]) as GameState["rounds"];
     s.maHistory = maybe(
@@ -2184,6 +2204,7 @@ export function scrambleWorld(s: GameState, seed: number, step: number) {
         duty,
         teams: [...ids.filter((_, k) => k % (all.length + 1) === i), ...(r.chance(0.1) ? ["gone"] : [])],
         scope: r.chance(0.7) ? "all" : s.products.filter(() => r.chance(0.6)).map((p) => p.id),
+        manualProducts: r.pick([undefined, true, false]),
         director: r.pick([undefined, "gone", staff.find((p) => p.track === "mgr")?.id, staff[i]?.id]),
         day: r.pick([undefined, s.day - 3, s.day - 8, s.day - 31]),
         sig: "",
@@ -2439,6 +2460,7 @@ export function scrambleExec(s: GameState, seed: number, step: number) {
       duty,
       teams: [],
       scope: "all",
+      manualProducts: r.pick([undefined, true, false]),
       director: r.pick([undefined, "gone", staff[chiefs + i]?.id, staff[0]?.id]),
     })),
   ) as GameState["orgs"];

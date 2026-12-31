@@ -19,8 +19,10 @@ it("[#229] only independent teams can enable automatic product coverage", () => 
   const card = renderToStaticMarkup(createElement(TeamCard, { s, t }));
   expect(card).toContain(">Team → Organization</button>");
   expect(card).not.toContain("organization in Team → Teams");
-  expect(render()).toContain("assigns products to this team");
+  expect(render()).toContain("lets this team choose its products in its team card");
   expect(render()).not.toContain("Covers every live product");
+  act(s, { t: "orgManual", org, manual: false });
+  expect(render()).toContain("assigns products to this team");
   cover();
   expect(t.scope).toBe("chosen");
   membership(false);

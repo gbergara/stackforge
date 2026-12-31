@@ -2235,6 +2235,8 @@ pub struct Org {
     pub duty: String,
     pub teams: Vec<String>,
     pub scope: Json,
+    #[serde(rename = "manualProducts", default, skip_serializing_if = "Option::is_none")]
+    pub manual_products: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub director: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

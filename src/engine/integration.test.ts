@@ -6036,6 +6036,7 @@ describe("organizations (M120)", () => {
     const o = s.orgs![0];
     act(s, { t: "orgTeam", org: o.id, team: s.teams[0].id, on: true } as never);
     act(s, { t: "orgTeam", org: o.id, team: b.id, on: true } as never);
+    act(s, { t: "orgManual", org: o.id, manual: false } as never);
     const owners = (pid: string) =>
       s.teams.filter((t) => t.alloc.some((a) => a.target.kind === "product" && (a.target as { id: string }).id === pid));
     for (const p of ps) expect(owners(p.id).length).toBe(1);
@@ -6053,6 +6054,8 @@ describe("organizations (M120)", () => {
     s.teams[0].duties = ["growth"];
     s.teams[0].alloc = [{ target: { kind: "bizdev" }, share: 1 }];
     act(s, { t: "autoOrgs" } as never);
+    const o = s.orgs!.find((x) => x.teams.includes(s.teams[0].id))!;
+    act(s, { t: "orgManual", org: o.id, manual: false } as never);
     const t = s.teams[0];
     expect(t.alloc.some((a) => a.target.kind === "product")).toBe(true);
     expect(t.alloc.some((a) => a.target.kind === "bizdev")).toBe(true);
@@ -6260,6 +6263,7 @@ describe("headcount follows the work; directors staff teams (M120)", () => {
     newOrg(s, "build");
     const o = s.orgs![0];
     o.teams = [t0.id, tB.id];
+    act(s, { t: "orgManual", org: o.id, manual: false } as never);
     const plan = O.planOrg(s, o);
     const busy = [...plan.values()][0]?.[0];
     const before = s.teams.find((t) => t.id === busy)!.members.length;
@@ -6285,6 +6289,7 @@ describe("directors: a CEO can direct; teams named after their work (M120)", () 
     newOrg(s, "build");
     const o = s.orgs![0];
     o.teams = [s.teams[0].id];
+    act(s, { t: "orgManual", org: o.id, manual: false } as never);
     expect(O.directorsFor(s, o).some((x) => x.id === ceo.id)).toBe(true);
     o.director = ceo.id;
     applyOrg(s, o);

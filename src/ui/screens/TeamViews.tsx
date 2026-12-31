@@ -13,7 +13,7 @@ import { dateOf, fmt$, shortDate, year, type GameState, type Person, type Team }
 import { CNAME, roleOf } from "../../engine/data/people";
 import { staff, statusText, titleOf, workPlace, onVacation, staffRow } from "../../engine/people";
 import { holidayLabel, holidayRule } from "../../engine/holidays";
-import { orgOf } from "../../engine/orgs";
+import { manualProducts, orgOf } from "../../engine/orgs";
 import { DUTIES, allProducts } from "../../engine/work";
 import type { Duty } from "../../engine/types";
 import { Av, CardModal, Pill } from "../kit";
@@ -886,10 +886,15 @@ export function DutyPicker({ s, t }: { s: GameState; t: Team }) {
       {funcOnly &&
         (org ? (
           <span className="small dim">
-            {tr(
-              "{{org}} assigns products to this team. To cover every live product, remove the team from the organization in Team → Organization, then enable automatic coverage here.",
-              { org: tx(org.name) },
-            )}
+            {manualProducts(org)
+              ? tr(
+                  "{{org}} lets this team choose its products in its team card. To cover every live product, remove the team from the organization in Team → Organization, then enable automatic coverage here.",
+                  { org: tx(org.name) },
+                )
+              : tr(
+                  "{{org}} assigns products to this team. To cover every live product, remove the team from the organization in Team → Organization, then enable automatic coverage here.",
+                  { org: tx(org.name) },
+                )}
           </span>
         ) : (
           <label className="row small" style={{ gap: 6 }}>

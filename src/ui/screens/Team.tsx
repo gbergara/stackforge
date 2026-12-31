@@ -60,6 +60,7 @@ import { ROLE_OPTIONS } from "../../engine/hiring";
 import { candidate, hiring, terms } from "../../engine/jobMarket";
 import { mgrTitle, paces, personCard, postTitle, workPlace, nextRound, promoRounds, staffRow } from "../../engine/people";
 import { backOfficeLead } from "../../engine/leadership";
+import { manualProducts } from "../../engine/orgs";
 import { person } from "../../engine/core";
 import { isTeamManager, otherManagers, teamAsks, teamForRole, teamNeeds, teamPage, teamState } from "../../engine/teamPage";
 import { teamFreeIn } from "../../engine/contracts";
@@ -513,7 +514,8 @@ function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
   const dev = buildsOnly(s, t),
     frozen = (x: TargetRef) => x.kind === "product" && s.products.find((p) => p.id === x.id)?.frozen != null;
   // a development team can't pick a frozen product: there is nothing for it to build there
-  const inOrg = (s.orgs ?? []).some((o) => o.teams.includes(t.id));
+  const og = (s.orgs ?? []).find((o) => o.teams.includes(t.id)),
+    inOrg = !!og && !manualProducts(og);
   const free = targets.filter(
     (x) =>
       !(inOrg && (x.kind === "product" || x.kind === "contract")) &&
@@ -528,14 +530,15 @@ function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
   const set = (alloc: Allocation[]) => dispatch({ t: "setAlloc", team: t.id, alloc });
   const jobsNow = t.alloc.filter((a) => a.target.kind === "contract"),
     jobPct = jobsNow.length ? jobsNow.reduce((a, x) => a + x.share, 0) / tot : (t.jobShare ?? 0.5);
-  const og = (s.orgs ?? []).find((o) => o.teams.includes(t.id));
   return (
     <div className="stack" style={{ gap: 8 }}>
       {og && (
         <p className="small good" style={{ margin: 0 }}>
           {og.duty === "clients"
             ? tr("{{name}} assigns client jobs to this team.", { name: tx(og.name) })
-            : tr("{{name}} assigns products to this team. Set priorities on each product.", { name: tx(og.name) })}{" "}
+            : manualProducts(og)
+              ? tr("{{name}} leaves this team's products to you: choose them here.", { name: tx(og.name) })
+              : tr("{{name}} assigns products to this team. Set priorities on each product.", { name: tx(og.name) })}{" "}
           <button type="button" className="alink" onClick={() => openDeep("team", { team: "orgs" })}>
             {tr("Team → Organization")}
           </button>

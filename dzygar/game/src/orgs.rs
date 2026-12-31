@@ -20,6 +20,13 @@ const PER_PERSON: usize = 2;
 fn back_office(duty: &str) -> bool {
     matches!(duty, "finance" | "people" | "legal")
 }
+fn product_duty(o: &Org) -> bool {
+    !back_office(&o.duty) && o.duty != "clients"
+}
+/// Whether the org leaves each team to choose its products by hand (the default for product organizations).
+fn manual_products(o: &Org) -> bool {
+    product_duty(o) && o.manual_products != Some(false)
+}
 fn left(tasks: &[Task]) -> f64 {
     tasks
         .iter()
@@ -91,6 +98,30 @@ fn items(s: &GameState, o: &Org) -> Vec<Item> {
             .map(|c| item("contract", &c.id, 0.3 + left(&c.tasks) / 20.0))
             .collect();
     }
+    if manual_products(o) {
+        let mut out: Vec<Item> = Vec::new();
+        for team in o.teams.iter().filter_map(|id| team(s, id)) {
+            for a in &s.teams[team].alloc {
+                if a.target.kind != "product" || *a.share <= 0.0 {
+                    continue;
+                }
+                let Some(id) = a.target.id.as_ref() else {
+                    continue;
+                };
+                if out
+                    .iter()
+                    .any(|x| x.target.kind == "product" && x.target.id.as_deref() == Some(id))
+                {
+                    continue;
+                }
+                let Some(p) = s.products.iter().find(|p| &p.id == id) else {
+                    continue;
+                };
+                out.push(item("product", id, load(p, duty) * focus(p, duty)));
+            }
+        }
+        return out;
+    }
     let chosen = o.scope.as_array();
     let ours = |p: &&Product| {
         chosen.is_none_or(|ids| ids.iter().any(|id| id == p.id.as_str()))
@@ -120,6 +151,26 @@ fn directed(s: &GameState, o: &Org) -> Option<usize> {
 /// Which teams (positions in the game's list) take each item: the biggest first, to whoever has the most room,
 /// unless its owner is close enough.
 fn plan(s: &GameState, o: &Org) -> Vec<(Item, Vec<usize>)> {
+    if manual_products(o) {
+        let mut out = Vec::new();
+        for it in items(s, o) {
+            let owners: Vec<usize> = o
+                .teams
+                .iter()
+                .filter_map(|id| team(s, id))
+                .filter(|at| {
+                    s.teams[*at]
+                        .alloc
+                        .iter()
+                        .any(|a| a.target == it.target && *a.share > 0.0)
+                })
+                .collect();
+            if !owners.is_empty() {
+                out.push((it, owners));
+            }
+        }
+        return out;
+    }
     struct Side {
         at: usize,
         cap: f64,
@@ -209,35 +260,38 @@ fn signature(s: &GameState, o: &Org) -> String {
 }
 /// Shares out the work between the teams, in proportion to its load.
 pub fn apply(s: &mut GameState, o: &mut Org) {
-    let plan = plan(s, o);
+    let manual = manual_products(o);
+    let plan = if manual { Vec::new() } else { plan(s, o) };
     for id in &o.teams {
         let Some(at) = team(s, id) else {
             continue;
         };
         let t = &mut s.teams[at];
-        let mine = || plan.iter().filter(|(_, ts)| ts.contains(&at));
-        let total = mine().fold(0.0, |a, (i, _)| a + i.load);
-        let total = if total == 0.0 { 1.0 } else { total };
-        let (had, keep): (Vec<_>, Vec<_>) =
-            std::mem::take(&mut t.alloc).into_iter().partition(is_work);
-        let mut all: Vec<Allocation> = Vec::new();
-        for (it, _) in mine() {
-            let old = had.iter().find(|a| a.target == it.target).cloned();
-            let mut a = old.unwrap_or_default();
-            a.target = it.target.clone();
-            a.share = Num((it.load / total).max(0.05));
-            a.why.get_or_insert_with(|| format!("from {}", o.name));
-            all.push(a);
-        }
-        // [#348] keep other work without pushing the team's shares above 100%
-        all.extend(keep);
-        let sum = all.iter().fold(0.0, |a, x| a + *x.share);
-        if sum > 0.0 && (sum - 1.0).abs() > 1e-9 {
-            for a in &mut all {
-                *a.share /= sum;
+        if !manual {
+            let mine = || plan.iter().filter(|(_, ts)| ts.contains(&at));
+            let total = mine().fold(0.0, |a, (i, _)| a + i.load);
+            let total = if total == 0.0 { 1.0 } else { total };
+            let (had, keep): (Vec<_>, Vec<_>) =
+                std::mem::take(&mut t.alloc).into_iter().partition(is_work);
+            let mut all: Vec<Allocation> = Vec::new();
+            for (it, _) in mine() {
+                let old = had.iter().find(|a| a.target == it.target).cloned();
+                let mut a = old.unwrap_or_default();
+                a.target = it.target.clone();
+                a.share = Num((it.load / total).max(0.05));
+                a.why.get_or_insert_with(|| format!("from {}", o.name));
+                all.push(a);
             }
+            // [#348] keep other work without pushing the team's shares above 100%
+            all.extend(keep);
+            let sum = all.iter().fold(0.0, |a, x| a + *x.share);
+            if sum > 0.0 && (sum - 1.0).abs() > 1e-9 {
+                for a in &mut all {
+                    *a.share /= sum;
+                }
+            }
+            t.alloc = all;
         }
-        t.alloc = all;
         t.duties = Some(vec![o.duty.clone()]);
         if o.duty == "clients" {
             t.focus = Some("clients".into());
@@ -616,6 +670,7 @@ pub fn create(s: &mut GameState, duty: &str) -> Reply {
         name: name.map_or("Organization", |x| x.1).into(),
         duty: duty.to_owned(),
         scope: "all".into(),
+        manual_products: Some(true),
         ..Org::default()
     };
     s.orgs.get_or_insert_default().push(o);
@@ -641,6 +696,10 @@ pub fn put(s: &mut GameState, id: &str, team: &str, on: bool) -> Reply {
 }
 pub fn set_scope(s: &mut GameState, id: &str, scope: Json) -> Reply {
     change(s, id, true, |o| o.scope = scope);
+    None
+}
+pub fn set_manual(s: &mut GameState, id: &str, manual: bool) -> Reply {
+    change(s, id, true, |o| o.manual_products = Some(manual));
     None
 }
 pub fn set_director(s: &mut GameState, id: &str, who: Option<String>) -> Reply {
