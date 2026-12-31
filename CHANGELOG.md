@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.157.0](https://github.com/gbergara/stackforge/compare/v0.156.1...v0.157.0) (2026-12-31)
+
+### ✨ Features
+
+* **engine:** the game's rules run only on Dzygar, and the game is 18% smaller (refs [#400](https://github.com/gbergara/stackforge/issues/400)) ([b33f2b3](https://github.com/gbergara/stackforge/commit/b33f2b3f6eff06bb18ce52a703e83824a334f569))
+
+### 🐛 Fixes
+
+* **i18n:** answers show in your language, not in English (fixes [#402](https://github.com/gbergara/stackforge/issues/402)) ([5159531](https://github.com/gbergara/stackforge/commit/51595310daf5c027d58d6d448bb7838b65ec14d2))
+
 ## [0.156.1](https://github.com/gbergara/stackforge/compare/v0.156.0...v0.156.1) (2026-12-30)
 
 ### 🐛 Fixes
