@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { books } from "../engine/ledger";
 import { hosting } from "../engine/hosting";
-import { migrationOptions } from "../engine/migration";
+import { moveOptions } from "../engine/products";
 import { HostPicker, Tech } from "./screens/Products";
 
 const site = (s: ReturnType<typeof newGame>, host: string) => {
@@ -72,7 +72,7 @@ describe("[#99] hosting bills", () => {
   it("the picker lists the options open that year with their bills, including shared hosting in 1997", () => {
     const s = newGame(32, "mad", undefined, 1997);
     const p = site(s, "closet");
-    const opts = migrationOptions(s, p, "host");
+    const opts = moveOptions(s, p, "host");
     expect(opts.map((o) => o.v)).toContain("shared");
     expect(opts.map((o) => o.v)).not.toContain("vps");
     const html = renderToStaticMarkup(createElement(HostPicker, { s, p, opts, to: "", setTo: () => {} }));
@@ -261,7 +261,7 @@ describe("[#228] specs and costs by kind of product", () => {
     expect(html).toContain("Boxed retail:");
     expect(html).toContain("One-off licence: no recurring server cost per user.");
     expect(
-      renderToStaticMarkup(createElement(HostPicker, { s, p: desk, opts: migrationOptions(s, desk, "host"), to: "", setTo: () => {} })),
+      renderToStaticMarkup(createElement(HostPicker, { s, p: desk, opts: moveOptions(s, desk, "host"), to: "", setTo: () => {} })),
     ).toContain("Runs on the customer");
 
     const s2 = newGame(48, "mad", undefined, 2015);
@@ -280,7 +280,7 @@ describe("[#228] specs and costs by kind of product", () => {
     expect(mhtml).toContain("App store fee (30%)");
     expect(mhtml).toContain("Store fees on current revenue");
     expect(
-      renderToStaticMarkup(createElement(HostPicker, { s: s2, p: mob, opts: migrationOptions(s2, mob, "host"), to: "", setTo: () => {} })),
+      renderToStaticMarkup(createElement(HostPicker, { s: s2, p: mob, opts: moveOptions(s2, mob, "host"), to: "", setTo: () => {} })),
     ).toContain("Distributed by app stores");
   });
 });

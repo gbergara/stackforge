@@ -1,4 +1,6 @@
 //! Tax returns: your Finance team, an outside accountant or you file them (`src/engine/gestoria.ts`).
+use serde::Serialize;
+
 use crate::actions::Reply;
 use crate::crew::{department, is_founder};
 use crate::feed::{feed, feed_by, msg};
@@ -22,6 +24,77 @@ const KINDS: [(&str, f64, f64, f64, f64); 4] = [
 const FINE: f64 = 200.0;
 const SURNAMES: [&str; 6] = ["Smith", "Garcia", "Novak", "Silva", "Meyer", "Rossi"];
 
+/// What an accountant asks for a return.
+fn fee(s: &GameState, k: f64, cc: &str, usual: bool) -> f64 {
+    let base = match (usual, sole(s)) {
+        (true, true) => 45.0,
+        (true, false) => 110.0,
+        (false, true) => 60.0,
+        (false, false) => 320.0,
+    };
+    let level = s.pay_level(Place::Country(cc)).max(0.15);
+    round(base * k * pow(1.025, s.year() - 1998.0) * level)
+}
+fn sole(s: &GameState) -> bool {
+    s.company.as_ref().is_some_and(|c| c.form == "sole")
+}
+/// Working days a return takes you.
+fn days_yourself(s: &GameState, f: &Filing, usual: bool) -> f64 {
+    let part = if usual { 0.6 / f.per.len() as f64 } else { 0.4 };
+    let hours = f.hours * if sole(s) { 0.35 } else { 1.0 } * part;
+    round(hours / 8.0).max(1.0)
+}
+/// How often you get one wrong.
+fn slips(s: &GameState) -> f64 {
+    let skill = s.founder().map_or(30.0, |i| *s.people[i].sk[3]);
+    0.25 * (1.0 - skill / 100.0)
+}
+/// Your Finance team files them.
+fn finance_files(s: &GameState) -> bool {
+    let finance = |p: &crate::state::Person| !is_founder(p) && department(&p.role) == "finance";
+    back_office_lead(s, "finance").is_some() || s.people.iter().any(finance)
+}
+#[derive(Serialize)]
+struct Accountant {
+    id: &'static str,
+    name: String,
+    /// for each return, and for the yearly one
+    fee: f64,
+    yearly: f64,
+}
+/// Who could file your tax returns.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Page {
+    /// the country whose returns you file
+    cc: String,
+    /// working days a return and the yearly one take you, and how often you'd get one wrong
+    days: f64,
+    yearly_days: f64,
+    wrong: f64,
+    finance: bool,
+    firms: Vec<Accountant>,
+}
+pub fn page(s: &GameState) -> Option<Page> {
+    let cc = company_country(s);
+    let all = &tables().filings;
+    let f = all.get(&cc).or_else(|| all.get("*"))?;
+    let firms = KINDS.iter().filter(|k| s.year() >= k.1);
+    let firms = firms.map(|&(id, _, k, _, _)| Accountant {
+        id,
+        name: firm_name(id, &cc, f),
+        fee: fee(s, k, &cc, true),
+        yearly: fee(s, k, &cc, false),
+    });
+    Some(Page {
+        days: days_yourself(s, f, true),
+        yearly_days: days_yourself(s, f, false),
+        wrong: slips(s),
+        finance: finance_files(s),
+        firms: firms.collect(),
+        cc,
+    })
+}
 /// A firm's name, from surnames of the country.
 fn firm_name(kind: &str, cc: &str, f: &Filing) -> String {
     let own = tables().names.get(cc).filter(|n| !n.last.is_empty());
@@ -67,8 +140,7 @@ pub fn tax_returns(s: &mut GameState) {
     };
     let y = s.year();
     let prices = pow(1.025, y - 1998.0);
-    let finance = |p: &&crate::state::Person| !is_founder(p) && department(&p.role) == "finance";
-    let runs = back_office_lead(s, "finance").is_some() || s.people.iter().any(|p| finance(&p));
+    let runs = finance_files(s);
     let hired = s.gestor.as_ref().filter(|id| !id.is_empty());
     let hired = hired.and_then(|id| KINDS.iter().find(|k| k.0 == id && y >= k.1));
     let (wrong, by): (f64, String) = if runs {
@@ -78,24 +150,14 @@ pub fn tax_returns(s: &mut GameState) {
         (0.1 * (1.0 - best / 100.0), "your Finance team".into())
     } else if let Some((kind, _, k, wrong, _)) = hired {
         let name = firm_name(kind, &cc, f);
-        let base = match (usual, sole) {
-            (true, true) => 45.0,
-            (true, false) => 110.0,
-            (false, true) => 60.0,
-            (false, false) => 320.0,
-        };
-        let level = s.pay_level(Place::Country(&cc)).max(0.15);
-        let fee = round(base * k * prices * level);
+        let fee = fee(s, *k, &cc, usual);
         let note = format!("{name}: {what}");
         spend(s, "Legal & admin|Accountant", fee, note, false);
         (*wrong, name)
     } else {
-        let part = if usual { 0.6 / f.per.len() as f64 } else { 0.4 };
-        let hours = f.hours * if sole { 0.35 } else { 1.0 } * part;
-        let days = round(hours / 8.0).max(1.0);
+        let days = days_yourself(s, f, usual);
         let from = s.paper_until.map_or(0.0, |d| d.0).max(*s.day + 1.0);
         s.paper_until = Some(Num(from + days));
-        let skill = s.founder().map_or(30.0, |i| *s.people[i].sk[3]);
         let body = msg(
             "Your {{what}}, filed yourself. An accountant ({{adviser}}) would do it for a fee.",
             &[
@@ -105,7 +167,7 @@ pub fn tax_returns(s: &mut GameState) {
         );
         let head = msg("You spent {{d}} days on paperwork", &[("d", days.into())]);
         feed(s, "", head, body, None, None);
-        (0.25 * (1.0 - skill / 100.0), "you".into())
+        (slips(s), "you".into())
     };
     if s.rng().chance(wrong) {
         let fine = round(FINE * prices);

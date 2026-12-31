@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { reliability } from "../engine/reliability";
 import { roleMatrix } from "../engine/roleMatrix";
-import { migrationSize } from "../engine/migration";
+import { product } from "../engine/products";
 
 const solo = (ops?: number) => {
   const s = newGame(5, "mad", undefined, 1998);
@@ -63,7 +63,8 @@ describe("[#101] doing the operations yourself", () => {
   it("[#102] a hosting move is a rehost: small", () => {
     const { s, p } = solo();
     p.features.forEach((f) => (f.status = "done"));
-    expect(migrationSize(p, "host").main).toBeLessThan(migrationSize(p, "db").main);
+    const { moves } = product(s, p);
+    expect(moves.host.main).toBeLessThan(moves.db.main);
     act(s, { t: "migrate", id: p.id, g: "host", to: "shared" });
     let d = 0;
     for (; d < 60 && p.mig; d++) tick(s);

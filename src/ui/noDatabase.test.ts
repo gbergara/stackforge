@@ -3,7 +3,7 @@ import { act, newGame, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { STACKS, TECH, withDb } from "../engine/data/tech";
 import { GEAR } from "../engine/data/gear";
-import { stackAdvice } from "../engine/rivals";
+import { stackAdvice } from "../engine/products";
 
 describe("[#391] products without a database", () => {
   it("is offered last, so new products start with a database", () => {

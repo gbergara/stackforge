@@ -2,7 +2,7 @@ import { act, listCompany, newGame, registerNow, tick } from "../src/testPlay";
 // Builds a sample state with a listed company and index funds, for screenshots of Finance → Markets.
 import { writeFileSync } from "node:fs";
 import { serialize } from "../src/engine";
-import { fundamental } from "../src/engine/market";
+import { stocks } from "../src/engine/market";
 const s = newGame(5, undefined, "Ane", 1998);
 act(s, { t: "buyUsed", id: "beige" });
 registerNow(s, "Halfbyte Labs", "corp");
@@ -37,7 +37,7 @@ console.log(
   "cash",
   Math.round(s.cash),
   "fund",
-  fundamental(s),
+  stocks(s).listed?.fair,
   "price",
   s.stock?.price,
   s.stock?.hist.slice(0, 5),

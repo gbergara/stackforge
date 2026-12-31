@@ -21,7 +21,6 @@ import {
   ceoOf,
   ceoSkill,
   gaps,
-  mgmtBoost,
   SEATS,
   SEAT_INFO,
   seatHolder,
@@ -653,7 +652,7 @@ export function Leadership({ s }: { s: GameState }) {
                   })}
                 </span>
                 <span>
-                  {tr("Effect on everyone's output:")} <b className="good">+{((mgmtBoost(s) - 1) * 100).toFixed(1)}%</b>{" "}
+                  {tr("Effect on everyone's output:")} <b className="good">+{seatStatus(s, "exec").boostPct.toFixed(1)}%</b>{" "}
                   {!e.held && <span className="mute">{tr("(half until a plan is approved)")}</span>}
                 </span>
                 <label className="row" style={{ gap: 6 }}>

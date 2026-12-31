@@ -6,21 +6,7 @@ import { tr, tx } from "../../i18n";
 import { useState } from "react";
 import type { GameState } from "../../engine";
 import { year } from "../../engine";
-import {
-  EXCHANGES,
-  exById,
-  ensureMarket,
-  change,
-  marketCap,
-  offerRoom,
-  myStakeValue,
-  fundamental,
-  portValue,
-  homeExchange,
-  LOCKUP,
-  type ExId,
-} from "../../engine/market";
-import { hqCountry } from "../../engine/ledger";
+import { EXCHANGES, stocks, exById, change, type ExId } from "../../engine/market";
 import { dispatch } from "../store";
 import { Chart, Kpi, Pill } from "../kit";
 import { fmt$ } from "../../engine/core";
@@ -32,7 +18,10 @@ const pts = (v: number) => Math.round(v).toLocaleString(numLoc());
 const px = (v: number) => (v < 100 ? fmtMoney(v, 2) : fmt$(Math.round(v)));
 
 export function Markets({ s }: { s: GameState }) {
-  const m = s.mkt && EXCHANGES.every((e) => s.mkt?.lvl[e.id]) ? s.mkt : ensureMarket(structuredClone(s));
+  const page = stocks(s),
+    m = page.markets,
+    ex0 = s.ipoEx ?? page.home,
+    listed = page.listed!;
   const [amt, setAmt] = useState(1000),
     [ex, setEx] = useState<ExId>("nasdaq"),
     [sell, setSell] = useState(10),
@@ -79,12 +68,8 @@ export function Markets({ s }: { s: GameState }) {
                 <span className="small dim">{tr("Opens in {{from}}", { from: e.from })}</span>
               )}
               {!k && s.company && (
-                <button
-                  className="btn sm ghost"
-                  aria-pressed={(s.ipoEx ?? homeExchange(hqCountry(s), year(s))) === e.id}
-                  onClick={() => dispatch({ t: "ipoEx", ex: e.id })}
-                >
-                  {(s.ipoEx ?? homeExchange(hqCountry(s), year(s))) === e.id ? tr("Your IPO lists here") : tr("List here at the IPO")}
+                <button className="btn sm ghost" aria-pressed={ex0 === e.id} onClick={() => dispatch({ t: "ipoEx", ex: e.id })}>
+                  {ex0 === e.id ? tr("Your IPO lists here") : tr("List here at the IPO")}
                 </button>
               )}
             </div>
@@ -106,17 +91,13 @@ export function Markets({ s }: { s: GameState }) {
               v={px(k.price)}
               sub={tr("{{v0}} this week · {{v1}} since the IPO", { v0: pct(change(k.hist, 1)), v1: pct(k.price / k.ipoPrice - 1) })}
             />
-            <Kpi
-              l={tr("Market value")}
-              v={fmt$(Math.round(marketCap(s)))}
-              sub={tr("{{v0}}M shares", { v0: (k.shares / 1e6).toFixed(1) })}
-            />
+            <Kpi l={tr("Market value")} v={fmt$(Math.round(listed.cap))} sub={tr("{{v0}}M shares", { v0: (k.shares / 1e6).toFixed(1) })} />
             <Kpi
               l={tr("Your stake")}
-              v={fmt$(Math.round(myStakeValue(s)))}
+              v={fmt$(Math.round(listed.mine))}
               sub={tr("{{v0}}% of the company", { v0: ownPct(s.cap?.[0]?.pct ?? 0) })}
             />
-            <Kpi l={tr("Fair value (ARR × multiple)")} v={px(fundamental(s))} sub={tr("the price drifts toward it")} />
+            <Kpi l={tr("Fair value (ARR × multiple)")} v={px(listed.fair)} sub={tr("the price drifts toward it")} />
           </div>
           {k.hist.length > 2 && (
             <Chart
@@ -149,12 +130,12 @@ export function Markets({ s }: { s: GameState }) {
               <b>{tr("Sell some of your shares")}</b>
               <span className="small mute">
                 {s.day < k.lockUntil
-                  ? tr("Locked up for {{v0}} more days ({{LOCKUP}} days after the IPO).", { v0: k.lockUntil - s.day, LOCKUP })
+                  ? tr("Locked up for {{v0}} more days ({{LOCKUP}} days after the IPO).", { v0: k.lockUntil - s.day, LOCKUP: page.lockup })
                   : tr("Sold at 3% under the price, taxed on the gain, into your personal account.")}
               </span>
               <label className="row small" style={{ gap: 6 }}>
                 <input type="range" min={1} max={100} value={sell} onChange={(e) => setSell(+e.target.value)} />{" "}
-                {tr("{{sell}}% of your stake ≈ {{v1}}", { sell, v1: fmt$(Math.round(((myStakeValue(s) * sell) / 100) * 0.97)) })}
+                {tr("{{sell}}% of your stake ≈ {{v1}}", { sell, v1: fmt$(Math.round(((listed.mine * sell) / 100) * 0.97)) })}
               </label>
               <button
                 className="btn sm primary"
@@ -183,7 +164,7 @@ export function Markets({ s }: { s: GameState }) {
               <b>{tr("Issue new shares")}</b>
               <span className="small mute">
                 {tr("Raise cash at 5% under the price. Everyone's stake shrinks. Up to {{v0}} now: under 20% more shares a year.", {
-                  v0: fmt$(offerRoom(s).cash),
+                  v0: fmt$(listed.room),
                 })}
               </span>
               <input
@@ -196,7 +177,7 @@ export function Markets({ s }: { s: GameState }) {
               />
               <button
                 className="btn sm"
-                disabled={raise <= 0 || raise > offerRoom(s).cash}
+                disabled={raise <= 0 || raise > listed.room}
                 onClick={() => dispatch({ t: "offering", amt: raise })}
               >
                 {tr("Raise {{v0}}", { v0: fmt$(raise) })}
@@ -223,7 +204,7 @@ export function Markets({ s }: { s: GameState }) {
           <p className="small mute">
             {tr(
               "Going public is the last funding round (Finance → Investors). You list on {{name}} unless you pick another exchange above. After the IPO your shares trade every day: their price follows the company's revenue, the market and each quarter's results.",
-              { name: exById(s.ipoEx ?? homeExchange(hqCountry(s), year(s))).name },
+              { name: exById(ex0).name },
             )}
           </p>
         </div>
@@ -233,7 +214,7 @@ export function Markets({ s }: { s: GameState }) {
         <div className="cardh">
           <h3>{tr("Your own investments")}</h3>
           <span className="mute small">
-            {tr("index funds from your personal account · worth {{v0}}", { v0: fmt$(Math.round(portValue(s))) })}
+            {tr("index funds from your personal account · worth {{v0}}", { v0: fmt$(Math.round(page.funds)) })}
           </span>
         </div>
         {Object.entries(s.port ?? {}).map(([id, p]) => {

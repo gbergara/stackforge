@@ -8,8 +8,7 @@ import { year } from "./core";
 import { hqCountry } from "./ledger";
 import { cpi } from "./life";
 import { BANKS, bankById, type Bank } from "./data/banks";
-import { backOfficeLead } from "./leadership";
-import { roleOf } from "./data/people";
+import { accountants } from "./gestoria";
 import { localFirms } from "./localNames";
 import { cityById, homeCityOf } from "./data/offices";
 const homeCc = (s: GameState) => cityById(homeCityOf(s))?.cc ?? "ES";
@@ -58,5 +57,4 @@ export const knownBy = (s: GameState, bank: string) =>
   (myBank(s).id === bank && s.day - (s.pbankDay ?? 0) >= KNOW_DAYS) ||
   (!!s.company && s.bank && bizBank(s).id === bank && s.day - (s.bbankDay ?? 0) >= KNOW_DAYS);
 /** does the company have someone to run its banking? */
-export const financeRuns = (s: GameState) =>
-  !!backOfficeLead(s, "finance") || s.people.some((p) => !p.founder && roleOf(p.role).d === "finance");
+export const financeRuns = (s: GameState) => accountants(s).finance;

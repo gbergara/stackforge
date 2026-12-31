@@ -12,14 +12,13 @@ const hireMarketing = (mgr = true) => {
 import { fmt$, fmtN, type GameState } from "../../engine";
 import { dispatch } from "../store";
 import type { Product } from "../../engine/types";
-import { marketTier, opportunities, outlook, rivalsIn, shares, stackAdvice } from "../../engine/rivals";
+import { rivalsIn } from "../../engine/rivals";
 import { roleOf } from "../../engine/data/people";
 import { CATS, MODELS as MODEL_L, type CategoryId } from "../../engine/data/categories";
-import { refPrice } from "../../engine/products";
+import { openings, outlook, product, stackAdvice, stackOpt } from "../../engine/products";
 import { Chart, Pill, Tabs } from "../kit";
 import { Flag, Flags } from "../face";
-import { platformReach, shiftApplies } from "../../engine/platforms";
-import { person, yearFrac } from "../../engine/core";
+import { person } from "../../engine/core";
 import { say } from "../../i18n/messages";
 import { rivalOffices, styleLabels, styleWhat } from "../../engine/founders";
 import { SuitActions, SuitReport } from "../SuitReport";
@@ -37,10 +36,9 @@ const rough = (x: number) =>
 
 /** [#28] How much of the market the product's platforms reach, once people move to phones. */
 function PlatformLine({ s, p }: { s: GameState; p: Product }) {
-  if (!shiftApplies(p.cat)) return null;
-  const pr = platformReach(p, yearFrac(s));
-  if (pr.d.mobile < 0.02) return null;
-  const v = { v0: Math.round(pr.d.desktop * 100), v1: Math.round(pr.d.mobile * 100), name: p.name, v2: Math.round(pr.reach * 100) };
+  const pr = product(s, p).devices;
+  if (!pr || pr.mobile < 0.02) return null;
+  const v = { v0: Math.round(pr.desktop * 100), v1: Math.round(pr.mobile * 100), name: p.name, v2: Math.round(pr.reach * 100) };
   return (
     <p className={`small ${pr.reach < 0.8 ? "warn" : "mute"}`}>
       {pr.phone < 0.5
@@ -80,9 +78,15 @@ function Suits({ s, p }: { s: GameState; p: Product }) {
 /** Product → Market: competition and why users come and go. Detail depends on who you have in marketing. */
 export function MarketView({ s, p }: { s: GameState; p: Product }) {
   const [tab, setTab] = useState<"rivals" | "why">("rivals");
-  const { tier, who } = marketTier(s),
-    first = who.split(" ")[0];
-  const sh = shares(s, p.cat).sort((a, b) => b.share - a.share),
+  const { tier, who } = openings(s),
+    first = who?.split(" ")[0] ?? "",
+    usual = product(s, p).price.usual;
+  const sh = product(s, p)
+      .shares.map((x) => {
+        const { name, users } = (x.mine ? s.products : s.rivals!).find((y) => y.id === x.id)!;
+        return { ...x, name, users };
+      })
+      .sort((a, b) => b.share - a.share),
     me = sh.find((x) => x.id === p.id),
     w = p.fx.why;
   const leave = w ? w.base + w.support + w.ads + w.rating + w.rivals : 0;
@@ -154,7 +158,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                         {tier > 0 && (
                           <>
                             <td className="r num">{(x.mine ? p.rating || 3 : rv!.rating).toFixed(1)}</td>
-                            <td className="r num">×{(x.mine ? p.price / refPrice(p) : rv!.price).toFixed(2)}</td>
+                            <td className="r num">×{(x.mine ? p.price / usual : rv!.price).toFixed(2)}</td>
                             <td className="r num">{x.a.toFixed(1)}</td>
                           </>
                         )}
@@ -380,8 +384,8 @@ export function MarketResearch({
   cat: string;
   pick: (c: import("../../engine/data/categories").CategoryId, m: import("../../engine/data/categories").Model) => void;
 }) {
-  const { tier, who } = marketTier(s),
-    first = who.split(" ")[0];
+  const { tier, who, markets: ops } = openings(s),
+    first = who?.split(" ")[0] ?? "";
   if (!tier)
     return (
       <div className="card row between" style={{ gap: 8 }}>
@@ -395,8 +399,7 @@ export function MarketResearch({
         </button>
       </div>
     );
-  const ops = opportunities(s),
-    top = ops[0],
+  const top = ops[0],
     maxR = Math.max(1, ...ops.map((o) => o.rev));
   return (
     <div className="card stack" style={{ gap: 8 }}>
@@ -487,7 +490,7 @@ export function MarketResearch({
 const LINE_C = ["var(--acc)", "var(--info)", "var(--good)", "var(--violet)", "var(--warn)"];
 /** The outlook: projected market size of the selected category and the top alternatives, next six years. */
 export function Outlook({ s, cat }: { s: GameState; cat: CategoryId }) {
-  const ops = opportunities(s),
+  const ops = openings(s).markets,
     cats = [cat, ...ops.map((o) => o.cat).filter((c) => c !== cat)].slice(0, 4);
   const sel = outlook(s, cat),
     lines = cats.map((c) => outlook(s, c)),
@@ -559,7 +562,7 @@ export function StackAdvice({
             .filter((a) => a.v !== "none")
             .map((a) => (
               <div key={a.g}>
-                <b>{tx(a.l)}</b> <span className="mute">· {a.why.join(", ")}</span>
+                <b>{tx(stackOpt(a.g, a.v)?.l)}</b> <span className="mute">· {a.why.map(say).join(", ")}</span>
               </div>
             ))}
         </div>

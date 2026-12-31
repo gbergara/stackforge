@@ -8,7 +8,6 @@ import { INDUSTRY, type IndustryId } from "../../engine/data/industries";
 import { teamLabel } from "../../engine/teamNames";
 import { TeamPicker } from "../TeamPicker";
 import { activityLabel } from "../../engine/activity";
-import { eraReadout } from "../../engine/eras";
 import { SortableTable } from "../SortableTable";
 import { tr, perLang, tx } from "../../i18n";
 import { FocusRow } from "./Orgs";
@@ -22,37 +21,12 @@ import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { fmt$, fmtK, fmtMoney, fmtN, shortDate, year, type GameState, type Product } from "../../engine";
 import { person } from "../../engine/core";
 import { books, oneOffSales } from "../../engine/ledger";
-import { saleValue } from "../../engine/sunset";
 import { CATS, MODELS, MODEL_HOW, type CategoryId, type Model } from "../../engine/data/categories";
-import {
-  maxPrice,
-  priceEffect,
-  refPrice,
-  adChurn,
-  bestAdRate,
-  launchEligible,
-  ratingParts,
-  salesQuota,
-  seatMarket,
-  stackOpt,
-} from "../../engine/products";
+import { eraReadout, launchEligible, moveOptions, openings, product, salesQuota, stackOpt } from "../../engine/products";
 import { confidence, launchAdvice, launchPathLabel } from "../../engine/productAdvice";
-import { migrationOptions, migrationSize, qualityWith, shipped } from "../../engine/migration";
 import { needsDb, STACKS, type StackGroup, withDb } from "../../engine/data/tech";
-import {
-  NAME_A,
-  NAME_B,
-  THETA,
-  deliveredValue,
-  expectedFeatures,
-  featurePct,
-  stageLabel,
-  ticketRate,
-  verStr,
-  hypeFactor,
-} from "../../engine/products";
+import { NAME_A, NAME_B, featurePct, stageLabel, verStr } from "../../engine/products";
 import { hosting } from "../../engine/hosting";
-import { supportNeed } from "../../engine/leadership";
 import { peopleOn } from "../../engine/work";
 import { Av, Bar, Chart, Kpi, Pill, Stars, Tabs, type Props } from "../kit";
 import { dispatch } from "../store";
@@ -152,7 +126,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
                   v0: fmtN(CATS[cat].M),
                   v1: CATS[cat].b2b ? tr("businesses") : tr("consumers"),
                   v2: Math.round(CATS[cat].churn * 100),
-                  v3: hypeFactor(s, cat).toFixed(2),
+                  v3: ((openings(s).markets.find((o) => o.cat === cat)?.size ?? 0) / CATS[cat].M).toFixed(2),
                 })}
               </p>
             </div>
@@ -371,7 +345,8 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
   const { ready: launch, council } = launchAdvice(s, p),
     launchBy = launch?.by ? person(s, launch.by) : undefined;
   const [allChanges, setAllChanges] = useState(false);
-  const lam = ticketRate(p),
+  const page = product(s, p),
+    lam = page.tickets,
     wait = p.fx.backlog / Math.max(0.1, lam);
   const crew = peopleOn(s, { kind: "product", id: p.id });
   const wip = p.features.find((f) => f.status === "wip");
@@ -679,7 +654,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
         </div>
         {p.stage !== "dev" &&
           (() => {
-            const { now, parts } = ratingParts(s, p),
+            const { now, parts } = page,
               d = now - (p.rating || now);
             const bad = parts.filter((x) => x.stars < -0.05).sort((x, y) => x.stars - y.stars)[0],
               good = parts.filter((x) => x.stars > 0.05).sort((x, y) => y.stars - x.stars)[0];
@@ -945,7 +920,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
           <p className="mute small" style={{ marginTop: 10 }}>
             {tr(
               "Value delivered {{v0}} vs. what the market expects {{v1}}. Expectations rise every year and new features stop delighting over time, so a product that stops shipping loses its rating.",
-              { v0: deliveredValue(s, p).toFixed(1), v1: expectedFeatures(s, p).toFixed(1) },
+              { v0: page.value.toFixed(1), v1: page.expected.toFixed(1) },
             )}
           </p>
         </div>
@@ -991,7 +966,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                     "support",
                     p.stage !== "dev" && lam > 0.3
                       ? (() => {
-                          const need = Math.max(1, Math.round(supportNeed(p) * 10) / 10),
+                          const need = Math.max(1, Math.round(page.agents * 10) / 10),
                             v = { need, wait: wait.toFixed(1), churn: p.fx.churn.toFixed(2) };
                           return need === 1
                             ? tr("needs ≈ 1 full-time person · wait {{wait}} days · churn ×{{churn}}", v)
@@ -1019,7 +994,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               <p className="mute small">
                 {tr(
                   "Marketing and sales people never write code: their time on this product becomes effort here. Support answers {{v0}} tickets a day; {{v1}}% of waiting customers give up each day.",
-                  { v0: Math.round(lam * 10) / 10, v1: Math.round(THETA * 100) },
+                  { v0: Math.round(lam * 10) / 10, v1: 12 },
                 )}
               </p>
               {CATS[p.cat].b2b && p.stage === "live" && (
@@ -1027,8 +1002,8 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                   {tr(
                     "Business deals: this market has room for about {{size}} seats and your products there have {{sold}}, so deals get rarer as it fills up. Dearer contracts are fewer too: a salesperson signs about {{quota}} a year at most.",
                     {
-                      size: fmtN(Math.round(seatMarket(s, p).size)),
-                      sold: fmtN(Math.round(seatMarket(s, p).sold)),
+                      size: fmtN(Math.round(page.seats.size)),
+                      sold: fmtN(Math.round(page.seats.sold)),
                       quota: fmt$(salesQuota(s)),
                     },
                   )}
@@ -1068,7 +1043,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                   key={p.id + ":" + p.price}
                   type="number"
                   min={0.1}
-                  max={maxPrice(p)}
+                  max={page.price.most}
                   step={p.model === "ads" ? 0.05 : 0.5}
                   defaultValue={p.price}
                   onBlur={(e) => dispatch({ t: "price", id: p.id, price: +e.target.value })}
@@ -1079,24 +1054,24 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 <span className="num">
                   {p.model === "ads"
                     ? tr("normal rate {{v0}}/user · yours ×{{v1}} · churn ×{{v2}}", {
-                        v0: fmt$2(refPrice(p)),
-                        v1: (p.price / refPrice(p)).toFixed(2),
-                        v2: adChurn(p).toFixed(2),
+                        v0: fmt$2(page.price.usual),
+                        v1: (p.price / page.price.usual).toFixed(2),
+                        v2: page.price.churn.toFixed(2),
                       })
-                    : tr("market expects {{v0}} · buyers ×{{v1}}", { v0: fmt$(refPrice(p)), v1: priceEffect(p).toFixed(2) })}
+                    : tr("market expects {{v0}} · buyers ×{{v1}}", { v0: fmt$(page.price.usual), v1: page.price.buyers.toFixed(2) })}
                 </span>
               </div>
-              {p.model === "ads" && Math.abs(p.price - bestAdRate(p)) > 0.01 && (
+              {p.model === "ads" && Math.abs(p.price - page.price.ads) > 0.01 && (
                 <div className="row between small">
                   <span className="mute">
-                    {tr("Best long-run ad rate ≈")} <b className="num">{fmt$2(bestAdRate(p))}</b>
+                    {tr("Best long-run ad rate ≈")} <b className="num">{fmt$2(page.price.ads)}</b>
                     {tr("/user")}
-                    {p.price > bestAdRate(p)
+                    {p.price > page.price.ads
                       ? tr(": fewer ads, users stay longer, more earned over their stay")
                       : tr(": more ads would earn more per user")}
                   </span>
-                  <button className="btn sm" onClick={() => dispatch({ t: "price", id: p.id, price: bestAdRate(p) })}>
-                    {tr("Set {{v0}}", { v0: fmt$2(bestAdRate(p)) })}
+                  <button className="btn sm" onClick={() => dispatch({ t: "price", id: p.id, price: page.price.ads })}>
+                    {tr("Set {{v0}}", { v0: fmt$2(page.price.ads) })}
                   </button>
                 </div>
               )}
@@ -1141,7 +1116,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               <div className="small">{eraReadout(s, p.stack)}</div>
               <div className="row between small">
                 <span className="mute">{tr("Market potential")}</span>
-                <span className="num">{fmtN(CATS[p.cat].M * hypeFactor(s, p.cat))}</span>
+                <span className="num">{fmtN(page.potential)}</span>
               </div>
             </div>
           )}
@@ -1536,17 +1511,18 @@ const PART: Record<string, [string, string]> = perLang(() => ({
   ],
 }));
 function Quality({ s, p, setTab }: { s: GameState; p: Product; go: Props["go"]; setTab: (t: PTab) => void }) {
-  const { now, n, parts } = ratingParts(s, p);
+  const page = product(s, p),
+    { now, parts } = page;
   const worst = parts.filter((x) => x.stars < -0.05).sort((a, b) => a.stars - b.stars)[0];
   const detail: Record<string, string> = {
-    features: tr("{{v0}} delivered vs {{v1}} expected", { v0: deliveredValue(s, p).toFixed(1), v1: expectedFeatures(s, p).toFixed(1) }),
+    features: tr("{{v0}} delivered vs {{v1}} expected", { v0: page.value.toFixed(1), v1: page.expected.toFixed(1) }),
     quality: tr("{{v0}} (technology {{stackQuality}}{{v2}})", {
-      v0: Math.round(n.quality),
+      v0: Math.round(page.quality),
       stackQuality: p.stackQuality,
       v2: Math.round(0.25 * p.debt) > 0 ? `, debt −${Math.round(0.25 * p.debt)}` : "",
     }),
-    bugs: tr("{{v0}} open · {{v1}} per 2,000 users", { v0: Math.round(p.bugs), v1: n.density.toFixed(1) }),
-    support: tr("{{v0}}% of the worst", { v0: Math.round(n.waitPen * 100) }),
+    bugs: tr("{{v0}} open · {{v1}} per 2,000 users", { v0: Math.round(p.bugs), v1: page.density.toFixed(1) }),
+    support: tr("{{v0}}% of the worst", { v0: Math.round(page.wait * 100) }),
     outages: p.outageDays > 0 ? tr("an outage right now") : tr("{{v0}}% up in 30 days", { v0: (reliability(s, p).month * 100).toFixed(2) }),
   };
   const lever: Record<string, [string, () => void] | null> = {
@@ -1727,7 +1703,8 @@ export function Tech({ s, p }: { s: GameState; p: Product }) {
   const [g, setG] = useState<StackGroup | null>(null),
     [to, setTo] = useState("");
   const m = p.mig,
-    opts = g ? migrationOptions(s, p, g) : [];
+    moves = product(s, p).moves,
+    opts = g ? moveOptions(s, p, g) : [];
   return (
     <div className="card">
       <div className="cardh">
@@ -1784,7 +1761,7 @@ export function Tech({ s, p }: { s: GameState; p: Product }) {
               </span>
               <button
                 className="btn sm"
-                disabled={!!m || !migrationOptions(s, p, x).length}
+                disabled={!!m || !moves[x].to.length}
                 onClick={() => {
                   setG(x);
                   setTo("");
@@ -1804,15 +1781,15 @@ export function Tech({ s, p }: { s: GameState; p: Product }) {
             <option value="">{tr("Move the {{v0}} to…", { v0: GROUPS.find(([x]) => x === g)?.[1].toLowerCase() })}</option>
             {opts.map((o) => (
               <option key={o.v} value={o.v}>
-                {tr("{{l}} ({{yr}}) · quality {{v2}}", { l: o.l, yr: o.yr, v2: qualityWith(p, g, o.v) })}
+                {tr("{{l}} ({{yr}}) · quality {{v2}}", { l: o.l, yr: o.yr, v2: o.quality })}
               </option>
             ))}
           </select>
           {to &&
             (() => {
               const o = stackOpt(g, to)!,
-                z = migrationSize(p, g),
-                q = qualityWith(p, g, to),
+                z = moves[g],
+                q = opts.find((x) => x.v === to)!.quality,
                 know = s.people.some((x) => x.techs.includes(o.skill));
               return (
                 <>
@@ -1824,7 +1801,7 @@ export function Tech({ s, p }: { s: GameState; p: Product }) {
                     </b>{" "}
                     · ≈ <b>{tr("{{d}} person-days", { d: Math.round(z.main + z.qa) })}</b>{" "}
                     {tr("for {{v0}} shipped features{{v1}} · a few regressions after the switch.", {
-                      v0: shipped(p),
+                      v0: p.features.filter((f) => f.status === "done").length,
                       v1: g !== "host" ? tr(" · sheds much of the debt") : "",
                     })}
                     {!know && (
@@ -2307,7 +2284,7 @@ function EndOf({ s, p }: { s: GameState; p: Product }) {
       <div className="row" style={{ gap: 6 }}>
         <span className="small mute">
           {ask === "sell"
-            ? tr("Find a buyer? Offers around {{v0}}.", { v0: fmt$(saleValue(s, p)) })
+            ? tr("Find a buyer? Offers around {{v0}}.", { v0: fmt$(product(s, p).worth) })
             : p.stage === "dev"
               ? tr("Cancel it?")
               : tr("Shut it down? {{v0}} users lose it; reputation takes a hit.", { v0: fmtN(p.users) })}

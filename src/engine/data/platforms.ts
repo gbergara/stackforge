@@ -22,5 +22,3 @@ export const PLATFORM_SHARE: [number, number, number, number, number, number][] 
   [2024, 37.02, 60.95, 2.03, 27.85, 71.66],
   [2025, 39.92, 58.5, 1.58, 26.94, 72.77],
 ];
-/** Share of time on phones spent in a browser rather than in apps (Flurry Analytics 2015: apps 86%, browsers 14%). */
-export const MOBILE_WEB_TIME = 0.14;

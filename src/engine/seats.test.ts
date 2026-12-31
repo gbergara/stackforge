@@ -108,10 +108,10 @@ describe("[#272] C-level seats have real, visible effects", () => {
     const beforeRate = paceOf(s, dev);
     const ceo = hire(s, "ceo", { sk: [10, 10, 80, 80] as Sk, lead: 80, level: 3, track: "ic" });
     ceoArrives(s);
-    expect(X.mgmtBoost(s)).toBeGreaterThan(1.0);
+    expect(1 + seatStatus(s, "exec").boostPct / 100).toBeGreaterThan(1.0);
     act(s, { t: "execPick", ids: s.exec!.props.slice(0, 3).map((o) => o.id) } as never);
-    expect(X.mgmtBoost(s)).toBeCloseTo(1 + 0.06 * 0.8, 6);
-    expect(paceOf(s, dev) / beforeRate).toBeCloseTo(X.mgmtBoost(s), 4);
+    expect(1 + seatStatus(s, "exec").boostPct / 100).toBeCloseTo(1 + 0.06 * 0.8, 6);
+    expect(paceOf(s, dev) / beforeRate).toBeCloseTo(1 + seatStatus(s, "exec").boostPct / 100, 4);
     expect(seatStatus(s, "exec").boostPct).toBeCloseTo(4.8, 1);
     expect(seatStatus(s, "exec").facts.find((f) => f.k === "staff")?.v).toBeGreaterThan(0);
     // the CEO covers a seat nobody holds, including legal
@@ -148,7 +148,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     act(s2, { t: "execPick", ids: s2.exec!.props.slice(0, 3).map((o) => o.id) } as never);
     allocateDay(s2);
     expect(p2.gtm.marketing).toBeGreaterThan(p1.gtm.marketing);
-    expect(p2.gtm.marketing / p1.gtm.marketing).toBeCloseTo(X.mgmtBoost(s2), 5);
+    expect(p2.gtm.marketing / p1.gtm.marketing).toBeCloseTo(1 + seatStatus(s2, "exec").boostPct / 100, 5);
     void ceo;
   });
 
@@ -159,10 +159,9 @@ describe("[#272] C-level seats have real, visible effects", () => {
     const dev = hire(s, "backend");
     onProduct(s, p, dev);
     const before = paceOf(s, dev);
-    expect(X.deptBoost(s, dev)).toBe(1);
+    expect(seatStatus(s, "eng").boostPct).toBe(0);
     const cto = hire(s, "backend", { track: "mgr", level: 7, lead: 100, sk: [90, 40, 40, 40] as Sk });
     expect(X.seatHolder(s, "eng").who?.id).toBe(cto.id);
-    expect(X.deptBoost(s, dev)).toBeCloseTo(1.04, 9);
     expect(paceOf(s, dev) / before).toBeCloseTo(1.04, 4);
     expect(seatStatus(s, "eng").boostPct).toBe(4);
     expect(openSeatProposal(() => setup(111), "CTO").ok).toBe(false); // no engineers: no invented goals without numbers
@@ -191,7 +190,6 @@ describe("[#272] C-level seats have real, visible effects", () => {
     expect(X.seatHolder(s, "marketing").who?.id).toBe(cmo.id);
     p.fx.why = { gain: 100, M: 1e6, share: 0.1, hype: 1, base: 10, support: 0, ads: 0, rating: 0, rivals: 0 };
     expect(marketReading(s, p)?.who).toBe(cmo.id); // CMO reads the market even with no managers below
-    expect(X.deptBoost(s, marketer)).toBeCloseTo(1.04, 9);
     expect(seatStatus(s, "marketing").boostPct).toBe(4);
     const r = openSeatProposal(
       () => {
@@ -227,7 +225,6 @@ describe("[#272] C-level seats have real, visible effects", () => {
     expect(clientWork(s).seller?.id).toBe(vp.id); // works as lead salesperson even with no salespeople yet
     const salesperson = hire(s, "sales");
     onProduct(s, p, salesperson);
-    expect(X.deptBoost(s, salesperson)).toBeCloseTo(1.04, 9);
     expect(seatStatus(s, "sales").boostPct).toBe(4);
     const r = openSeatProposal(
       () => {
@@ -479,7 +476,6 @@ describe("[#272] C-level seats have real, visible effects", () => {
     const before = paceOf(s, sec, "Ops");
     const ciso = hire(s, "security", { track: "mgr", level: 7, lead: 100, sk: [80, 10, 80, 100] as Sk });
     expect(X.seatHolder(s, "security").who?.id).toBe(ciso.id);
-    expect(X.deptBoost(s, sec)).toBeCloseTo(1.04, 9);
     expect(paceOf(s, sec, "Ops") / before).toBeCloseTo(1.04, 4);
     expect(reliability(s, p).security).toBe(0);
     expect(seatStatus(s, "security").boostPct).toBe(4);

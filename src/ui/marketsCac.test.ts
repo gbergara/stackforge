@@ -2,19 +2,20 @@ import { listCompany, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { homeExchange } from "../engine/market";
+import { stocks } from "../engine/market";
 import { setLang } from "../i18n";
 
 import { Markets } from "./screens/Markets";
 
 describe("[#91] Euronext", () => {
   it("home exchange follows Euronext's history", () => {
-    expect(homeExchange("FR", 1996)).toBe("cac");
-    expect(homeExchange("NL", 1998)).toBe("nasdaq");
-    expect(homeExchange("NL", 2001)).toBe("cac");
-    expect(homeExchange("IT", 2010)).toBe("nasdaq");
-    expect(homeExchange("IT", 2022)).toBe("cac");
-    expect(homeExchange("ES", 2022)).toBe("ibex");
+    const home = (city: string, y: number) => stocks(newGame(1, city, undefined, y)).home;
+    expect(home("par", 1996)).toBe("cac");
+    expect(home("ams", 1998)).toBe("nasdaq");
+    expect(home("ams", 2001)).toBe("cac");
+    expect(home("mil", 2010)).toBe("nasdaq");
+    expect(home("mil", 2022)).toBe("cac");
+    expect(home("mad", 2022)).toBe("ibex");
   });
 });
 

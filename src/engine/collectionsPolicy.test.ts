@@ -2,7 +2,8 @@
 import { act, chase, makePerson, newGame, receivablesTick, registerNow, remindInvoice, setCollectionsPolicy } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import type { GameState, Person, RoleId, Sk } from "./index";
-import { collectionsActors, collectionsPolicy, financeCollectionsActor, legalCollectionsActor } from "./collectionsPolicy";
+import { collecting } from "./collections";
+import { collectionsPolicy } from "./collectionsPolicy";
 
 /** the day's collections; what the team did on its own */
 function autoTick(s: GameState) {
@@ -112,18 +113,15 @@ describe("[#278] automatic collections policy", () => {
     const s = setup();
     client(s);
     invoice(s, 20);
-    expect(financeCollectionsActor(s)).toBeNull();
-    expect(legalCollectionsActor(s)).toBeNull();
+    expect(collecting(s)).toMatchObject({ reminder: null, escalation: null });
     expect(autoTick(s)).toEqual([]);
     expect(s.receivables[0].reminded).toBeUndefined();
     const a = hire(s, "accountant", { sk: [20, 20, 30, 40] as Sk, salary: 2000 });
-    expect(financeCollectionsActor(s)?.p.id).toBe(a.id);
-    expect(collectionsActors(s).reminder?.p.id).toBe(a.id);
+    expect(collecting(s).reminder).toEqual([a.id, "Accountant"]);
     const c = cfo(s);
-    expect(financeCollectionsActor(s)?.p.id).toBe(c.id);
+    expect(collecting(s).reminder).toEqual([c.id, "CFO"]);
     const l = lawyer(s);
-    expect(legalCollectionsActor(s)?.p.id).toBe(l.id);
-    expect(collectionsActors(s).escalation?.p.id).toBe(l.id);
+    expect(collecting(s).escalation).toEqual([l.id, "General Counsel"]);
   });
 
   it("auto-reminds overdue invoices after 7 days (and repeats at most every 14 days), with named actor and history", () => {

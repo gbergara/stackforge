@@ -1,123 +1,107 @@
-import { indMarket, indValue } from "./industry";
-import { fitOf } from "./discovery";
-import { platformReach } from "./platforms";
+// A product as the screens show it: its rating and why, price, market, technology and what it's worth. Dzygar works it out
+// (dzygar/game/src/product_page.rs, products.rs, market.rs); here, how its state and version are written.
 import { tr } from "../i18n/core";
-// Product lifecycle: dev → beta → live, and a live product never stops changing.
-// Users ask for features, hidden defects surface as people use it, the market's expectations
-// rise, support tickets pile up, servers strain under load, and tech debt compounds.
+import type { FeedMessage } from "../i18n/messages";
+import { ask } from "./ask";
+import type { CategoryId } from "./data/categories";
+import { STACKS, type StackGroup } from "./data/tech";
 import type { GameState, Product } from "./types";
-import type { StackGroup } from "./data/tech";
-import { CATS, MODELS, ELASTICITY, type CategoryId } from "./data/categories";
-import { marketPay } from "./data/people";
-import { STACKS } from "./data/tech";
-import { year, yearFrac } from "./core";
-import { clamp, kanoDelight, logistic, normCdf } from "./models";
-const KANO_HALF = 540;
-export const THETA = 0.12; // share of waiting customers who give up each day // days until a feature's delight halves
+
+export type RatingPart = "features" | "quality" | "bugs" | "support" | "outages";
+export interface ProductPage {
+  /** what reviewers say today, and the stars each part gives or takes */
+  now: number;
+  parts: { k: RatingPart; stars: number }[];
+  /** code quality after its debt, bugs for every 2,000 users, and how bad the wait for support is, from 0 to 1 */
+  quality: number;
+  density: number;
+  wait: number;
+  /** what its features are worth, and what the market expects by now */
+  value: number;
+  expected: number;
+  /** support tickets a day, and the people it takes to answer them */
+  tickets: number;
+  agents: number;
+  /** the usual price and the highest; buyers against the usual price; for ads, how much more people leave and the rate that
+   * earns the most */
+  price: { usual: number; most: number; buyers: number; churn: number; ads: number };
+  /** seats businesses could take in its market, those your products there have, and the part left */
+  seats: { size: number; sold: number; left: number };
+  /** everyone in its market: how attractive they are and their part of it */
+  shares: Share[];
+  /** people interested in this kind of product today */
+  potential: number;
+  /** where consumers use software, and how many of them it reaches; null when that doesn't matter */
+  devices: { desktop: number; mobile: number; phone: number; reach: number } | null;
+  /** features the law asks for before it can win customers in its industry */
+  missing: string[];
+  /** what a buyer would pay */
+  worth: number;
+  /** moving a part of it to other technology: person-days, and the code quality each choice would leave */
+  moves: Record<StackGroup, { main: number; qa: number; to: [v: string, quality: number][] }>;
+}
+export interface Share {
+  id: string;
+  mine: boolean;
+  a: number;
+  share: number;
+}
+/** Every product, and what a salesperson signs a year at most. */
+const all = (s: GameState) => ask<{ all: Record<string, ProductPage>; quota: number }>(s, { q: "products" });
+export const product = (s: GameState, p: { id: string }) => all(s).all[p.id];
+export const salesQuota = (s: GameState) => all(s).quota;
+/** What a part of it could move to. */
+export const moveOptions = (s: GameState, p: { id: string }, g: StackGroup) =>
+  product(s, p).moves[g].to.map(([v, quality]) => ({ ...stackOpt(g, v)!, quality }));
+
+/** A market open today: how big it is, whether interest grows, who competes and what a good newcomer would earn. */
+export interface Opening {
+  cat: CategoryId;
+  size: number;
+  /** interest in two years against today */
+  momentum: number;
+  rivals: number;
+  /** the number of rivals is a guess until you're in */
+  guessed: boolean;
+  share: number;
+  users: number;
+  rev: number;
+  model: import("./data/categories").Model;
+}
+/** Every market, the best first, and who reads it: 0 nobody, 1 a marketer, 2 a manager who advises. */
+export const openings = (s: GameState) => ask<{ tier: 0 | 1 | 2; who: string | null; markets: Opening[] }>(s, { q: "openings" });
+/** Your marketer's forecast of a market every half year, with the range it will likely fall in. */
+export const outlook = (s: GameState, cat: CategoryId) =>
+  ask<{ pts: { t: number; fc: number; lo: number; hi: number }[]; skill: number; who: string | null }>(s, { q: "outlook", cat });
+/** What your engineers would pick for each part of a product, and why. */
+export const stackAdvice = (s: GameState, cat: CategoryId, team?: string) =>
+  ask<{ g: StackGroup; v: string; why: FeedMessage[] }[]>(s, { q: "stackFor", cat, team });
+
 const stageName = (p: Product) => (p.stage === "dev" ? tr("In development") : p.stage === "beta" ? tr("Beta") : tr("Live"));
 export const stageLabel = (p: Product) => (p.frozen != null ? tr("{{stage}} · frozen", { stage: stageName(p) }) : stageName(p));
 export const verStr = (p: Product) =>
   p.stage === "dev" ? "in dev" : `${p.ver[0]}.${p.ver[1]}${p.ver[2] ? "." + p.ver[2] : ""}${p.stage === "beta" ? " beta" : ""}`;
 export const stackOpt = (g: StackGroup, v: string | null) => (v ? STACKS[g].find((o) => o.v === v) : undefined);
-
-/** [M29] hype cycle: H(t) = A·N(t; t_peak, sd) + B·σ(k(t − t₀)); factor h = 0.5 + H/100. */
-export const hypeAt = ([A, tp, sd, B, k, t0]: number[], t: number) =>
-  A * Math.exp(-Math.pow(t - tp, 2) / (2 * sd * sd)) + B * logistic(t, k, t0);
-export const hypeFactor = (s: GameState, cat: CategoryId) => 0.5 + hypeAt(CATS[cat].hype, yearFrac(s)) / 100;
-
-export function stackQuality(stack: Product["stack"]): number {
-  const ch = (Object.keys(stack) as StackGroup[]).map((g) => stackOpt(g, stack[g])).filter((o) => o && o.v !== "none");
-  return Math.round(ch.reduce((a, o) => a + (o!.pf + o!.rl) * 5, 0) / Math.max(1, ch.length));
-}
+/** How much of the feature it's on is built, in %. */
 export const featurePct = (p: Product) => {
-  if (!p.tasks) return 0;
-  const T = p.tasks.reduce((a, t) => a + t.total, 0),
-    D = p.tasks.reduce((a, t) => a + t.done, 0);
-  return T ? (100 * D) / T : 0;
+  const sum = (k: "total" | "done") => (p.tasks ?? []).reduce((a, t) => a + t[k], 0),
+    total = sum("total");
+  return total ? (100 * sum("done")) / total : 0;
 };
-
 export const launchEligible = (p: Product) => p.stage === "beta" && p.frozen == null && p.closing == null;
+/** The wave a product built on this rides: how much faster people join, and what it adds to investors' interest. */
+export const era = (s: GameState, stack: Product["stack"]) =>
+  ask<{ label: string; adoption: number; platform: number }>(s, { q: "era", stack });
+export function eraReadout(s: GameState, stack: Product["stack"]) {
+  const { label, adoption, platform } = era(s, stack);
+  return tr("{{label}} · adoption ×{{rate}} · investor interest after launch ×{{interest}}", {
+    label: tr(label),
+    rate: adoption.toFixed(2),
+    interest: platform.toFixed(2),
+  });
+}
+export const eraLabels = () => [tr("Industry demand"), tr("Cloud"), tr("Mobile"), tr("AI")];
 
-/** Features the market expects by now: grows with the category's age and the product's age. */
-export function expectedFeatures(s: GameState, p: Product): number {
-  const catAge = Math.max(0, yearFrac(s) - CATS[p.cat].from);
-  const age = (s.day - (p.betaDay ?? s.day)) / 365;
-  return 3 + 0.35 * catAge + 1.2 * age;
-}
-/** Delivered value: each shipped feature is worth 1, plus fading delight (Kano). */
-export function deliveredValue(s: GameState, p: Product): number {
-  return p.features
-    .filter((f) => f.status === "done")
-    .reduce((a, f) => a + fitOf(p, f) * (1 + 0.8 * kanoDelight(s.day - (f.shipped ?? s.day), KANO_HALF)), 0);
-}
-/** Instant rating r̂ from value vs expectations, code quality, bug density, support wait and outages. */
-export function ratingNow(s: GameState, p: Product) {
-  const gap = deliveredValue(s, p) - expectedFeatures(s, p);
-  const quality = p.stackQuality - 0.25 * p.debt;
-  const density = p.bugs / (1 + p.users / 2000);
-  const waitPen = 1 - Math.exp(-p.fx.backlog / Math.max(1, ticketRate(p)) / 5);
-  const x = 0.35 * gap + 0.04 * (quality - 55) - 0.12 * density - 1.2 * waitPen - (p.outageDays > 0 ? 1.5 : 0);
-  return { r: 1 + 4 * logistic(x, 1, -0.4), gap, quality, density, waitPen };
-}
-/** The rating's drivers, each as stars gained or lost: today's review score minus the score without that term. */
-export function ratingParts(s: GameState, p: Product) {
-  const n = ratingNow(s, p),
-    stars = (x: number) => 1 + 4 * logistic(x, 1, -0.4);
-  const terms: [key: "features" | "quality" | "bugs" | "support" | "outages", v: number][] = [
-    ["features", 0.35 * n.gap],
-    ["quality", 0.04 * (n.quality - 55)],
-    ["bugs", -0.12 * n.density],
-    ["support", -1.2 * n.waitPen],
-    ["outages", p.outageDays > 0 ? -1.5 : 0],
-  ];
-  const x = terms.reduce((a, [, v]) => a + v, 0);
-  return { now: n.r, n, parts: terms.map(([k, v]) => ({ k, stars: stars(x) - stars(x - v) })) };
-}
-/** support tickets per day: from users, more when buggy */
-export const ticketRate = (p: Product) => (p.users / 400) * (1 + p.bugs / 25);
-
-/** Seats in a typical business deal. */
-export const DEAL_SEATS = 25;
-/** [#360] A salesperson sells about 4.6 times their full pay a year in new contracts (Bridge Group 2026); full pay is
- * twice the fixed pay (the usual 50/50 split). */
-export const QUOTA_PAY = 4.6;
-export const salesQuota = (s: GameState) => QUOTA_PAY * 2 * 12 * marketPay(1, year(s));
-/** [#360] Seats businesses could take in this product's market, and the ones your own products there already have. */
-export function seatMarket(s: GameState, p: Product) {
-  const size = CATS[p.cat].M * indMarket(s, p) * hypeFactor(s, p.cat) * platformReach(p, yearFrac(s)).reach * DEAL_SEATS,
-    sold = s.products.reduce((a, x) => a + (x.cat === p.cat && (x.industry ?? "") === (p.industry ?? "") ? x.users : 0), 0);
-  return { size, sold, left: size > 0 ? clamp(1 - sold / size, 0, 1) : 0 };
-}
-/** [#360] How often sales close a business deal, against two small ones a month each: bigger contracts are fewer, up to a
- * salesperson's quota, and a market already sold to has fewer buyers left (Vidale & Wolfe 1957). */
-export function dealPace(s: GameState, p: Product): number {
-  if (!CATS[p.cat].b2b) return 1;
-  const contract = DEAL_SEATS * p.price * 0.8 * 12;
-  return Math.min(1, salesQuota(s) / (24 * Math.max(1, contract))) * seatMarket(s, p).left;
-}
-
-/** The price the market expects for this model and category. */
-export const refPrice = (p: Product) => MODELS[p.model].price * (CATS[p.cat].b2b && p.model !== "ads" ? 1.5 : 1) * indValue(p);
-export const priceEffect = (p: Product) =>
-  p.model === "ads"
-    ? 1
-    : clamp(Math.pow(refPrice(p) / Math.max(0.1, p.price), CATS[p.cat].b2b ? ELASTICITY.b2b : ELASTICITY.consumer), 0, 3) * canPay(p);
-/** [#77] Reservation prices: each buyer's most they'd pay is log-normal, median WTP_MED × the reference price, spread
- * WTP_SD (Jedidi & Zhang 2002). The share who can pay at your price, relative to the reference price, at most 1: a
- * premium costs a few buyers, a price far above any budget loses them all, so revenue (price × buyers) stays bounded. */
-export const WTP_MED = 3,
-  WTP_SD = 0.8;
-const wtpShare = (ratio: number) => 1 - normCdf(Math.log(Math.max(1e-9, ratio) / WTP_MED) / WTP_SD);
-export const canPay = (p: Product) => (p.model === "ads" ? 1 : Math.min(1, wtpShare(p.price / refPrice(p)) / wtpShare(1)));
-/** [#77] The highest price the engine accepts: far past where anyone buys. */
-export const maxPrice = (p: Product) => refPrice(p) * 1000;
-/** Ad load: charging more per user means more ads, and more churn, each extra ad hurting more than the last:
- * churn × e^(0.8·(rate/normal − 1)), capped at ×8 (Huang, Reiley & Riabov 2018: randomized ad load at Pandora,
- * listening falls with every added ad). Revenue over a user's stay ∝ rate ÷ churn peaks at rate = normal ÷ 0.8. */
-export const AD_K = 0.8;
-export const adChurn = (p: Product) => (p.model === "ads" ? clamp(Math.exp(AD_K * (p.price / refPrice(p) - 1)), 0.6, 8) : 1);
-/** The ad rate that earns the most from each user over their stay. */
-export const bestAdRate = (p: Product) => Math.round((refPrice(p) / AD_K) * 100) / 100;
 export const NAME_A = [
   "Nimbus",
   "Kite",

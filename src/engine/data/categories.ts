@@ -194,8 +194,6 @@ export const MODEL_HOW: Record<Model, { reach: number; how: string[]; good: stri
     bad: "Tiny revenue per user: you need a lot of them, and hosting grows with them.",
   },
 };
-/** [M54] constant-elasticity demand: conversion × (reference price ÷ price)^ε (Tellis 1988 meta-analysis, mean ε ≈ 1.8). */
-export const ELASTICITY = { b2b: 1.1, consumer: 1.8 };
 export const MODELS: Record<Model, { l: string; price: number; conv: number; note: string }> = {
   sub: { l: "Subscription", price: 19, conv: 0.05, note: "Monthly fee from every paying user." },
   freemium: { l: "Freemium", price: 9, conv: 0.03, note: "Free for most, a few upgrade." },

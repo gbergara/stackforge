@@ -121,7 +121,7 @@ pub fn migration(s: &mut GameState, product: usize) {
 const NOTICE: f64 = 90.0;
 
 /// Person-days to move a part of the stack, and to test it.
-fn effort(p: &Product, group: &str) -> (f64, f64) {
+pub fn effort(p: &Product, group: &str) -> (f64, f64) {
     let shipped = p.features.iter().filter(|f| f.status == "done").count() as f64;
     // [#102] hosting is a rehost, the cheapest migration: copy the files and the database, point the domain, test
     if group == "host" {
@@ -136,6 +136,23 @@ fn effort(p: &Product, group: &str) -> (f64, f64) {
     let main = round((4.0 + 1.6 * shipped) * weight * 2.0) / 2.0;
     (main, (round(main * 0.3 * 2.0) / 2.0).max(1.5))
 }
+/// What a part of a product could move to this year.
+pub fn options<'a>(
+    s: &GameState,
+    p: &'a Product,
+    group: &'a str,
+) -> impl Iterator<Item = &'static StackOption> + 'a {
+    let y = s.year();
+    let now = p.stack.part(group).filter(|v| *v != "none");
+    let all = tables().stacks.iter().filter(move |o| o.g == group);
+    all.filter(move |o| o.yr <= y && o.v != "none" && now.is_some_and(|now| now != o.v))
+}
+/// The code quality a product would have with one part swapped.
+pub fn quality_with(p: &Product, group: &str, to: &str) -> f64 {
+    let mut stack = p.stack.clone();
+    stack.set(group, to);
+    stack.quality()
+}
 /// Starts moving a part of a product to something else.
 pub fn migrate(s: &mut GameState, id: &str, group: &str, to: &str) -> Reply {
     let i = s.products.iter().position(|p| p.id == id)?;
@@ -148,10 +165,7 @@ pub fn migrate(s: &mut GameState, id: &str, group: &str, to: &str) -> Reply {
             &[name, ("g", m.g.as_str().into()), ("short", short.into())],
         ));
     }
-    let now = p.stack.part(group).filter(|v| *v != "none");
-    let free =
-        |o: &&StackOption| o.yr <= s.year() && o.v != "none" && now.is_some_and(|now| now != o.v);
-    let Some(o) = tables().stack(group, Some(to)).filter(free) else {
+    let Some(o) = options(s, p, group).find(|o| o.v == to) else {
         return Some(msg("That technology isn't available.", &[]));
     };
     // [M121] a target you studied takes a quarter less

@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { deserialize, serialize, type GameState, type Person } from "../engine";
 import { person } from "../engine/core";
 import { confidence, launchAdvice } from "../engine/productAdvice";
-import { fitOf } from "../engine/discovery";
+import { ask } from "../engine/ask";
 import { setLang } from "../i18n";
 import { linkOf } from "./links";
 import { Inbox } from "./screens/Inbox";
@@ -36,7 +36,8 @@ function setup() {
     tick(s);
   };
   const finishUsefulFeature = () => {
-    const feature = p.features.find((f) => f.status === "todo" && fitOf(p, f) > 0);
+    const fits = ask<number[]>(s, { q: "fits", id: p.id });
+    const feature = p.features.find((f, i) => f.status === "todo" && fits[i] > 0);
     if (!feature) throw new Error("Missing useful backlog feature");
     act(s, { t: "pickFeature", id: p.id, feature: feature.id });
     finish();

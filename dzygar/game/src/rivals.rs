@@ -2,6 +2,8 @@
 //! (`rivalsMonth` in `src/engine/rivals.ts`, `foundersMonth` in `src/engine/founders.ts`).
 use serde_json::json;
 
+use serde::Serialize;
+
 use crate::crew::department;
 use crate::feed::{Value, feed, msg};
 use crate::founders::founder;
@@ -57,6 +59,27 @@ pub fn pulls(s: &GameState, c: &Category) -> Vec<(String, f64)> {
         )
     });
     ours.chain(theirs).collect()
+}
+/// Someone in a market: how attractive they are, and their part of it.
+#[derive(Serialize)]
+pub struct Rated {
+    id: String,
+    mine: bool,
+    a: f64,
+    share: f64,
+}
+pub fn rated(s: &GameState, c: &Category) -> Vec<Rated> {
+    let all = pulls(s, c);
+    let total = all.iter().fold(0.0, |a, x| a + x.1);
+    let total = if total == 0.0 { 1.0 } else { total };
+    let mine = |id: &str| s.products.iter().any(|p| p.id == id);
+    let all = all.into_iter().map(|(id, a)| Rated {
+        mine: mine(&id),
+        share: a / total,
+        a,
+        id,
+    });
+    all.collect()
 }
 fn rivals_in(s: &GameState, cat: &str) -> Vec<usize> {
     let all = s.rivals.iter().flatten().enumerate();
@@ -287,8 +310,15 @@ pub struct Opening {
     /// how much bigger the market is in two years
     pub momentum: f64,
     pub model: &'static str,
+    /// everyone interested today, how many compete for them (a guess before you see them), and the part a good newcomer
+    /// would take, with its users
+    pub size: f64,
+    pub rivals: usize,
+    pub guessed: bool,
+    pub share: f64,
+    pub users: f64,
 }
-/// Every market open today, the best first (`opportunities` in `src/engine/rivals.ts`).
+/// Every market open today, the best first.
 pub fn openings(s: &GameState) -> Vec<Opening> {
     let (now, year) = (years(s), s.year());
     let look = |c: &'static Category| {
@@ -298,8 +328,8 @@ pub fn openings(s: &GameState) -> Vec<Opening> {
         let known: Vec<_> = rivals
             .filter(|x| x.cat == c.id && x.gone.is_none())
             .collect();
+        let guess = round(1.0 + ((now - c.from) / 3.0) * h).clamp(1.0, 5.0);
         let theirs = if known.is_empty() {
-            let guess = round(1.0 + ((now - c.from) / 3.0) * h).clamp(1.0, 5.0);
             guess * attraction(3.7, 1.0, c.b2b, false, 1.2)
         } else {
             known.iter().fold(0.0, |a, x| {
@@ -332,9 +362,20 @@ pub fn openings(s: &GameState) -> Vec<Opening> {
         let best = all.reduce(|a, b| if b.1 > a.1 { b } else { a });
         let (model, each) = best.unwrap_or(("sub", 0.0));
         let share = mine / (mine + theirs);
+        let size = c.size * h;
+        let users = size * share * 0.5;
         Opening {
             cat: c,
-            rev: c.size * h * share * 0.5 * each,
+            size,
+            guessed: known.is_empty(),
+            rivals: if known.is_empty() {
+                guess as usize
+            } else {
+                known.len()
+            },
+            share,
+            users,
+            rev: users * each,
             momentum,
             model,
         }

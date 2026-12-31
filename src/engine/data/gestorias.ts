@@ -38,8 +38,6 @@ export const FIRM_KINDS: FirmKind[] = perLang(() => [
     note: tr("An online accountant: upload your invoices, they file everything. Cheap, but you do the sorting."),
   },
 ]);
-/** fee per job, € of 1998 in Spain: periodic return, yearly return, registering a company */
-export const GEST_FEE = { p: { sole: 45, co: 110 }, y: { sole: 60, co: 320 }, reg: 250 };
 
 type MD = [number, number]; // month, day
 export interface Filing {

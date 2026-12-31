@@ -1,10 +1,12 @@
 //! The market a product sells in: fashion, rivals, devices, rules and price (`products.ts`, `rivals.ts`,
 //! `platforms.ts`, `industry.ts`, `eras.ts`, `hosting.ts` in `src/engine`).
+use serde::Serialize;
+
 use crate::founders::founder;
 use crate::js::{exp, pow, round};
 use crate::json::Num;
 use crate::money::demand;
-use crate::state::{GameState, Product, Rival};
+use crate::state::{GameState, Product, ProductStack, Rival};
 use crate::tables::{Category, Industry, Rule, interp, tables};
 
 /// Price elasticity of demand for businesses and for consumers.
@@ -120,6 +122,9 @@ pub fn hype_at(c: &Category, t: f64) -> f64 {
 pub struct Reach {
     pub reach: f64,
     pub mobile: f64,
+    pub desktop: f64,
+    /// people on phones it reaches
+    pub phone: f64,
 }
 pub fn devices(p: &Product, y: f64) -> Reach {
     let t = &tables().devices;
@@ -139,9 +144,6 @@ pub fn devices(p: &Product, y: f64) -> Reach {
         )
     };
     let c = p.category();
-    if c.b2b || c.id == "game" {
-        return Reach { reach: 1.0, mobile };
-    }
     let web = p
         .stack
         .part("frontend")
@@ -156,47 +158,71 @@ pub fn devices(p: &Product, y: f64) -> Reach {
     };
     // people spend little of their phone time in the browser
     let phone = native.min(1.0).max(if web { 0.14 } else { 0.0 });
+    let all = c.b2b || c.id == "game";
+    let reach = (desktop * if desk { 1.0 } else { 0.0 } + mobile * phone).min(1.0);
     Reach {
-        reach: (desktop * if desk { 1.0 } else { 0.0 } + mobile * phone).min(1.0),
+        reach: if all { 1.0 } else { reach },
         mobile,
+        desktop,
+        phone,
     }
 }
 
+/// The wave a product built on this rides: how much faster people join, and what it adds to investors' interest.
+#[derive(Serialize)]
+pub struct Era {
+    label: &'static str,
+    adoption: f64,
+    platform: f64,
+}
+pub fn era(s: &GameState, on: &ProductStack) -> Era {
+    let (label, platform) = wave(s, on);
+    Era {
+        label,
+        adoption: spread(s, on),
+        platform,
+    }
+}
 /// How fast new things spread that year, for what the product is built on.
-pub fn spread(s: &GameState, p: &Product) -> f64 {
+pub fn spread(s: &GameState, on: &ProductStack) -> f64 {
     let y = s.year() as i64;
-    let web = matches!(p.stack.part("client"), None | Some("" | "none"));
+    let web = matches!(on.part("client"), None | Some("" | "none"));
     let bubble = web && (1999..=2002).contains(&y);
     let cycle = if bubble || y == 2008 || y == 2009 {
         demand(y as f64)
     } else {
         1.0
     };
-    cycle * platform(s, p)
+    cycle * wave(s, on).1
 }
-/// How much the wave of the platform it's built on adds: the cloud, phones, AI.
-pub fn platform(s: &GameState, p: &Product) -> f64 {
-    let Some(date) = s.date() else { return 1.0 };
+/// The wave of the platform it's built on (the cloud, phones, AI), the strongest one, and how much it adds.
+pub fn wave(s: &GameState, on: &ProductStack) -> (&'static str, f64) {
+    let mut platform = ("Industry demand", 1.0f64);
+    let Some(date) = s.date() else {
+        return platform;
+    };
     let (y, m, d) = date.parts();
     let date = y * 10_000 + m * 100 + d;
-    let part = |g| p.stack.part(g).unwrap_or_default();
+    let part = |g| on.part(g).unwrap_or_default();
     let web = matches!(part("client"), "" | "none");
-    let mut platform = 1.0f64;
-    let mut consider = |cat: &str| {
+    let mut consider = |cat: &str, name: &'static str| {
         let [high, peak, width, ..] = category(cat).hype;
         let wave = (-pow(s.year_frac() - peak, 2.0) / (2.0 * width * width)).exp();
-        platform = platform.max(1.0 + (high / 100.0) * wave);
+        let adds = 1.0 + (high / 100.0) * wave;
+        if adds > platform.1 {
+            platform = (name, adds);
+        }
     };
     if date >= 20_060_824 && matches!(part("host"), "cloud" | "serverless") {
-        consider("saas");
+        consider("saas", "Cloud");
     }
     let iphone = (20_070_629..20_080_710).contains(&date);
     let on_phones = iphone && web && matches!(part("frontend"), "ssr" | "jquery");
     if on_phones || (date >= 20_080_710 && PHONES.contains(&part("client"))) {
-        consider("mobile");
+        consider("mobile", "Mobile");
     }
     if date >= 20_221_130 && part("backend") == "fastapi" {
-        consider("ai");
+        consider("ai", "AI");
     }
     platform
 }

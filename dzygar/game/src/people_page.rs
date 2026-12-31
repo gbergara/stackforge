@@ -18,6 +18,7 @@ use crate::hr::{capacity, coverage, keeps};
 use crate::js::{euros, exp, pow, round};
 use crate::json::Json;
 use crate::learn::learning_speed;
+use crate::managers::back_office_lead;
 use crate::morale;
 use crate::payreview::percentile;
 use crate::severance::{Severance, explain};
@@ -589,6 +590,8 @@ pub struct BackOffice {
     cover: f64,
     /// how far off finance is about a price
     error: f64,
+    /// who leads People and Finance
+    leads: (Option<String>, Option<String>),
 }
 pub fn back_office(s: &GameState) -> BackOffice {
     let finance = desk(s, "finance");
@@ -614,6 +617,10 @@ pub fn back_office(s: &GameState) -> BackOffice {
         hr: coverage(s),
         keeps: keeps(s),
         error: estimate_error(finance.best),
+        leads: (
+            back_office_lead(s, "people").map(|p| p.id.clone()),
+            back_office_lead(s, "finance").map(|p| p.id.clone()),
+        ),
         people: desk(s, "people"),
         legal: desk(s, "legal"),
         finance,

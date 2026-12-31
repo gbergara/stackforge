@@ -2,10 +2,7 @@
 // the player controls. Safe defaults: only polite reminders (after 7 days, minimum €100) are automatic; formal demands,
 // court/agency escalation and write-off timing are opt-in. Every action records who did it and its outcome in the
 // customer's timeline (#271).
-import type { GameState, Person } from "./types";
-import { seatHolder, seatOf } from "./exec";
-import { roleOf } from "./data/people";
-import type { CollectionActor } from "./collections";
+import type { GameState } from "./types";
 
 export interface CollectionsPolicy {
   /** default true: automatic reminders when a finance/legal person exists; false leaves everything to the player */
@@ -44,50 +41,5 @@ export function collectionsPolicy(s: GameState): Required<CollectionsPolicy> {
     escalateTo: raw.escalateTo === "court" ? "court" : "agency",
     minAmount: Math.max(0, Math.min(1_000_000, Math.round(Number.isFinite(raw.minAmount) ? raw.minAmount : 100))),
     writeOffAfter: raw.writeOffAfter <= 0 ? 0 : clampInt(raw.writeOffAfter, 30, 730),
-  };
-}
-
-export interface CollectionsActor {
-  p: Person;
-  /** seat/role label stored in the event (job titles stay English) */
-  role: string;
-  ctx: CollectionActor;
-}
-const working = (p: Person) => !p.notice;
-const actor = (s: GameState, p: Person, fallback: string): CollectionsActor => {
-  const role = seatOf(p, s) ?? roleOf(p.role).l ?? fallback;
-  return {
-    p,
-    role,
-    ctx: { by: p.id, byName: p.name, byRole: role, auto: true },
-  };
-};
-/** Who chases invoices: the CFO/Finance seat holder, else the best finance-department person. */
-export function financeCollectionsActor(s: GameState): CollectionsActor | null {
-  const h = seatHolder(s, "finance");
-  if (h.who && working(h.who)) return actor(s, h.who, "CFO");
-  const f = s.people
-    .filter((p) => roleOf(p.role).d === "finance" && !p.notice)
-    .sort((a, b) => b.level - a.level || (b.lead ?? 0) - (a.lead ?? 0) || b.sk[3] - a.sk[3])[0];
-  return f ? actor(s, f, "Finance team") : null;
-}
-/** Legal counsel handles formal demands and court/agency steps when present. */
-export function legalCollectionsActor(s: GameState): CollectionsActor | null {
-  const h = seatHolder(s, "legal");
-  if (h.who && working(h.who)) return actor(s, h.who, "General Counsel");
-  const l = s.people
-    .filter((p) => roleOf(p.role).d === "legal" && !p.notice)
-    .sort((a, b) => b.level - a.level || (b.lead ?? 0) - (a.lead ?? 0) || b.sk[3] - a.sk[3])[0];
-  return l ? actor(s, l, "Legal counsel") : null;
-}
-/** Who the Finance/Legal team will say did the chase. */
-export function collectionsActors(s: GameState) {
-  const fin = financeCollectionsActor(s),
-    leg = legalCollectionsActor(s);
-  return {
-    fin,
-    leg,
-    reminder: fin ?? leg,
-    escalation: leg ?? fin,
   };
 }

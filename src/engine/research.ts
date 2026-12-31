@@ -7,9 +7,8 @@ import { feedMsg, listMsg, renderMessage, sentencesMsg, type FeedMessage } from 
 //  - payoff: a researched technology ships with 15% fewer latent defects (a playbook); an unresearched one in its
 //    first three years ships with 25% more (bleeding edge: Rogers 1962, innovators pay for early adoption).
 import type { GameState } from "./types";
-import { yearFrac } from "./core";
+import { ask } from "./ask";
 import { STACKS, type StackGroup, type StackOption } from "./data/tech";
-import { roleOf } from "./data/people";
 import { CATS } from "./data/categories";
 
 export const ERAS: [string, number][] = [
@@ -79,29 +78,11 @@ export function purposeMsg(t: Tech): FeedMessage {
 export const purposeOf = (t: Tech) => renderMessage(purposeMsg(t));
 export const techOf = (id: string) => TECHS.find((t) => t.id === id);
 export const isDone = (s: GameState, id: string) => !!s.research?.done.includes(id);
-export const canResearch = (s: GameState, t: Tech) => t.o.yr <= Math.floor(yearFrac(s)) && !isDone(s, t.id);
-export const researchers = (s: GameState) => s.people.filter((p) => (p.rd && roleOf(p.role).d === "eng") || (p.rd && p.founder));
-export const rdRate = (s: GameState) => researchers(s).reduce((a, p) => a + 1.5 * Math.pow(p.sk[0] / 100, 2) * (p.hours > 0 ? 1 : 0.85), 0);
-
-/** [M121] How much a technology matters to you now: products use it (most), it's bleeding edge under them, a product
- *  type needs it, work already started; cheaper and newer first among the rest. Higher = sooner. */
-export function rdScore(s: GameState, t: Tech): number {
-  const inUse = s.products.filter((p) => p.stack[t.g] === t.o.v).length;
-  const fresh = yearFrac(s) - t.o.yr < 3;
-  const needed = (Object.values(CATS) as (typeof CATS)[keyof typeof CATS][]).some(
-    (c) => c.need?.group === t.g && c.need.any.includes(t.o.v),
-  );
-  return (
-    inUse * 100 + (inUse && fresh ? 50 : 0) + (needed ? 20 : 0) + ((s.research?.prog[t.id] ?? 0) > 0 ? 30 : 0) + t.o.yr / 100 - t.cost / 10
-  );
-}
-/** Technologies you can research now, best first. */
-export const rdCandidates = (s: GameState) => TECHS.filter((t) => canResearch(s, t)).sort((a, b) => rdScore(s, b) - rdScore(s, a));
-/** Points a day the whole company puts into research (full-time researchers plus innovation time). */
-export const rdRateAll = (s: GameState) =>
-  rdRate(s) +
-  (s.research?.time
-    ? s.people
-        .filter((p) => !p.rd && (p.founder || roleOf(p.role).d === "eng"))
-        .reduce((a, p) => a + 1.5 * Math.pow(p.sk[0] / 100, 2) * (s.research!.time ?? 0) * (p.hours > 0 ? 1 : 0.85), 0)
-    : 0);
+export const research = (s: GameState) =>
+  ask<{
+    /** what can be studied today, the most useful first */
+    ready: string[];
+    /** who studies full time, and the points a day everyone's study would bring */
+    who: string[];
+    rate: number;
+  }>(s, { q: "research" });

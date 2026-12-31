@@ -45,7 +45,6 @@ export const roleLabel = (x: { role?: string; lvl?: number; track?: number }) =>
   x.track != null ? (x.role ?? "") : `${LV[x.lvl ?? 1]} ${x.role ?? "developer"}`;
 import { core, titleOf } from "../../engine/people";
 import { seatOf } from "../../engine/exec";
-import { demand } from "../../engine/macro";
 import { dispatch } from "../store";
 import { ClientPolicyCard } from "../ClientPolicy";
 import { TeamPicker } from "../TeamPicker";
@@ -751,7 +750,7 @@ export function JobsForYou({ s }: { s: GameState }) {
         {tr(
           "Companies hiring someone like you. The economy matters: demand is ×{{v0}} this year. Your skill {{v1}}, reputation {{v2}}.{{v3}}",
           {
-            v0: demand(s).toFixed(2),
+            v0: clientWork(s).demand.toFixed(2),
             v1: Math.round(me),
             v2: Math.round(s.rep),
             v3: s.employment

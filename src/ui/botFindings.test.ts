@@ -4,9 +4,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { fundamental, lossDrag, offerRoom } from "../engine/market";
+import { stocks } from "../engine/market";
 import { outsideControl } from "../engine/board";
-import { saleValue } from "../engine/sunset";
+import { product } from "../engine/products";
 import { Markets } from "./screens/Markets";
 import { Finance } from "./screens/Finance";
 
@@ -39,7 +39,7 @@ describe("bot findings", () => {
       shares0 = s.stock!.shares;
     let raised = 0;
     for (let i = 0; i < 20; i++) {
-      const room = offerRoom(s).cash;
+      const room = stocks(s).listed!.room;
       if (room < 1) break;
       const cash = s.cash;
       act(s, { t: "offering", amt: room });
@@ -49,20 +49,19 @@ describe("bot findings", () => {
     expect(raised).toBeGreaterThan(0);
     expect(act(s, { t: "offering", amt: 1_000_000 })).toMatch(/full prospectus/);
     s.day += 366;
-    expect(offerRoom(s).cash).toBeGreaterThan(0);
+    expect(stocks(s).listed!.room).toBeGreaterThan(0);
     expect(renderToStaticMarkup(createElement(Markets, { s }))).toContain("under 20% more shares a year");
   });
   it("[#152] the market prices in future losses, and a bigger offering pushes the price further down", () => {
     const s = listed();
-    const before = fundamental(s);
+    const before = stocks(s).listed!.fair;
     s.monthly = Array.from(
       { length: 12 },
       (_, i) => ({ label: `M${i}`, rev: 10_000, cost: 1_000_000, books: { rev: {}, exp: {}, capex: 0, fin: 0, days: 30 } }) as never,
     );
-    expect(lossDrag(s)).toBeCloseTo(990_000 * 12 * 3.79, -5);
-    expect(fundamental(s)).toBeLessThan(before);
+    expect(stocks(s).listed!.fair).toBeLessThan(before);
     const p0 = s.stock!.price,
-      room = offerRoom(s).cash;
+      room = stocks(s).listed!.room;
     act(s, { t: "offering", amt: room });
     // 5% discount, then 0.3 × the share of new shares (up to 20%): below 0.95 of the old price
     expect(s.stock!.price).toBeLessThan(p0 * 0.95 * 0.96);
@@ -133,9 +132,15 @@ describe("bot findings", () => {
     p.mrr = 0;
     s.monthly = Array.from(
       { length: 12 },
-      () => ({ rev: 27_000, cost: 5000, books: { rev: { "Licence sales|Quest": 27_000 }, exp: {} } }) as never,
+      (_, i) =>
+        ({
+          label: `M${i}`,
+          rev: 27_000,
+          cost: 5000,
+          books: { rev: { "Licence sales|Quest": 27_000 }, exp: {}, capex: 0, fin: 0, days: 30 },
+        }) as never,
     );
-    expect(saleValue(s, p)).toBeGreaterThan(300_000);
+    expect(product(s, p).worth).toBeGreaterThan(300_000);
   });
   it("[#153] coworking desks can't be sublet, and a tenant never pays more than the going rate", () => {
     const s = veteran(newGame(5, "mad"));

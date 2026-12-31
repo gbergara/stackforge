@@ -72,7 +72,7 @@ import * as permits from "../src/engine/data/permits";
 import { FILING } from "../src/engine/data/gestorias";
 import { firmLang } from "../src/engine/data/localFirms";
 import { STRICT } from "../src/engine/employment";
-import { ONLINE } from "../src/engine/gestoria";
+import { ONLINE } from "../src/engine/data/onlineAccountants";
 import { EXCHANGES } from "../src/engine/market";
 import { GENERIC, REG } from "../src/engine/registry";
 import { holidayList } from "../src/engine/holidays";

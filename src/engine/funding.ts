@@ -42,6 +42,8 @@ export const multiple = (s: GameState) => MULT[clamp(year(s), 1998, 2025)];
 export interface Funding {
   /** how easy money is this year, 1 being 2018 */
   climate: number;
+  /** what the strongest wave your live products ride adds to it */
+  interest: number;
   mood: string;
   multiple: number;
   /** what investors would say the company is worth today */

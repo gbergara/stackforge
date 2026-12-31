@@ -3,7 +3,7 @@
 import { lifeTick, newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
 
-import { ensureMarket, portValue } from "./market";
+import { stocks } from "./market";
 
 const debtor = () => {
   const s = newGame(1, "mad");
@@ -17,13 +17,13 @@ const debtor = () => {
 describe("[#194] personal insolvency", () => {
   it("sells only as much of your investments as the debt needs (LEC art. 584), and clears it", () => {
     const s = debtor();
-    ensureMarket(s);
+    s.mkt = stocks(s).markets;
     s.port = { nasdaq: { units: 50000 / s.mkt!.lvl.nasdaq, cost: 50000 } };
     lifeTick(s);
     expect(s.pdebt).toBeUndefined();
     expect(s.savings).toBeGreaterThanOrEqual(0);
     expect(s.savings).toBeLessThan(2000); // a margin for fees, not the whole fund
-    expect(portValue(s)).toBeGreaterThan(27000);
+    expect(stocks(s).funds).toBeGreaterThan(27000);
   });
   it("with nothing to sell, a plan; then 30 days below zero revokes it and the debt comes back", () => {
     const s = debtor();

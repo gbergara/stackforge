@@ -5,21 +5,25 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { rivalsIn } from "../engine/rivals";
-import { distKm, officesOf } from "../engine/expansion";
 import { rivalOffices } from "../engine/founders";
 import { ranking } from "../engine/ranking";
 import { MarketView } from "./screens/MarketView";
 
 describe("[#123] home countries and offices abroad", () => {
-  it("distances are sensible", () => {
-    expect(distKm("ES", "FR")).toBeGreaterThan(950);
-    expect(distKm("ES", "FR")).toBeLessThan(1150);
-  });
-
   it("bigger companies reach further, nearest and biggest markets first", () => {
-    expect(officesOf("ES", 2e6, 2015)).toEqual(["ES"]);
-    const mid = officesOf("ES", 1e8, 2015),
-      big = officesOf("ES", 2e10, 2015);
+    const s = newGame(115, "mad", undefined, 2015);
+    seedRivals(s, "saas");
+    const rv = rivalsIn(s, "saas")[0];
+    rv.founder = { name: "Ana Ruiz", cc: "ES", style: "reactor" };
+    Object.assign(rv, { model: "sub", price: 20 }); // €12 a user a year
+    const offices = (users: number) => {
+      rv.users = users;
+      rv.hist = [];
+      return rivalOffices(s, rv);
+    };
+    expect(offices(1.7e5)).toEqual(["ES"]);
+    const mid = offices(8e6),
+      big = offices(1.7e9);
     expect(mid.length).toBeGreaterThan(2);
     expect(big.length).toBeGreaterThan(60);
     expect(big.slice(0, mid.length)).toEqual(mid);

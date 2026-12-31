@@ -1,6 +1,8 @@
 //! Stock markets, and the company's own shares once it's listed (`marketDay` in `src/engine/market.ts`).
 use core::f64::consts::PI;
 
+use serde::Serialize;
+
 use crate::actions::Reply;
 use crate::board::at_listing;
 use crate::closing::{before_tax, recurring};
@@ -455,6 +457,61 @@ pub fn buy_back(s: &mut GameState, amount: f64) -> Reply {
         &[("v0", grouped(n).into()), ("v1", own_part(mine(s)).into())],
     ))
 }
+/// New shares you can still sell this year without a full prospectus, under 20% of those listed (Regulation (EU)
+/// 2017/1129), and the most they'd raise.
+fn room(k: &StockState, day: f64) -> f64 {
+    let recent = k.issued.iter().flatten().filter(|x| *x[0] > day - 365.0);
+    let used = recent.fold(0.0, |a, x| a + *x[1]);
+    let shares = (0.2 * (*k.shares - used) - used).floor().max(0.0);
+    round((shares * *k.price * 0.95).min(*k.price * *k.shares * 0.25))
+}
+/// What the Markets screen shows.
+#[derive(Serialize)]
+pub struct Page {
+    /// the indices, as they stand even if nobody has looked before
+    markets: MarketState,
+    /// where the company lists if you don't choose
+    home: &'static str,
+    /// your own index funds
+    funds: f64,
+    lockup: f64,
+    listed: Option<Listed>,
+}
+#[derive(Serialize)]
+struct Listed {
+    /// everything the shares are worth, your part, what one should be worth, and what new ones could raise
+    cap: f64,
+    mine: f64,
+    fair: f64,
+    room: f64,
+}
+pub fn page(s: &GameState) -> Page {
+    let mut markets = match (&s.mkt, s.date()) {
+        (Some(m), _) => m.clone(),
+        (None, Some(date)) => open(s, date),
+        _ => MarketState::default(),
+    };
+    let held = s.port.iter().flatten();
+    let funds = held.fold(0.0, |a, (id, x)| {
+        a + *x.units * **line(&mut markets.lvl, &mut markets.hist, id).0
+    });
+    let listed = s.stock.as_ref().map(|k| {
+        let cap = *k.price * *k.shares;
+        Listed {
+            cap,
+            mine: cap * mine(s) / 100.0,
+            fair: fundamental(s, *k.shares),
+            room: room(k, *s.day),
+        }
+    });
+    Page {
+        home: home_exchange(s.head_country(), s.year()),
+        funds,
+        lockup: LOCKUP,
+        listed,
+        markets,
+    }
+}
 /// Sells new shares, up to 20% more a year.
 pub fn offering(s: &mut GameState, amount: f64) -> Reply {
     let day = *s.day;
@@ -462,11 +519,7 @@ pub fn offering(s: &mut GameState, amount: f64) -> Reply {
         return say("Your company isn't listed.");
     };
     let recent = |x: &[Num; 2]| *x[0] > day - 365.0;
-    let used = k.issued.iter().flatten().filter(|x| recent(x));
-    let used = used.fold(0.0, |a, x| a + *x[1]);
-    let room = (0.2 * (*k.shares - used) - used).floor().max(0.0);
-    let worth = *k.price * *k.shares;
-    let most = round((room * *k.price * 0.95).min(worth * 0.25));
+    let most = room(k, day);
     if most < 1.0 {
         return say(
             "You've issued 20% more shares in the last 12 months: more would need a full prospectus. Wait a while.",

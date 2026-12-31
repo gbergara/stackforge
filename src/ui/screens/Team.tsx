@@ -26,7 +26,8 @@ import { openDeep } from "../kit";
 import { TeamPicker } from "../TeamPicker";
 import { internLaw, internMaxDays, internMonths } from "../../engine/data/internLaw";
 import { Orgs, OrgChart, OrgHow, LeadSuggestions } from "./Orgs";
-import { isCLevel, seatOf, deptBoost, jobGoal, staleJobs } from "../../engine/exec";
+import { seatLift } from "../../engine/seatStatus";
+import { isCLevel, seatOf, jobGoal, staleJobs } from "../../engine/exec";
 import { replacementOf, toReplace, type ExitRec } from "../../engine/exits";
 import { Leavers } from "./Leavers";
 import { useDeepTab, Kpi } from "../kit";
@@ -59,7 +60,6 @@ import { ToolOptions } from "../ToolOptions";
 import { ROLE_OPTIONS } from "../../engine/hiring";
 import { candidate, hiring, terms } from "../../engine/jobMarket";
 import { mgrTitle, paces, personCard, postTitle, workPlace, nextRound, promoRounds, staffRow } from "../../engine/people";
-import { backOfficeLead } from "../../engine/leadership";
 import { manualProducts } from "../../engine/orgs";
 import { person } from "../../engine/core";
 import { isTeamManager, otherManagers, teamAsks, teamForRole, teamNeeds, teamPage, teamState } from "../../engine/teamPage";
@@ -791,7 +791,7 @@ function LeadershipGroup({ s }: { s: GameState }) {
                 {titleOf(p)} · {p.activities[0] ? activityLabel(p.activities[0]) : tr("leading")}
                 {!topRole(p.role)
                   ? tr(" · +{{v0}}% for their department", {
-                      v0: ((deptBoost(s, s.people.find((x) => !isCLevel(x) && !x.founder && x.role === p.role) ?? p) - 1) * 100).toFixed(1),
+                      v0: seatLift(s, p).toFixed(1),
                     })
                   : ""}
               </div>
@@ -848,12 +848,12 @@ function Teams({ s }: { s: GameState }) {
                   [
                     "retention",
                     tr("Resignations and outside offers (counter, promote or let go)"),
-                    !leads.length && !backOfficeLead(s, "people"),
+                    !leads.length && !backOffice(s).leads[0],
                   ],
                   [
                     "probation",
                     tr("Probation reviews (confirm unless they did no work, are in the bottom 10%, or are overpaid for poor output)"),
-                    !leads.length && !backOfficeLead(s, "people"),
+                    !leads.length && !backOffice(s).leads[0],
                   ],
                   [
                     "hiring",
@@ -863,7 +863,7 @@ function Teams({ s }: { s: GameState }) {
                     !leads.length,
                   ],
                   ["budget", tr("Budget: yearly plan and monthly revisions (Finance lead or senior accountant)"), !budgetPage(s)?.lead],
-                  ["payreview", tr("Annual pay review (People team lead)"), !backOfficeLead(s, "people")],
+                  ["payreview", tr("Annual pay review (People team lead)"), !backOffice(s).leads[0]],
                   [
                     "rebalance",
                     tr("Move people between teams (a Manager or Director)"),

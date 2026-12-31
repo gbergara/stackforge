@@ -1,7 +1,7 @@
 // [#33] Choosing the industry a business product is built for, and what that means for it.
 import type { GameState, Product } from "../engine";
 import { INDUSTRIES, INDUSTRY, type IndustryId } from "../engine/data/industries";
-import { missingRules } from "../engine/industry";
+import { product } from "../engine/products";
 import { tr } from "../i18n/core";
 import { dispatch } from "./store";
 
@@ -34,13 +34,13 @@ export function IndustryPick({ id, value, onChange }: { id: string; value: Indus
 }
 
 export function IndustryLine({ s, p }: { s: GameState; p: Product }) {
-  const miss = missingRules(s, p);
+  const miss = product(s, p).missing;
   return (
     <div className="stack small" style={{ gap: 4, marginTop: 4 }}>
       <IndustryPick id={`ind-${p.id}`} value={p.industry ?? ""} onChange={(v) => dispatch({ t: "industry", id: p.id, industry: v })} />
       {miss.length > 0 && (
         <span className="bad">
-          {tr("It can't win customers there until it ships: {{list}} (Backlog).", { list: miss.map((r) => tr(r.f!)).join(", ") })}
+          {tr("It can't win customers there until it ships: {{list}} (Backlog).", { list: miss.map((f) => tr(f)).join(", ") })}
         </span>
       )}
     </div>

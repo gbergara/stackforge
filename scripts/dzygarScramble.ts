@@ -23,7 +23,7 @@ import { STACKS, TECH, type StackGroup } from "../src/engine/data/tech";
 import { BANKS } from "../src/engine/data/banks";
 import { FILING, filingOf } from "../src/engine/data/gestorias";
 import { NEWS } from "../src/engine/macro";
-import { ensureMarket } from "../src/engine/market";
+import { stocks } from "../src/engine/market";
 import { TECHS } from "../src/engine/research";
 import { Rng } from "../src/engine/rng";
 import type { Property } from "../src/engine/property";
@@ -1458,7 +1458,7 @@ export function scrambleOwned(s: GameState, seed: number, step: number) {
     if (r.chance(0.6)) for (let k = seed; ; k++) if (new Rng(k).next() < 0.012) return void (s.rng = [...new Rng(k).s] as GameState["rng"]);
   }
   if (step === 52) {
-    if (r.chance(0.8)) ensureMarket(s);
+    if (r.chance(0.8)) s.mkt = stocks(s).markets;
     else s.mkt = undefined;
     s.day += r.pick([0, 1, 1, 2, 3, 40]);
     if (r.chance(0.1)) to(12, r.int(28, 31));

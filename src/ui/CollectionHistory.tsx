@@ -1,8 +1,9 @@
 // [#278/#271] Collection policy controls and the actor/outcome timeline for overdue invoices.
 import { fmt$, shortDate, type GameState } from "../engine";
 import type { CollectionEvent } from "../engine/types";
-import { collectionsActors, collectionsPolicy } from "../engine/collectionsPolicy";
-import { canChase } from "../engine/collections";
+import { person } from "../engine/core";
+import { collectionsPolicy } from "../engine/collectionsPolicy";
+import { canChase, collecting } from "../engine/collections";
 import { tr, tx } from "../i18n";
 import { Pill } from "./kit";
 import { dispatch } from "./store";
@@ -84,9 +85,9 @@ export function CollectionTimeline({ s, events, limit = 8 }: { s: GameState; eve
 /** One-line summary used in Finance → Overview and the policy card. */
 export function collectionsPolicyLine(s: GameState): string {
   const p = collectionsPolicy(s),
-    a = collectionsActors(s),
-    people = [a.fin, a.leg].filter(Boolean);
-  const who = [...new Map(people.map((x) => [x!.p.id, x!])).values()].map((x) => `${tx(x.p.name)} (${tx(x.role)})`).join(" · ");
+    { reminder, escalation } = collecting(s),
+    people = [...new Map([reminder, escalation].filter((x) => x != null))];
+  const who = people.map(([id, role]) => `${tx(person(s, id)?.name)} (${tx(role)})`).join(" · ");
   if (!p.enabled)
     return people.length
       ? tr("Automatic chasing is off; {{who}} can still be used manually from Invoices.", { who })
@@ -146,10 +147,9 @@ function PolicyNumber({
 export function CollectionsPolicyCard({ s }: { s: GameState }) {
   if (!s.company) return null;
   const p = collectionsPolicy(s),
-    a = collectionsActors(s),
     overdue = s.receivables.filter((i) => s.day > i.due),
     lateAmt = overdue.reduce((x, i) => x + i.amt, 0);
-  const hasActor = !!(a.fin || a.leg);
+  const hasActor = !!collecting(s).reminder;
   return (
     <section className="card stack" style={{ gap: 10 }} data-collections-policy="">
       <div className="cardh">

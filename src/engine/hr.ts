@@ -77,6 +77,8 @@ export interface BackOffice {
   cover: number;
   /** how far off finance is about a price */
   error: number;
+  /** who leads People and Finance */
+  leads: [people: string | null, finance: string | null];
 }
 export const backOffice = (s: GameState) => ask<BackOffice>(s, { q: "backOffice" });
 /** [M92] The rent finance would ask for an office; null without anyone in finance. */

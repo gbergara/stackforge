@@ -3,7 +3,7 @@
 import { year } from "./core";
 import { CATS } from "./data/categories";
 import { INDUSTRIES, type IndustryId } from "./data/industries";
-import { missingRules } from "./industry";
+import { product } from "./products";
 import type { GameState } from "./types";
 
 /** Eurostat's broad split of the business economy: industry and construction (NACE B–F) and services (G–S). */
@@ -50,7 +50,7 @@ export function industryRows(s: GameState): IndRow[] {
       now: rules.filter((r) => r.state === "now").length,
       mine: s.products
         .filter((p) => p.industry === i.id && CATS[p.cat].b2b)
-        .map((p) => ({ id: p.id, name: p.name, blocked: missingRules(s, p).map((r) => r.f!) })),
+        .map((p) => ({ id: p.id, name: p.name, blocked: product(s, p).missing })),
     };
   });
 }

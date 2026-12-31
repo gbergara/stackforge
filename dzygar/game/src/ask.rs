@@ -10,14 +10,16 @@ use crate::funding::funding;
 use crate::json::Num;
 use crate::living::Place;
 use crate::permits::{self, Worker};
+use crate::products::fit;
 use crate::ranking::{rank_at, year_month};
-use crate::state::{GameState, Okr};
+use crate::state::{GameState, Okr, ProductStack};
 use crate::{
-    alerts, banks, books_page, budget, client_page, clients, companies, cuts, employment_page,
-    equipment_page, exec, first_steps, forecast, goals, group_page, hiring, hosting, job_market,
-    layoffs, league, ma_history, movers, my_job, office_page, offices, orgs, payreview,
-    people_page, plans, privacy, product_advice, pulse, quarter, registration_page, reliability,
-    relocation, seats, severance, strategist, strategy, team_page, turnover, vacations,
+    alerts, banks, books_page, budget, client_page, clients, collections, companies, cuts,
+    employment_page, equipment_page, exec, first_steps, forecast, goals, group_page, hiring,
+    hosting, job_market, layoffs, league, ma_history, market_page, movers, my_job, office_page,
+    offices, orgs, payreview, people_page, plans, privacy, product_advice, product_page, pulse,
+    quarter, registration_page, reliability, relocation, research, seats, severance, stocks,
+    strategist, strategy, tax_returns, team_page, turnover, vacations,
 };
 
 #[derive(Deserialize)]
@@ -289,6 +291,30 @@ enum Question {
     },
     /// everyone's equipment, what's in the shop does, and what new people get
     Equipment,
+    /// every product: its rating, price, market and technology
+    Products,
+    /// every market open today, and how the big ones may grow, as your marketer sees them
+    Openings,
+    Outlook {
+        cat: String,
+    },
+    /// the wave a product built on this would ride
+    Era {
+        stack: ProductStack,
+    },
+    /// the stack your engineers would pick for a kind of product
+    StackFor {
+        cat: String,
+        team: Option<String>,
+    },
+    /// what can be studied, and who studies
+    Research,
+    /// the stock markets, and the company's shares
+    Stocks,
+    /// chasing overdue invoices
+    Collecting,
+    /// who could file your tax returns
+    Accountants,
     /// where and how to register a company, and what working without one has built up
     Registering,
     /// who left, why, and who still has to be replaced
@@ -312,6 +338,10 @@ enum Question {
     /// the goals they would bring; a focus is the kind of goal it asks for
     Proposals {
         focus: Option<String>,
+    },
+    /// what a product's features are worth to users: 0, 1 or 2
+    Fits {
+        id: String,
     },
     /// the steps to a goal
     Steps {
@@ -464,6 +494,15 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
             annual.map(|v| *v),
         )),
         Question::Equipment => json(&equipment_page::page(s)),
+        Question::Products => json(&product_page::products(s)),
+        Question::Openings => json(&market_page::page(s)),
+        Question::Outlook { cat } => json(&market_page::outlook(s, &cat)),
+        Question::Era { stack } => json(&crate::market::era(s, &stack)),
+        Question::StackFor { cat, team } => json(&market_page::stack_for(s, &cat, team.as_deref())),
+        Question::Research => json(&research::page(s)),
+        Question::Stocks => json(&stocks::page(s)),
+        Question::Collecting => json(&collections::page(s)),
+        Question::Accountants => json(&tax_returns::page(s)),
         Question::Registering => json(&registration_page::page(s)),
         Question::Leavers => json(&turnover::page(s)),
         Question::Abroad { cc } => json(&employment_page::abroad(s, &cc)),
@@ -490,6 +529,13 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
             let ours = s.exec.as_ref().and_then(|e| e.strategy.as_ref());
             let focus = focus.or_else(|| ours?.kinds.first().cloned());
             json(&goals::proposals(&mut s.clone(), focus.as_deref()))
+        }
+        Question::Fits { id } => {
+            let p = s.products.iter().find(|p| p.id == id);
+            let fits = |p: &crate::state::Product| -> Vec<f64> {
+                p.features.iter().map(|f| fit(p, f)).collect()
+            };
+            json(&p.map(fits))
         }
         Question::Steps { goal } => json(&plans::plan_for(&mut s.clone(), &goal)),
         Question::Goal { goal } => json(&exec::goal_now(&mut s.clone(), &goal)),

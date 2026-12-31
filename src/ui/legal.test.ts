@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { rivalsIn } from "../engine/rivals";
 import { suitBreakdown } from "../engine/founders";
 import { legalCov } from "../engine/employment";
-import { courtCost } from "../engine/collections";
+import { collecting } from "../engine/collections";
 import { fmt$ } from "../engine/core";
 import { setLang } from "../i18n";
 import { Legal } from "./screens/Legal";
@@ -96,9 +96,10 @@ describe("[#253] Legal department and lawsuits", () => {
     const weak = setup(0),
       strong = setup(100);
     const inv = { id: "iv", client: "Client", title: "Job", amt: 3000, issued: 0, due: 0, pays: 100, bad: false, note: "" };
-    expect(courtCost(strong.s, inv)).toBeLessThan(courtCost(weak.s, inv));
     strong.s.day = 100;
-    strong.s.receivables.push(inv);
+    for (const { s } of [weak, strong]) s.receivables.push(structuredClone(inv));
+    const cost = (s: typeof weak.s) => collecting(s).invoices.iv.cost;
+    expect(cost(strong.s)).toBeLessThan(cost(weak.s));
     const before = strong.s.cash;
     act(strong.s, { t: "chase", id: "iv", stage: "court" });
     expect(strong.s.cash).toBeLessThan(before);

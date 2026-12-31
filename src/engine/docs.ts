@@ -1,5 +1,4 @@
 import { activityLabel } from "./activity";
-import { eraReadout } from "./eras";
 import { tr } from "../i18n/core";
 import { ranking, fmtRev, fmtRank, stageOf } from "./ranking";
 import { budgetNow, budgetTotal } from "./budget";
@@ -8,15 +7,14 @@ import { backOffice } from "./hr";
 import type { GameState } from "./types";
 import { rng, founder, fmt$ } from "./core";
 import { CATS } from "./data/categories";
-import { hypeFactor, ratingNow, ticketRate, THETA, expectedFeatures, deliveredValue } from "./products";
+import { eraReadout, openings, product } from "./products";
 import { lending } from "./finance";
 import { clientWork } from "./clientWork";
 import { personCard, rested, staffRow } from "./people";
 import { hiring } from "./jobMarket";
-import { graicunas } from "./leadership";
 import { advisor } from "./advisor";
 import { deskOf } from "./gear";
-import { demand, gdpAt } from "./macro";
+import { GDP } from "./macro";
 import { livingCost } from "./people";
 import { chances } from "./career";
 import { TOP_MGR } from "./data/people";
@@ -622,8 +620,8 @@ export const DOCS: Doc[] = [
     drives: "Directors proposing to split big teams or give go-to-market people their own team",
     f: "relationships R(n) = n·(2^(n−1) + n − 1)\nsplit proposed from n = 8 (R = 1,080)",
     p: [
-      ["n = 5", `${graicunas(5)}`],
-      ["n = 8", `${graicunas(8)}`],
+      ["n = 5", "100"],
+      ["n = 8", "1080"],
     ],
     ref: "Graicunas, V. A. (1933). Relationship in organization. Bulletin of the International Management Institute 7.",
   },
@@ -738,7 +736,8 @@ export const DOCS: Doc[] = [
     f: "demand = e^(0.06·(g − 2.5)) × (1 + tech sentiment)\ng = Spain's real GDP growth that year (2009 −3.8%, 2020 −11.2%)\ntech sentiment: dot-com boom +15–20%, bust −25–30%",
     p: [["used in", "gig and project arrival, loan approval, job openings, layoffs"]],
     ref: "INE / World Bank real GDP series. Okun, A. M. (1962). Potential GNP: its measurement and significance.",
-    live: (s) => `growth ${gdpAt(new Date(s.start).getFullYear() + Math.floor(s.day / 365))}% · demand ×${demand(s).toFixed(2)}`,
+    live: (s) =>
+      `growth ${GDP[Math.min(2025, new Date(s.start).getFullYear() + Math.floor(s.day / 365))]}% · demand ×${clientWork(s).demand.toFixed(2)}`,
   },
   {
     id: "price",
@@ -2118,12 +2117,12 @@ export const DOCS: Doc[] = [
     name: "Support queue with abandonment (Erlang-A)",
     drives: "Ticket backlog, wait times, churn and rating",
     f: "λ = users/400 × (1 + bugs/25) tickets/day;  μ = 30 × support effort\nserved = min(L + λ, μ);  abandoned = θ·(L + λ − served)\nW = L/λ (Little's law);  churn × (0.75 + 0.6(1 − e^(−W/5)))",
-    p: [["θ", `${THETA} of waiting customers give up per day`]],
+    p: [["θ", "0.12 of waiting customers give up per day"]],
     ref: "Palm, C. (1943), Erlang-A queue; Garnett, Mandelbaum & Reiman (2002), M&SOM 4(3). Little, J. D. C. (1961). Operations Research 9(3).",
     live: (s) => {
       const p = first(s);
       return p
-        ? `${p.name}: λ = ${f2(ticketRate(p))}/day, backlog ${Math.round(p.fx.backlog)}, wait ${f2(p.fx.backlog / Math.max(0.1, ticketRate(p)))} days`
+        ? `${p.name}: λ = ${f2(product(s, p).tickets)}/day, backlog ${Math.round(p.fx.backlog)}, wait ${f2(p.fx.backlog / Math.max(0.1, product(s, p).tickets))} days`
         : "—";
     },
   },
@@ -2150,9 +2149,7 @@ export const DOCS: Doc[] = [
     ref: "Kano, N. et al. (1984). Attractive quality and must-be quality. J. Japanese Society for Quality Control 14(2).",
     live: (s) => {
       const p = first(s);
-      return p
-        ? `${p.name}: value ${f2(deliveredValue(s, p))} vs expected ${f2(expectedFeatures(s, p))} → r̂ ${f2(ratingNow(s, p).r)}`
-        : "—";
+      return p ? `${p.name}: value ${f2(product(s, p).value)} vs expected ${f2(product(s, p).expected)} → r̂ ${f2(product(s, p).now)}` : "—";
     },
   },
   {
@@ -2444,9 +2441,9 @@ export const DOCS: Doc[] = [
     p: [],
     ref: "Fenn, J. (1995). The hype cycle (Gartner). Verhulst, P.-F. (1838).",
     live: (s) =>
-      (Object.keys(CATS) as (keyof typeof CATS)[])
-        .slice(0, 5)
-        .map((c) => `${CATS[c].l} ×${f2(hypeFactor(s, c))}`)
+      openings(s)
+        .markets.slice(0, 5)
+        .map((o) => `${CATS[o.cat].l} ×${f2(o.size / CATS[o.cat].M)}`)
         .join(" · "),
   },
 

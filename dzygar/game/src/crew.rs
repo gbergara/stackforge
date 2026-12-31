@@ -263,12 +263,20 @@ impl Leadership {
             rest: coo.map_or(1.0, |p| 1.0 + (0.02 * *p.lead) / 100.0),
         }
     }
+    /// Every department with a chief of its own, and what they multiply its output by.
+    pub fn chiefs(&self) -> &[(&'static str, f64)] {
+        &self.departments
+    }
+    /// What a department's own chief multiplies its output by: the strongest, if it has several.
+    pub fn chief(&self, dept: &str) -> Option<f64> {
+        let theirs = self.departments.iter().find(|(d, _)| *d == family(dept));
+        theirs.map(|(_, v)| *v)
+    }
     pub fn of(&self, p: &Person, dept: &str) -> f64 {
         if is_c_level(p) {
             return self.company;
         }
-        let theirs = self.departments.iter().find(|(d, _)| *d == family(dept));
-        self.company * theirs.map_or(self.rest, |(_, v)| *v)
+        self.company * self.chief(dept).unwrap_or(self.rest)
     }
 }
 

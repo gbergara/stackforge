@@ -1,5 +1,7 @@
 //! [#272] What each C-level seat and each organization's director does for the company right now: the lift to their
 //! department's output, how many people it covers, and the numbers the seat moves.
+use std::collections::BTreeMap;
+
 use serde::Serialize;
 
 use crate::applicants::recruiting;
@@ -12,6 +14,7 @@ use crate::js::round;
 use crate::leavers::first_word;
 use crate::plans::at_risk;
 use crate::rivals::openings;
+use crate::skills::Roles;
 use crate::staff::{SEATS, seat_holder, seat_name};
 use crate::state::{GameState, Person, Product, Step};
 use crate::strategy::least_covered;
@@ -47,19 +50,20 @@ struct Director {
 pub struct Seats {
     seats: Vec<Seat>,
     directors: Vec<Director>,
+    /// what each department's chief adds to its output, in %
+    lifts: BTreeMap<&'static str, f64>,
 }
 
 /// To a tenth.
 fn tenth(x: f64) -> f64 {
     round(x * 10.0) / 10.0
 }
-fn boost(s: &GameState, d: &str, who: Option<&Person>) -> f64 {
-    let lead = who.map_or(0.0, |p| *p.lead);
+fn boost(s: &GameState, d: &str, chiefs: &Leadership) -> f64 {
     match d {
         "exec" => tenth((Leadership::for_company(s) - 1.0) * 100.0),
         "cso" => 0.0,
-        "coo" => tenth(0.02 * lead),
-        _ => tenth(0.04 * lead),
+        "coo" => tenth(0.02 * seat_holder(s, d).map_or(0.0, |p| *p.lead)),
+        _ => tenth((chiefs.chief(d).unwrap_or(1.0) - 1.0) * 100.0),
     }
 }
 fn is_manager_of(s: &GameState, p: &Product) -> bool {
@@ -188,15 +192,19 @@ fn directors(s: &mut GameState) -> Vec<Director> {
     .collect()
 }
 pub fn seats(s: &mut GameState) -> Seats {
+    let chiefs = Leadership::new(s, &Roles::default());
+    let lifts = chiefs.chiefs().iter();
+    let lifts = lifts.map(|&(d, v)| (d, tenth((v - 1.0) * 100.0))).collect();
     Seats {
         seats: SEATS
             .iter()
             .map(|&(d, _)| Seat {
                 d,
-                boost_pct: boost(s, d, seat_holder(s, d)),
+                boost_pct: boost(s, d, &chiefs),
                 facts: facts(s, d),
             })
             .collect(),
         directors: directors(s),
+        lifts,
     }
 }

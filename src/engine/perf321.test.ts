@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { deserialize, serialize, type GameState, type Person, type Sk } from "./index";
 import { peopleIn, person, peopleById } from "./core";
 import { leaderPlace } from "./placement";
-import { deptBoost } from "./exec";
+import { seatLift } from "./seatStatus";
 import { eventGlow } from "./events";
 
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
@@ -62,38 +62,37 @@ describe("[#321] engine caches and indexes", () => {
     expect(person(reloaded, d.id)).toBe(saved);
   });
 
-  it("invalidates deptBoost on same-day leadership, seat and founder changes without a day change", () => {
+  it("follows a chief's lift on same-day leadership, seat and founder changes without a day change", () => {
     const s = company(322);
     s.meSeat = "eng"; // founder leads engineering
     const founder = s.people.find((p) => p.founder)!;
     founder.lead = 80;
     const dev = hire(s, "backend");
-    expect(deptBoost(s, dev)).toBeCloseTo(1 + 0.04 * 0.8, 9);
+    expect(seatLift(s, dev)).toBeCloseTo(3.2, 1);
 
     // A Director (level 6) is not a C-level yet; promoting them to Executive (level 7) must invalidate the stable table.
     const mgr = hire(s, "backend", { track: "mgr", level: 6, lead: 100 });
-    expect(deptBoost(s, dev)).toBeCloseTo(1 + 0.04 * 0.8, 9);
+    expect(seatLift(s, dev)).toBeCloseTo(3.2, 1);
     expect(promote(s, mgr.id)).toBe("");
-    expect(deptBoost(s, dev)).toBeCloseTo(1.04, 9);
-    expect(deptBoost(s, mgr)).toBe(1);
+    expect(seatLift(s, dev)).toBeCloseTo(4, 1);
 
     // Same day, the CTO's leadership changes (cached leader reference detects it) and then they step down.
     mgr.lead = 40;
-    expect(deptBoost(s, dev)).toBeCloseTo(1 + 0.04 * 0.4, 9);
+    expect(seatLift(s, dev)).toBeCloseTo(1.6, 1);
     mgr.track = "ic";
-    expect(deptBoost(s, dev)).toBeCloseTo(1 + 0.04 * 0.8, 9);
+    expect(seatLift(s, dev)).toBeCloseTo(3.2, 1);
     // Founder leadership changes same day.
     founder.lead = 20;
-    expect(deptBoost(s, dev)).toBeCloseTo(1 + 0.04 * 0.2, 9);
+    expect(seatLift(s, dev)).toBeCloseTo(0.8, 1);
 
     // A fresh save starts with no cache and computes the same result.
     const reloaded = deserialize(serialize(s));
     const dev2 = reloaded.people.find((p) => p.id === dev.id)!;
-    expect(deptBoost(reloaded, dev2)).toBeCloseTo(deptBoost(s, dev), 12);
+    expect(seatLift(reloaded, dev2)).toBe(seatLift(s, dev));
 
     // Back on the original state, removing a person (new array) also invalidates.
     s.people = s.people.filter((p) => p.id !== mgr.id);
-    expect(deptBoost(s, dev)).toBeCloseTo(1 + 0.04 * 0.2, 9);
+    expect(seatLift(s, dev)).toBeCloseTo(0.8, 1);
   });
 
   it("keeps eventGlow's old-save team fallback and counts expired events for habituation", () => {

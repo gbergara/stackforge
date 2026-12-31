@@ -1,13 +1,12 @@
 import { CITIES } from "../src/engine/data/offices";
 import { CATS } from "../src/engine/data/categories";
-import { hypeFactor, stackQuality } from "../src/engine/products";
-import { migrationOptions, qualityWith } from "../src/engine/migration";
+import { moveOptions, openings } from "../src/engine/products";
 import type { StackGroup } from "../src/engine/data/tech";
 import { year } from "../src/engine/core";
 import { multiple } from "../src/engine/funding";
 import { mrr } from "../src/engine/ledger";
 import { checks } from "./invariants";
-import { marketCap } from "../src/engine/market";
+import { stocks } from "../src/engine/market";
 import { usedPCs } from "../src/engine/gear";
 import { burn, funds } from "../src/engine/ledger";
 import { TECHS } from "../src/engine/research";
@@ -352,7 +351,8 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
         (c) => (CATS[c] as { from?: number }).from! <= yr && CATS[c].features?.length,
       );
     // the two markets with the most demand now: size × the year's hype (a bubble that has burst ranks low)
-    const top = [...cats].sort((x, y) => CATS[y].M * hypeFactor(s, y) - CATS[x].M * hypeFactor(s, x)).slice(0, 2);
+    const sizes = new Map(openings(s).markets.map((o) => [o.cat, o.size]));
+    const top = [...cats].sort((x, y) => (sizes.get(y) ?? 0) - (sizes.get(x) ?? 0)).slice(0, 2);
     for (const cat of top)
       out.push({
         l: "product " + cat,
@@ -429,11 +429,11 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
   else if (pm && pm.track === "mgr" && pm.level < TOP_MGR) out.push({ l: "promote PM", a: [{ t: "promote", id: pm.id }] });
   // technology: for each live product, the layer whose newer option would raise code quality the most
   for (const p of s.products.filter((x) => x.stage === "live" && !x.mig)) {
-    const q0 = stackQuality(p.stack);
+    const q0 = p.stackQuality;
     let bestM: { g: StackGroup; v: string; q: number } | undefined;
     for (const g of ["backend", "frontend", "db", "host"] as StackGroup[])
-      for (const o of migrationOptions(s, p, g)) {
-        const q = qualityWith(p, g, o.v);
+      for (const o of moveOptions(s, p, g)) {
+        const q = o.quality;
         if (q > q0 + 2 && (!bestM || q > bestM.q)) bestM = { g, v: o.v, q };
       }
     if (bestM) out.push({ l: `migrate ${p.name} ${bestM.g}→${bestM.v}`, a: [{ t: "migrate", id: p.id, g: bestM.g, to: bestM.v }] });
@@ -658,7 +658,7 @@ for (const seed of seeds) {
           const r = rnd();
           if (r < 0.25) act(s, { t: "sellShares", pct: rnd() * 0.2 });
           else if (r < 0.5) act(s, { t: "buyback", amt: Math.round(s.cash * rnd() * 0.2) });
-          else if (r < 0.75) act(s, { t: "offering", amt: Math.round(marketCap(s) * rnd() * 0.2) });
+          else if (r < 0.75) act(s, { t: "offering", amt: Math.round((stocks(s).listed?.cap ?? 0) * rnd() * 0.2) });
           else act(s, { t: "dividend", v: pick([0, 0.1, 0.25])! });
         }
       },

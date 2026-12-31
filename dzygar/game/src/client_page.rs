@@ -7,6 +7,7 @@ use crate::contracts::{eta, penalty, percent, share_of, total_share, traits};
 use crate::data::TECH_K;
 use crate::feed::msg;
 use crate::js::{pow, round};
+use crate::money::demand;
 use crate::offers::{Arrivals, arrivals};
 use crate::premises::{agrees, bend, typical_bend};
 use crate::state::{Contract, FeedMessage, GameState, Offer, Person};
@@ -131,6 +132,8 @@ impl From<Policy> for Rules {
 }
 #[derive(Serialize)]
 pub struct Page {
+    /// how much work the economy brings this year, 1 being an ordinary one
+    demand: f64,
     arrivals: Arrivals,
     seller: Option<Seller>,
     policy: Rules,
@@ -344,6 +347,7 @@ pub fn page(s: &mut GameState) -> Page {
         skill: round(0.5 * *s.people[i].lead + 0.5 * *s.people[i].sk[3]),
     });
     Page {
+        demand: demand(s.year()),
         arrivals: arrivals(s),
         seller: who.map(|i| Seller {
             id: s.people[i].id.clone(),

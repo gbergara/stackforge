@@ -343,22 +343,6 @@ export const seatInfoLabels = () => [
 /** What the quarterly meeting starts from: the focuses that fit the company, most urgent first, and the plan to propose. */
 export const agenda = (s: GameState) => ask<{ focus: Strategy[]; recommended: string[] }>(s, { q: "agenda" });
 
-/** [M115] Management practices raise productivity (Bloom & Van Reenen 2007, QJE: better-managed firms are markedly more
- * productive; Bandiera, Hansen, Prat & Sadun 2020, JPE: "leader" CEOs raise firm productivity). Here: a hired CEO with a
- * strategy lifts everyone's output by up to +6% (skill 100), half that without an approved plan this quarter. */
-const boostCache = new WeakMap<GameState, { skill: number; key: number; v: number }>();
-export function mgmtBoost(s: GameState): number {
-  const ceo = ceoOf(s),
-    e = s.exec,
-    skill = ceo?.sk ? ceoSkill(ceo) : -1, // exactly: a rounded one kept the morning's value for the day, until a reload
-    key = (e?.held ? 1 : 0) + (e?.strategy ? 2 : 0);
-  const c = boostCache.get(s);
-  if (c && c.skill === skill && c.key === key) return c.v;
-  const v = ceo && e?.strategy ? 1 + 0.06 * (ceoSkill(ceo) / 100) * (e.held ? 1 : 0.5) : 1;
-  boostCache.set(s, { skill, key, v });
-  return v;
-}
-
 /** A step of a goal now: whether it's done, who can carry it out (in order; nobody when it waits for you) and how likely
  * one try gets it done. */
 export interface StepNow {
@@ -428,93 +412,6 @@ export const fmtOkr = (o: { kind: string }, v: number) => say(okrValue(o, v));
 
 /** [M116] C-levels sit in Leadership, not in a delivery team: the CEO, and Executive-level managers (7: CTO, CMO, CFO, VP of Sales…). */
 export const isCLevel = (p: Person) => !p.founder && (topRole(p.role) || (p.track === "mgr" && p.level >= TOP_MGR));
-const fam = (d: string) => (["eng", "ops", "qa"].includes(d) ? "eng" : d);
-/** [M116] Functional leadership: a C-level over a discipline lifts its people's output by up to +4% (their leadership
- * skill), the same management-practices evidence as the CEO's (Bloom & Van Reenen 2007). */
-type DeptLead = { p: Person; lead: number; role: Person["role"]; track: Person["track"]; level: number };
-type DeptCache = {
-  arr: Person[];
-  len: number;
-  first?: Person;
-  last?: Person;
-  rev: number;
-  meSeat: string | null;
-  founder?: Person;
-  founderLead: number;
-  leaders: DeptLead[];
-  map: Record<string, number>;
-  /** departments nobody heads: the COO's lift, or 1 */
-  rest: number;
-};
-const fnCache = new WeakMap<GameState, DeptCache>();
-/** [#321] Stable-phase cache: build the department bonus table once from a roster scan, then validate only the
- * founder and C-levels on later calls. Same-day promotions, seat changes, lead changes, departures, hires and save
- * reloads all invalidate it; ordinary employees never trigger a rebuild. */
-export function deptBoost(s: GameState, p: Person): number {
-  if (isCLevel(p)) return 1;
-  const arr = s.people,
-    meSeat: string | null = s.meSeat === undefined ? "exec" : s.meSeat,
-    rev = peopleRevision(s);
-  let c = fnCache.get(s),
-    valid =
-      !!c &&
-      c.arr === arr &&
-      c.len === arr.length &&
-      c.first === arr[0] &&
-      c.last === arr[arr.length - 1] &&
-      c.rev === rev &&
-      c.meSeat === meSeat;
-  if (valid && c) {
-    if (c.founder && (!c.founder.founder || c.founder.lead !== c.founderLead)) valid = false;
-    if (valid)
-      for (const x of c.leaders) {
-        const q = x.p;
-        if (q.founder || q.lead !== x.lead || q.role !== x.role || q.track !== x.track || q.level !== x.level) {
-          valid = false;
-          break;
-        }
-      }
-  }
-  if (!valid || !c) {
-    const ms = mySeat(s),
-      me = arr.find((x) => x.founder),
-      m: Record<string, number> = {},
-      leaders: DeptLead[] = [];
-    for (const x of arr)
-      if (isCLevel(x)) {
-        leaders.push({ p: x, lead: x.lead ?? 0, role: x.role, track: x.track, level: x.level });
-        if (!topRole(x.role)) {
-          const k = fam(roleOf(x.role).d);
-          m[k] = Math.max(m[k] ?? 1, 1 + (0.04 * (x.lead ?? 0)) / 100);
-        }
-      }
-    if (ms && ms !== "exec" && me) {
-      const k = fam(ms);
-      m[k] = Math.max(m[k] ?? 1, 1 + (0.04 * (me.lead ?? 0)) / 100);
-    }
-    // [#357] a COO runs the departments nobody heads, at half a chief's effect
-    const coo = leaders.find((x) => x.role === "coo");
-    c = {
-      arr,
-      len: arr.length,
-      first: arr[0],
-      last: arr[arr.length - 1],
-      rev,
-      meSeat,
-      founder: me,
-      founderLead: me?.lead ?? 0,
-      leaders,
-      map: m,
-      rest: coo ? 1 + (0.02 * coo.lead) / 100 : 1,
-    };
-    fnCache.set(s, c);
-  }
-  return c.map[fam(roleOf(p.role).d)] ?? c.rest;
-}
-
-/** Savings that cost nobody their job, the biggest first. */
-export const costCuts = (s: GameState) => ask<Omit<Step, "id">[]>(s, { q: "cuts" });
-
 /** [M118] Which goal of the quarter's plan an open job serves (a hiring step for that role), if any. */
 export function jobGoal(s: GameState, role: string): Okr | null {
   const e = s.exec;

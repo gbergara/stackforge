@@ -1,8 +1,8 @@
 // [#91] Neighbourhoods beyond Spain, and generic areas in the country's language; online accountants named locally.
-import { makeHomeListing, newGame } from "../testPlay";
+import { makeHomeListing, newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { DISTRICTS } from "./data/districts";
-import { firmsNow } from "./gestoria";
+import { accountants } from "./gestoria";
 
 describe("[#91] home areas and accountants in every country", () => {
   it("London listings are in real London neighbourhoods", () => {
@@ -12,7 +12,8 @@ describe("[#91] home areas and accountants in every country", () => {
   });
   it("the online accountant has a local name", () => {
     const s = newGame(3, "ber", undefined, 2015);
-    s.company = { cc: "DE" } as never;
-    expect(firmsNow(s).find((f) => f.key === "online")?.n).toBe("SteuerKlar");
+    s.savings += 50000;
+    registerNow(s, "Testco", "llc");
+    expect(accountants(s).firms.find((f) => f.id === "online")?.name).toBe("SteuerKlar");
   });
 });

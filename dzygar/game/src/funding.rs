@@ -9,7 +9,7 @@ use crate::feed::{FeedText, Value, feed, join, msg};
 use crate::js::{euros, exp, fixed, grouped, ln, pow, round, tenths, text, to_places};
 use crate::json::Num;
 use crate::leavers::first_word;
-use crate::market::{logistic, platform};
+use crate::market::{logistic, wave};
 use crate::money::financing;
 use crate::rng::fnv;
 use crate::runway::{EASY_MONTHS, pace};
@@ -148,9 +148,13 @@ pub fn next_round(s: &GameState) -> Option<&'static Round> {
 fn this_year(s: &GameState) -> (f64, &'static str) {
     CLIMATE[s.year().clamp(1998.0, 2025.0) as usize - 1998]
 }
-fn climate(s: &GameState) -> f64 {
+/// What the strongest wave your live products ride adds to investors' interest.
+fn interest(s: &GameState) -> f64 {
     let live = s.products.iter().filter(|p| p.stage == "live");
-    this_year(s).0 * live.fold(1.0, |a, p| f64::max(a, platform(s, p)))
+    live.fold(1.0, |a, p| f64::max(a, wave(s, &p.stack).1))
+}
+fn climate(s: &GameState) -> f64 {
+    this_year(s).0 * interest(s)
 }
 /// Money in short: €1.2M, €27k, €950.
 fn short(n: f64) -> String {
@@ -476,6 +480,7 @@ struct Next {
 #[derive(Serialize)]
 pub struct Funding {
     climate: f64,
+    interest: f64,
     mood: &'static str,
     multiple: f64,
     worth: f64,
@@ -535,6 +540,7 @@ pub fn funding(s: &GameState) -> Funding {
     });
     Funding {
         climate: cl,
+        interest: interest(s),
         mood: this_year(s).1,
         multiple: multiple(s.year()),
         worth: worth(s),

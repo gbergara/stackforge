@@ -1,6 +1,8 @@
 //! [M64] [M65] Invoices: payments, reminders, formal demands, court and agencies (`src/engine/collections.ts`,
 //! `src/engine/collectionsPolicy.ts`, `receivablesTick` in `src/engine/contracts.ts`).
-use serde::Deserialize;
+use std::collections::HashMap;
+
+use serde::{Deserialize, Serialize};
 
 use crate::actions::Reply;
 use crate::careers::role_label;
@@ -785,4 +787,42 @@ fn stays(s: &mut GameState, inv: &mut Receivable, pol: &Policy) -> bool {
         feed(s, "bad", head, body, None, None);
     }
     true
+}
+
+/// An overdue invoice: why each step can't be taken yet, and what court would cost.
+#[derive(Serialize)]
+struct Chase {
+    letter: Reply,
+    court: Reply,
+    agency: Reply,
+    cost: f64,
+}
+/// What the screens show about collecting invoices.
+#[derive(Serialize)]
+pub struct Page {
+    /// who sends reminders, and who takes the harder steps
+    reminder: Option<(Option<String>, Option<String>)>,
+    escalation: Option<(Option<String>, Option<String>)>,
+    invoices: HashMap<String, Chase>,
+}
+pub fn page(s: &GameState) -> Page {
+    let legal = legal(s);
+    let finance = || actor(s, "finance", "CFO", "Finance team");
+    let lawyer = || actor(s, "legal", "General Counsel", "Legal counsel");
+    let shown = |a: Actor| (a.by, a.role);
+    let invoices = s.receivables.iter().map(|inv| {
+        let why = |to| refusal(s, inv, to, legal);
+        let chase = Chase {
+            letter: why(Stage::Letter),
+            court: why(Stage::Court),
+            agency: why(Stage::Agency),
+            cost: court_cost(s, inv, legal),
+        };
+        (inv.id.clone(), chase)
+    });
+    Page {
+        reminder: finance().or_else(lawyer).map(shown),
+        escalation: lawyer().or_else(finance).map(shown),
+        invoices: invoices.collect(),
+    }
 }

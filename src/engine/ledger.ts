@@ -46,8 +46,6 @@ export function oneOffSales(s: GameState, name: string) {
   return { licences, sponsors, total: licences + sponsors };
 }
 export const sumO = (o: Record<string, number>) => Object.values(o).reduce((a, v) => a + v, 0);
-/** [M120] A month's profit before corporate tax, which is paid once a year on the whole year's (IAS 1). */
-export const preTax = (m: GameState["monthly"][number]) => m.rev - m.cost + (m.books?.exp?.["Taxes|Corporate tax"] ?? 0);
 /** [M71] The country the company is registered in: where its headquarters office is (home city before that). */
 export function hqCountry(s: GameState) {
   const o = s.offices?.find((x) => x.id === s.hq);

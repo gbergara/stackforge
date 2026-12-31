@@ -53,6 +53,8 @@ type Rules = Required<Omit<ClientPolicy, "setBy" | "setByName" | "setByRole" | "
 export interface ClientWork {
   /** offers on a weekday, and what finding clients multiplies the small ones by */
   arrivals: { gigs: number; projects: number; effort: number };
+  /** how much work there is in this year's economy: 1 is normal */
+  demand: number;
   seller: { id: string; name: string; skill: number } | null;
   policy: Rules;
   /** who decides about client work */

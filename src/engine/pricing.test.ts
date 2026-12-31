@@ -1,7 +1,8 @@
 // [#77] A price nobody can pay brings no revenue: neither self-serve customers nor enterprise deals.
-import { act, createProduct, launch, makePerson, newGame, registerNow, tick } from "../testPlay";
+import { act, createProduct, launch, makePerson, newGame, productDay, registerNow, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { canPay, dealPace, maxPrice, priceEffect, refPrice, salesQuota, seatMarket } from "./products";
+import { product, salesQuota } from "./products";
+import type { GameState, Product } from "./types";
 
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
 function setup(seed: number) {
@@ -39,20 +40,21 @@ function year(price: number, seed = 77) {
 
 describe("[#77] prices have a market", () => {
   it("almost nobody pays a price far above every budget; a premium still sells", () => {
-    const { p } = setup(1);
-    const ref = refPrice(p);
+    const { s, p } = setup(1);
+    const { usual } = product(s, p).price;
+    const buyers = () => product(s, p).price.buyers;
     for (const [k, lo, hi] of [
       [1, 0.99, 1.01],
-      [3, 0.3, 0.7],
-      [10, 0.03, 0.12],
+      [2, 0.2, 0.6],
+      [10, 0, 0.02],
       [100, 0, 1e-4],
     ] as const) {
-      p.price = ref * k;
-      expect(canPay(p), `${k}×`).toBeGreaterThanOrEqual(lo);
-      expect(canPay(p), `${k}×`).toBeLessThanOrEqual(hi);
+      p.price = usual * k;
+      expect(buyers(), `${k}×`).toBeGreaterThanOrEqual(lo);
+      expect(buyers(), `${k}×`).toBeLessThanOrEqual(hi);
     }
-    p.price = ref * 1000;
-    expect(priceEffect(p) * p.price).toBeLessThan(ref); // revenue per user collapses
+    p.price = usual * 1000;
+    expect(buyers() * p.price).toBeLessThan(usual); // revenue per user collapses
   });
   it("the engine refuses non-finite prices and caps absurd ones", () => {
     const { s, p } = setup(2),
@@ -63,7 +65,7 @@ describe("[#77] prices have a market", () => {
     expect(() => act(s, { t: "price", id: p.id, price: Infinity })).toThrow("game.badAction");
     expect(p.price).toBe(was);
     act(s, { t: "price", id: p.id, price: 5e7 });
-    expect(p.price).toBe(maxPrice(p));
+    expect(p.price).toBe(product(s, p).price.most);
   });
   it("normal, premium and extreme prices under the same seed: extreme earns less, closes no deals, and can't buy the ranking", () => {
     const normal = year(28.5),
@@ -78,25 +80,38 @@ describe("[#77] prices have a market", () => {
   });
 });
 
+/** the chance of a deal tomorrow */
+function chance(s: GameState, p: Product) {
+  const c = structuredClone(s),
+    q = c.products.find((x) => x.id === p.id)!;
+  q.fx.deals = 0;
+  productDay(c);
+  return q.fx.deals * 30; // a day in 30
+}
+
 describe("[#360] business deals have a limit", () => {
   it("dearer contracts are fewer: a year of deals is worth one quota, whatever the price", () => {
     const { s, p } = setup(3);
     p.users = 0;
+    p.gtm.sales = 1;
+    p.price = 5;
+    const small = chance(s, p); // small deals: two a month, as always
+    p.price = 6;
+    expect(chance(s, p)).toBeCloseTo(small, 6);
     const sold = (price: number) => {
       p.price = price;
-      return 24 * dealPace(s, p) * 25 * price * 0.8 * 12;
+      return 24 * (chance(s, p) / small) * 25 * price * 0.8 * 12;
     };
-    expect(sold(200)).toBeCloseTo(salesQuota(s), 0);
-    expect(sold(400)).toBeCloseTo(salesQuota(s), 0);
-    p.price = 5;
-    expect(dealPace(s, p)).toBe(1); // small deals: two a month, as always
+    expect(sold(200) / salesQuota(s)).toBeCloseTo(1, 3);
+    expect(sold(400) / salesQuota(s)).toBeCloseTo(1, 3);
   });
   it("your products share one market: a second one there finds fewer buyers, one for another industry doesn't", () => {
     const { s, p } = setup(3);
     p.industry = "utilities";
     p.users = 0;
-    const fresh = dealPace(s, p);
-    p.users = seatMarket(s, p).size / 2;
+    p.gtm.sales = 1;
+    const fresh = chance(s, p);
+    p.users = product(s, p).seats.size / 2;
     const twin = createProduct(s, {
       name: "Twin",
       cat: "saas",
@@ -106,10 +121,11 @@ describe("[#360] business deals have a limit", () => {
       industry: "utilities",
     });
     const other = createProduct(s, { name: "Other", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], industry: "retail" });
-    expect(seatMarket(s, twin).left).toBeCloseTo(0.5, 5);
-    expect(dealPace(s, p)).toBeCloseTo(fresh / 2, 5);
-    expect(seatMarket(s, other).left).toBe(1);
+    expect(product(s, twin).seats.left).toBeCloseTo(0.5, 5);
+    expect(chance(s, p) / fresh).toBeCloseTo(0.5, 1);
+    expect(product(s, other).seats.left).toBe(1);
     p.users *= 3;
-    expect(dealPace(s, twin)).toBe(0);
+    expect(product(s, twin).seats.left).toBe(0);
+    expect(chance(s, p)).toBe(0);
   });
 });

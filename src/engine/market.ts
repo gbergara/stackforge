@@ -1,23 +1,8 @@
 import { kept } from "../i18n/core";
-// [M134] Stock markets: four exchanges and their indices, your listed shares after the IPO, quarterly results,
-// and investing your own savings in index funds.
-//  - Index paths: each index passes through its real year-end close (approximate, from the exchanges' published
-//    histories). Between two closes the daily path is a Brownian bridge sampled step by step (Glasserman,
-//    Monte Carlo Methods in Financial Engineering, 2004, §3.1), with that era's volatility. After the last known
-//    year it drifts at the long-run equity return, ≈7% a year (Dimson, Marsh & Staunton, Triumph of the Optimists, 2002).
-//    The noise is hashed from the game seed, exchange and day, so it never disturbs the game's random stream.
-//  - Your share price: log price mean-reverts to fundamental value (an Ornstein–Uhlenbeck process; Uhlenbeck &
-//    Ornstein 1930) with a half-life of about four months, moves with its exchange (market model / CAPM beta,
-//    Sharpe 1964) and has its own daily noise. Fundamental value = ARR × that year's software revenue multiple.
-//  - Quarterly results ≈25 days after each quarter: analysts expect last quarter's revenue grown at its recent
-//    rate; the surprise moves the price by an earnings response coefficient of 1.5 (Ball & Brown 1968; Kothari 2001
-//    puts ERCs at 1–3), at most ±25% in a day.
-//  - Selling your own shares waits for the 180-day lock-up (standard in IPO underwriting agreements) and pays tax
-//    on the gain; buybacks and new share issues change everyone's stake in proportion.
+// [M134] Stock markets: the exchanges with their indices' real year-end closes (approximate, from their published
+// histories), your listed shares and your index funds. Dzygar plays them (dzygar/game/src/stocks.rs).
+import { ask } from "./ask";
 import type { GameState } from "./types";
-import { dateOf, year } from "./core";
-import { mrr, preTax, funds } from "./ledger";
-import { multiple } from "./funding";
 
 export type ExId = "nasdaq" | "ibex" | "dax" | "ftse" | "cac";
 export interface Exchange {
@@ -246,15 +231,6 @@ export const EXCHANGES: Exchange[] = [
   },
 ];
 export const exById = (id: string) => EXCHANGES.find((e) => e.id === id) ?? EXCHANGES[0];
-const LAST_KNOWN = 2024,
-  LONG_RUN = 0.07;
-/** Where the index is aimed for the end of year y: the real close, or the long-run drift after the last known year. */
-export function closeAt(e: Exchange, y: number): number {
-  if (e.close[y]) return e.close[y];
-  if (y < 1995) return e.close[1995];
-  return e.close[LAST_KNOWN] * Math.exp(LONG_RUN * (y - LAST_KNOWN));
-}
-
 export interface StockState {
   ex: ExId;
   ticker: string;
@@ -276,59 +252,19 @@ export interface MarketState {
   day: number;
 }
 
-/** Set up the market on a new game or an old save. */
-export function ensureMarket(s: GameState): MarketState {
-  const y = year(s),
-    d = dateOf(s),
-    t = (d.getMonth() * 30.4 + d.getDate()) / 365;
-  const lvl = s.mkt?.lvl ?? ({} as Record<ExId, number>),
-    hist = s.mkt?.hist ?? ({} as Record<ExId, [number, number][]>);
-  // [#91] an older save lacks the newer indices: start each at its level for today's date
-  if (s.mkt && EXCHANGES.every((e) => lvl[e.id])) return s.mkt;
-  for (const e of EXCHANGES) {
-    if (lvl[e.id]) continue;
-    const a = closeAt(e, y - 1),
-      b = closeAt(e, y);
-    lvl[e.id] = Math.exp(Math.log(a) + t * (Math.log(b) - Math.log(a)));
-    hist[e.id] = [[s.day, Math.round(lvl[e.id])]];
-  }
-  return (s.mkt ??= { lvl, hist, day: s.day });
+export interface StocksPage {
+  /** the indices, as they stand even if nobody has looked before */
+  markets: MarketState;
+  /** where the company lists if you don't choose */
+  home: ExId;
+  /** what your own index funds are worth */
+  funds: number;
+  /** days you can't sell after the IPO */
+  lockup: number;
+  /** what all the shares are worth, your part, what one should be worth, and the most new ones could raise now */
+  listed: { cap: number; mine: number; fair: number; room: number } | null;
 }
-/** [#152] What it costs to keep losing money: the last 12 months' loss, assumed to go on through a five-year explicit
- * forecast period, discounted at 10% a year (an annuity: L × (1 − 1.1⁻⁵) ÷ 0.1 ≈ 3.79 L). Nothing when profitable. */
-export const LOSS_YEARS = 5,
-  LOSS_RATE = 0.1;
-export function lossDrag(s: GameState) {
-  const yr = s.monthly.slice(-12).reduce((a, x) => a + preTax(x), 0);
-  return yr < 0 ? (-yr * (1 - (1 + LOSS_RATE) ** -LOSS_YEARS)) / LOSS_RATE : 0;
-}
-/** What the market should pay per share: enterprise value (ARR × the year's software revenue multiple, minus the
- * present value of the losses still to come) plus net cash (cash − loans), the standard bridge from enterprise value to
- * equity value (Damodaran, Investment Valuation, ch. 2 and 12: discounted cash flow over an explicit forecast period). */
-export const fundamental = (s: GameState) =>
-  s.stock
-    ? Math.max(0.01, (mrr(s) * 12 * multiple(s) - lossDrag(s) + funds(s) - s.loans.reduce((a, l) => a + l.bal, 0)) / s.stock.shares)
-    : 0;
-export const LOCKUP = 180;
-/** [#91] Euronext's members, and the year each joined: Paris, Amsterdam and Brussels merged in September 2000; Lisbon
- * 2002, Dublin 2018, Oslo 2019, Milan 2021 (Euronext, "History"). */
-const EURONEXT: Record<string, number> = { FR: 0, NL: 2000, BE: 2000, PT: 2002, IE: 2018, NO: 2019, IT: 2021 };
-/** Where a company lists by default: its home market (Euronext for its members, from the year they joined), or NASDAQ. */
-export const homeExchange = (cc: string, y = 9999): ExId =>
-  cc === "ES" ? "ibex" : cc === "DE" ? "dax" : cc === "GB" ? "ftse" : (EURONEXT[cc] ?? 9999) <= y ? "cac" : "nasdaq";
-export const marketCap = (s: GameState) => (s.stock ? s.stock.price * s.stock.shares : 0);
-export const myStakeValue = (s: GameState) => (marketCap(s) * (s.cap?.[0]?.pct ?? 0)) / 100;
-/** [#152] New shares a listed company can still issue this year without a full prospectus: under 20% of the shares
- * already listed over 12 months (Prospectus Regulation (EU) 2017/1129, art. 1(5)(a)). */
-export function offerRoom(s: GameState) {
-  const k = s.stock;
-  if (!k) return { shares: 0, cash: 0 };
-  const used = (k.issued ?? []).filter(([d]) => d > s.day - 365).reduce((a, [, n]) => a + n, 0),
-    shares = Math.max(0, Math.floor(0.2 * (k.shares - used) - used));
-  return { shares, cash: Math.round(Math.min(shares * k.price * 0.95, marketCap(s) * 0.25)) };
-}
-export const portValue = (s: GameState) =>
-  Object.entries(s.port ?? {}).reduce((a, [ex, p]) => a + p.units * (s.mkt?.lvl[ex as ExId] ?? 0), 0);
+export const stocks = (s: GameState) => ask<StocksPage>(s, { q: "stocks" });
 /** Change over the last n trading weeks, from the weekly history. */
 export function change(h: [number, number][], weeks: number) {
   const a = h[Math.max(0, h.length - 1 - weeks)]?.[1],

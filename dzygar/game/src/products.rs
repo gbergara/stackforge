@@ -1,5 +1,7 @@
 //! A day in the life of a product (`src/engine/products.ts`): features ship, users join and leave, bugs appear,
 //! reviews and sales come in.
+use serde::Serialize;
+
 use crate::feed::{feed, msg};
 use crate::js::{euros, pow, round, text, to_places};
 use crate::json::Num;
@@ -407,12 +409,18 @@ pub fn expected(s: &GameState, p: &Product) -> f64 {
     let age = p.beta_day.map_or(0.0, |d| *s.day - *d) / 365.0;
     3.0 + 0.35 * market + 1.2 * age
 }
+/// The quality of its code after its debt, bugs for every 2,000 users, and how bad the wait for support is.
+pub fn quality(p: &Product) -> (f64, f64, f64) {
+    (
+        *p.stack_quality - 0.25 * *p.debt,
+        *p.bugs / (1.0 + *p.users / 2_000.0),
+        1.0 - (-*p.fx.backlog / ticket_rate(p).max(1.0) / 5.0).exp(),
+    )
+}
 /// What moves the stars a new reviewer gives today.
 fn rating_terms(s: &GameState, p: &Product) -> [(&'static str, f64); 5] {
     let gap = value(s, p) - expected(s, p);
-    let quality = *p.stack_quality - 0.25 * *p.debt;
-    let density = *p.bugs / (1.0 + *p.users / 2_000.0);
-    let wait = 1.0 - (-*p.fx.backlog / ticket_rate(p).max(1.0) / 5.0).exp();
+    let (quality, density, wait) = quality(p);
     let down = if *p.outage_days > 0.0 { 1.5 } else { 0.0 };
     [
         ("features", 0.35 * gap),
@@ -425,16 +433,19 @@ fn rating_terms(s: &GameState, p: &Product) -> [(&'static str, f64); 5] {
 fn stars(x: f64) -> f64 {
     1.0 + 4.0 * logistic(x, 1.0, -0.4)
 }
-fn rating_now(s: &GameState, p: &Product) -> f64 {
+pub fn rating_now(s: &GameState, p: &Product) -> f64 {
     stars(rating_terms(s, p).iter().fold(0.0, |a, (_, v)| a + v))
+}
+/// The stars each part gives or takes.
+pub fn rating_parts(s: &GameState, p: &Product) -> [(&'static str, f64); 5] {
+    let all = rating_terms(s, p);
+    let x = all.iter().fold(0.0, |a, (_, v)| a + v);
+    all.map(|(k, v)| (k, stars(x) - stars(x - v)))
 }
 /// What pulls the rating down most, and the stars it takes.
 pub fn worst_part(s: &GameState, p: &Product) -> (&'static str, f64) {
-    let all = rating_terms(s, p);
-    let x = all.iter().fold(0.0, |a, (_, v)| a + v);
     let mut worst = ("", f64::INFINITY);
-    for (k, v) in all {
-        let takes = stars(x) - stars(x - v);
+    for (k, takes) in rating_parts(s, p) {
         if takes < worst.1 {
             worst = (k, takes);
         }
@@ -678,7 +689,7 @@ fn users(s: &mut GameState, at: usize, m: &Market, day: &Effects) -> (f64, f64) 
     let c = m.cat;
     let stars = if *p.rating == 0.0 { 3.0 } else { *p.rating };
     let reach = tables().models.get(&p.model).map_or(1.0, |x| x.reach);
-    let spread = spread(s, p);
+    let spread = spread(s, &p.stack);
     let alone = c.p * m.hype * *p.fx.p * reach;
     let others = reach * c.q * m.hype * (stars / 4.0);
     let gain = spread * bass(*p.users, m.size, alone, others, 1.0 / 365.0);
@@ -894,13 +905,19 @@ fn income(s: &mut GameState, at: usize, gain: f64, day: &Effects) {
 pub const DEAL_SEATS: f64 = 25.0;
 /// [#360] What a salesperson sells a year, in times their full pay (Bridge Group 2026).
 const QUOTA_PAY: f64 = 4.6;
-/// [#360] How often sales close a business deal, against two small ones a month each: bigger contracts are fewer, up to
-/// a salesperson's quota, and a market already sold to has fewer buyers left (Vidale & Wolfe 1957).
-pub fn deal_pace(s: &GameState, p: &Product) -> f64 {
+/// [#360] What a salesperson signs a year at most: full pay is twice the fixed pay.
+pub fn quota(s: &GameState) -> f64 {
+    QUOTA_PAY * 2.0 * 12.0 * market_pay(1.0, s.year(), false)
+}
+/// [#360] The seats businesses could take in a product's market, those our products there already have, and the part left.
+#[derive(Serialize)]
+pub struct Seats {
+    pub size: f64,
+    pub sold: f64,
+    pub left: f64,
+}
+pub fn seats(s: &GameState, p: &Product) -> Seats {
     let c = p.category();
-    if !c.b2b {
-        return 1.0;
-    }
     let open = missing_rules(s, p).next().is_none();
     let industry = if open { p.industry_share() } else { 0.0 };
     let reach = devices(p, s.year_frac()).reach;
@@ -917,10 +934,17 @@ pub fn deal_pace(s: &GameState, p: &Product) -> f64 {
     } else {
         0.0
     };
-    // full pay is twice the fixed pay
-    let quota = QUOTA_PAY * 2.0 * 12.0 * market_pay(1.0, s.year(), false);
+    Seats { size, sold, left }
+}
+/// [#360] How often sales close a business deal, against two small ones a month each: bigger contracts are fewer, up to
+/// a salesperson's quota, and a market already sold to has fewer buyers left (Vidale & Wolfe 1957).
+pub fn deal_pace(s: &GameState, p: &Product) -> f64 {
+    let c = p.category();
+    if !c.b2b {
+        return 1.0;
+    }
     let contract = DEAL_SEATS * *p.price * 0.8 * 12.0;
-    (quota / (24.0 * contract.max(1.0))).min(1.0) * left
+    (quota(s) / (24.0 * contract.max(1.0))).min(1.0) * seats(s, p).left
 }
 /// How likely sales close a deal on a day.
 pub fn deal_chance(c: &Category, effort: f64, stars: f64, pace: f64) -> f64 {

@@ -3,9 +3,6 @@
 
 export const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 
-/** [M5] Logistic function (Verhulst 1838). */
-export const logistic = (x: number, k = 1, x0 = 0) => 1 / (1 + Math.exp(-k * (x - x0)));
-
 /** [M10] Brooks's law: communication channels in a group of n people. */
 export const channels = (n: number) => (n * (n - 1)) / 2;
 
@@ -87,14 +84,3 @@ function hungarianRows(C: ArrayLike<number>[]): number[] {
 
 /** [M19] Annuity: fixed payment that repays P over n periods at rate r per period. */
 export const annuity = (P: number, r: number, n: number) => (n <= 0 ? P : r > 0 ? (P * r) / (1 - Math.pow(1 + r, -n)) : P / n);
-
-/** [M24] Kano decay: a feature's delight fades toward "expected" with half-life h (days). */
-export const kanoDelight = (ageDays: number, halfLife: number) => Math.pow(0.5, ageDays / halfLife);
-
-/** Standard normal CDF Φ(z), Abramowitz & Stegun (1964) 7.1.26 (|error| < 1.5e-7). */
-export function normCdf(z: number): number {
-  const x = Math.abs(z) / Math.SQRT2,
-    t = 1 / (1 + 0.3275911 * x);
-  const erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
-  return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
-}

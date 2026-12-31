@@ -1,8 +1,6 @@
 import { feedMsg, type FeedMessage } from "../i18n/messages";
 // The economy around you: Spain's real GDP growth by year drives demand for client work, jobs and credit,
 // and dated headlines mark the eras (dot-com, euro coins, iPhone, Lehman, COVID, ChatGPT).
-import type { GameState } from "./types";
-import { year } from "./core";
 
 /** Real GDP growth, Spain, % (INE / World Bank). */
 export const GDP: Record<number, number> = {
@@ -49,13 +47,6 @@ export const TECH: Record<number, number> = {
   2022: -0.1,
   2023: -0.1,
 };
-export const gdpAt = (y: number) => GDP[Math.max(1996, Math.min(2025, y))];
-/** [M52] demand index = e^(0.06·(g − 2.5)) × (1 + tech sentiment). An elasticity of business spending to growth (Okun 1962). */
-export const demand = (s: GameState) => {
-  const y = year(s);
-  return Math.exp(0.06 * (gdpAt(y) - 2.5)) * (1 + (TECH[y] ?? 0));
-};
-
 export const NEWS: [string, FeedMessage, FeedMessage][] = [
   ["1999-01-01", feedMsg("The euro is born"), feedMsg("Prices are still in pesetas, but banks now count in euros. Coins arrive in 2002.")],
   ["2000-03-10", feedMsg("The Nasdaq peaks above 5,000"), feedMsg("Investors throw money at anything ending in .com. It won't last.")],

@@ -5,7 +5,7 @@ import { fmt$, year, type GameState, type RoleId } from "../../engine";
 import { LV, ROLES, SKILLS, TOP_MGR, marketPay } from "../../engine/data/people";
 import { leadShare, LEAD_MIN, mgrTitle, titleOf } from "../../engine/people";
 import { channels } from "../../engine/models";
-import { backOfficeLead } from "../../engine/leadership";
+import { backOffice } from "../../engine/hr";
 import { financeTier } from "../../engine/forecast";
 import { rolePay } from "../../engine/jobMarket";
 import { DUTIES } from "../../engine/work";
@@ -317,8 +317,8 @@ function Leadership({ s }: { s: GameState }) {
             v0: leads.length
               ? leads.map((p) => `${tx(p.name)} (${titleOf(p)}, leadership ${Math.round(p.lead)})`).join(" · ")
               : tr("no leads yet"),
-            v1: backOfficeLead(s, "finance") ? "" : tr(" · no Finance team lead"),
-            v2: backOfficeLead(s, "people") ? "" : tr(" · no People team lead"),
+            v1: backOffice(s).leads[1] ? "" : tr(" · no Finance team lead"),
+            v2: backOffice(s).leads[0] ? "" : tr(" · no People team lead"),
             v3: financeTier(s) >= 2 ? tr(" · CFO-level finance on") : "",
           })}
         </div>

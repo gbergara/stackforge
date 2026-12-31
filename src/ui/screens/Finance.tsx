@@ -1,6 +1,5 @@
 import { say } from "../../i18n/messages";
 import { dateLoc, dateOf, ownPct } from "../../engine/core";
-import { investorInterest } from "../../engine/eras";
 import { CompanyHistory } from "./CompanyHistory";
 import { SortableTable } from "../SortableTable";
 import { tr, tx } from "../../i18n";
@@ -27,7 +26,7 @@ import { suitForTx } from "../../engine/founders";
 import { SuitReport } from "../SuitReport";
 import { Markets } from "./Markets";
 import { funding } from "../../engine/funding";
-import { canChase, courtCost, courtName } from "../../engine/collections";
+import { canChase, collecting, courtName } from "../../engine/collections";
 import { CollectionHistoryByCustomer, CollectionTimeline, CollectionsOverviewCard, CollectionsPolicyCard } from "../CollectionHistory";
 import { collectionsPolicy } from "../../engine/collectionsPolicy";
 import { dispatch } from "../store";
@@ -1095,7 +1094,7 @@ function Chase({ s, i }: { s: GameState; i: GameState["receivables"][number] }) 
       canChase(s, i, "court") ||
         tr("{{v0}}: {{v1}}. Takes months; you'll never work with them again.", {
           v0: courtName(s),
-          v1: courtCost(s, i) ? fmt$(courtCost(s, i)) : tr("no fees below €2,000"),
+          v1: collecting(s).invoices[i.id].cost ? fmt$(collecting(s).invoices[i.id].cost) : tr("no fees below €2,000"),
         }),
       "court",
       "court",
@@ -1130,7 +1129,7 @@ function Chase({ s, i }: { s: GameState; i: GameState["receivables"][number] }) 
 }
 
 function Investors({ s }: { s: GameState }) {
-  const { next: r, climate: cl, mood, multiple, worth, advice: fa } = funding(s),
+  const { next: r, climate: cl, interest, mood, multiple, worth, advice: fa } = funding(s),
     ready = r?.needs.every((x) => x.ok),
     o = s.termSheet,
     cap = s.cap ?? [{ n: tr("You"), pct: 100, color: "#a98bff" }];
@@ -1304,9 +1303,7 @@ function Investors({ s }: { s: GameState }) {
             </b>
           </div>
           <p className="small">{tx(mood)}</p>
-          <p className="small">
-            {tr("Strongest live platform · investor interest ×{{factor}}", { factor: investorInterest(s).toFixed(2) })}
-          </p>
+          <p className="small">{tr("Strongest live platform · investor interest ×{{factor}}", { factor: interest.toFixed(2) })}</p>
           <div className="row between small">
             <span className="mute">{tr("Valuation multiple")}</span>
             <span className="num">{tr("{{v0}}× ARR", { v0: multiple })}</span>

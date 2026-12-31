@@ -1,6 +1,6 @@
 import { tr, tx } from "../../i18n";
 import { yearFrac } from "../../engine";
-import { ERAS, TECHS, canResearch, groupL, isDone, purposeOf, rdRateAll, researchers, rdCandidates, techOf } from "../../engine/research";
+import { ERAS, TECHS, groupL, isDone, purposeOf, research, techOf } from "../../engine/research";
 import { roleOf } from "../../engine/data/people";
 import type { StackGroup } from "../../engine/data/tech";
 import { dispatch } from "../store";
@@ -14,17 +14,18 @@ export function Research({ s }: Props) {
   const [techGroup, setTechGroup] = useDeepTab<StackGroup>("resGroup", "backend");
   const R = s.research ?? { prog: {}, done: [] },
     now = yearFrac(s),
-    who = researchers(s),
+    { ready, who, rate: points } = research(s),
+    can = (id: string) => ready.includes(id),
     act = s.people.flatMap((p) => p.activities.filter((x) => x.detail?.kind === "research" || x.detail?.kind === "innovation")),
-    rate = act.length ? act.reduce((a, x) => a + (x.output ?? 0), 0) : rdRateAll(s) * (s.products.length ? 1 : 0);
+    rate = act.length ? act.reduce((a, x) => a + (x.output ?? 0), 0) : points * (s.products.length ? 1 : 0);
   const cur = R.cur ? TECHS.find((t) => t.id === R.cur) : undefined,
     auto = R.auto !== false,
     time = R.time ?? 0,
     queue = (R.queue ?? []).map(techOf).filter((t) => !!t);
   const engs = s.people.filter((p) => p.founder || roleOf(p.role).d === "eng");
   const inUse = new Set(s.products.flatMap((p) => Object.entries(p.stack).map(([g, v]) => `${g}:${v}`)));
-  const todo = TECHS.filter((t) => inUse.has(t.id) && canResearch(s, t) && t.id !== R.cur && !(R.queue ?? []).includes(t.id));
-  const nextAuto = auto && !queue.length ? rdCandidates(s).find((t) => t.id !== R.cur) : undefined;
+  const todo = TECHS.filter((t) => inUse.has(t.id) && can(t.id) && t.id !== R.cur && !(R.queue ?? []).includes(t.id));
+  const nextAuto = auto && !queue.length ? techOf(ready.find((id) => id !== R.cur) ?? "") : undefined;
   const left = cur && rate > 0 ? Math.ceil((cur.cost - (R.prog[cur.id] ?? 0)) / rate) : 0;
   const leftL = left > 730 ? tr("≈ {{v0}} years left", { v0: (left / 365).toFixed(1) }) : tr("≈ {{left}} days left", { left });
   return (
@@ -133,7 +134,7 @@ export function Research({ s }: Props) {
                         v0: groupL(t.g),
                         cost: t.cost,
                         v2: inUse.has(t.id) ? tr(" · in use") : "",
-                        v3: !canResearch(s, t) ? tr(" · from {{yr}}", { yr: t.o.yr }) : "",
+                        v3: !can(t.id) ? tr(" · from {{yr}}", { yr: t.o.yr }) : "",
                       })}
                     </span>
                   </span>
@@ -207,11 +208,11 @@ export function Research({ s }: Props) {
                     .sort((a, b) => a.o.yr - b.o.yr)
                     .map((t) => {
                       const done = isDone(s, t.id),
-                        can = canResearch(s, t),
+                        ok = can(t.id),
                         fresh = now - t.o.yr < 3 && now >= t.o.yr,
                         p = R.prog[t.id] ?? 0;
                       return (
-                        <div key={t.id} className={"gitem stack" + (!done && !can ? " faded" : "")} style={{ gap: 4 }}>
+                        <div key={t.id} className={"gitem stack" + (!done && !ok ? " faded" : "")} style={{ gap: 4 }}>
                           <div className="row between">
                             <span className="row" style={{ gap: 6, alignItems: "center", minWidth: 0 }}>
                               <TechLogo id={t.id} label={t.o.short} />
@@ -221,7 +222,7 @@ export function Research({ s }: Props) {
                               <Pill k="good">{tr("researched")}</Pill>
                             ) : R.cur === t.id ? (
                               <Pill k="info">{tr("researching")}</Pill>
-                            ) : !can ? (
+                            ) : !ok ? (
                               <Pill>{tr("from {{v0}}", { v0: t.o.yr })}</Pill>
                             ) : fresh ? (
                               <Pill k="warn">{tr("bleeding edge")}</Pill>
@@ -234,7 +235,7 @@ export function Research({ s }: Props) {
                           <div className="mute tiny">{purposeOf(t)}</div>
                           {!done && R.cur !== t.id && (
                             <div className="row" style={{ gap: 4 }}>
-                              {can && (
+                              {ok && (
                                 <button className="btn sm" onClick={() => dispatch({ t: "research", id: t.id })}>
                                   {p > 0 ? tr("Resume now ({{v0}}%)", { v0: Math.round((p / t.cost) * 100) }) : tr("Research now")}
                                 </button>

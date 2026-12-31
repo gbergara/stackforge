@@ -12,10 +12,6 @@ export function peopleOn(s: GameState, t: TargetRef): { p: Person; a: Activity }
   return out;
 }
 
-/** [M67] Share of a top agent's pace someone answers tickets at: 0.3 for anyone, up to 1.0 with full support skill
- * (support 70%, sales 15%, code and ops 7.5% each). A top specialist answers 40 tickets a day (TICKETS_PER_DAY). */
-export const TICKETS_PER_DAY = 40;
-
 /** [M83] Team duties. A team covers any mix of: building (features, bugs, debt), support (tickets), growth (marketing
  * and sales), ops (servers) and client work. No duties = a general squad that does everything on its products.
  * Functional teams (no building) cover every live product by default; squads that build cover the products you choose.

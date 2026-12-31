@@ -1,7 +1,7 @@
 // [#400] Asking the rules on Dzygar what a screen shows: odds, estimates, advice (dzygar/game/src/ask.rs). Nothing in the
 // game changes. Who answers is plugged in: the game's kernel (src/ui/rules.ts), or the tests' (src/testPlay.ts).
 import type { Okr } from "./exec";
-import type { GameState, RoleId, Sk } from "./types";
+import type { GameState, Product, RoleId, Sk } from "./types";
 
 export type Question =
   | {
@@ -37,6 +37,12 @@ export type Question =
         | "cityPrices"
         | "employment"
         | "books"
+        | "products"
+        | "openings"
+        | "research"
+        | "stocks"
+        | "collecting"
+        | "accountants"
         | "equipment"
         | "registering"
         | "leavers"
@@ -53,6 +59,9 @@ export type Question =
   | { q: "letWait"; id: string; ask: number }
   | { q: "homeWorth"; id?: string }
   | { q: "abroad"; cc: string }
+  | { q: "outlook"; cat: string }
+  | { q: "era"; stack: Product["stack"] }
+  | { q: "stackFor"; cat: string; team: string | undefined }
   | { q: "hosting"; product: object; year?: number; annual?: number }
   | { q: "ways"; cc: string; mode: string; salary: number; office?: string }
   | { q: "trim"; id: string; n: number }
@@ -88,6 +97,7 @@ export type Question =
   | { q: "strategy" | "everything" }
   | { q: "proposals"; focus?: string }
   | { q: "steps" | "goal"; goal: Okr }
+  | { q: "fits"; id: string }
   // about a product
   | { q: "launch" | "market" | "nextHire"; id: string };
 type Answerer = (s: GameState, question: string) => unknown;

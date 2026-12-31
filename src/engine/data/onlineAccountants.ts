@@ -1,0 +1,20 @@
+/** invented online-accountant brands, one per language (no real company: the game charges fees and makes mistakes in its name) */
+export const ONLINE: Record<string, string> = {
+  es: "Cuentafácil",
+  pt: "ContaFácil",
+  fr: "ComptaClair",
+  de: "SteuerKlar",
+  it: "ContoChiaro",
+  nl: "BoekhoudGemak",
+  pl: "KsięgaProsta",
+  ro: "ContaRapid",
+  et: "RaamatLihtne",
+  uk: "ПодаткиПросто",
+  ru: "НалогиПросто",
+  sv: "BokföringEnkel",
+  cs: "ÚčetnictvíSnadno",
+  hu: "KönyvelésEgyszerű",
+  tr: "MuhasebeKolay",
+  en: "TaxDesk",
+  us: "TaxDesk",
+};

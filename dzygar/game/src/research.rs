@@ -1,4 +1,6 @@
 //! [M103] Studying technologies (`src/engine/research.ts`): what to study next, a day's progress and what it brings.
+use serde::Serialize;
+
 use crate::actions::Reply;
 use crate::crew::{Crew, department, is_founder};
 use crate::feed::{Value, feed, msg};
@@ -357,4 +359,43 @@ pub fn full_time(s: &mut GameState, id: &str, on: bool) -> Reply {
     } else {
         msg("{{v0}} is back on regular work.", &[who])
     })
+}
+
+/// What the Research screen shows.
+#[derive(Serialize)]
+pub struct Page {
+    /// what can be studied today, the most useful first
+    ready: Vec<&'static str>,
+    /// who studies full time, and the points a day everyone's study would bring
+    who: Vec<String>,
+    rate: f64,
+}
+pub fn page(s: &GameState) -> Page {
+    let now = s.year_frac();
+    let all = tables().techs.rows.iter();
+    let ready = all.filter(|t| option(t).yr <= now.floor() && !is_done(s, &t.id));
+    let mut ready: Vec<_> = ready.map(|t| (score(s, t, now), t.id.as_str())).collect();
+    ready.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let engineer = |p: &Person| department(&p.role) == "eng" || is_founder(p);
+    let full = |p: &Person| p.rd == Some(true) && engineer(p);
+    let time = s.research.as_ref().and_then(|r| r.time).map_or(0.0, |t| *t);
+    let points = |p: &Person| {
+        let works = if *p.hours > 0.0 { 1.0 } else { 0.85 };
+        1.5 * pow(*p.sk[0] / 100.0, 2.0) * works
+    };
+    let sum = |who: &dyn Fn(&Person) -> bool| {
+        let all = s.people.iter().filter(|p| who(p));
+        all.fold(0.0, |a, p| a + points(p))
+    };
+    let part = sum(&|p| p.rd != Some(true) && engineer(p));
+    Page {
+        ready: ready.into_iter().map(|x| x.1).collect(),
+        who: s
+            .people
+            .iter()
+            .filter(|p| full(p))
+            .map(|p| p.id.clone())
+            .collect(),
+        rate: sum(&full) + part * time,
+    }
 }

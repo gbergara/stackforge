@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { myBank } from "./banks";
 import { books } from "./ledger";
-import { homeExchange } from "./market";
+import { stocks } from "./market";
 import { homeCc } from "./data/offices";
 
 describe("[#91] playing outside Spain", () => {
@@ -25,5 +25,5 @@ describe("[#91] playing outside Spain", () => {
       expect(Number.isFinite(s.savings)).toBe(true);
       if (s.company) expect(books(s).own).not.toBe(261); // what Spain charged in 2011
     });
-  it("French companies list on Euronext Paris", () => expect(homeExchange("FR", 2010)).toBe("cac"));
+  it("French companies list on Euronext Paris", () => expect(stocks(newGame(1, "par", undefined, 2010)).home).toBe("cac"));
 });

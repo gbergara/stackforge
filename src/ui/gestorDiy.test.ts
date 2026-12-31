@@ -3,7 +3,7 @@ import { newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { diyErr } from "../engine/gestoria";
+import { accountants } from "../engine/gestoria";
 import { GestorPicker } from "./gestor";
 
 describe("doing your own tax returns", () => {
@@ -12,7 +12,7 @@ describe("doing your own tax returns", () => {
     s.savings += 5000;
     registerNow(s, "Testco", "sole");
     s.people[0].sk[3] = 60;
-    expect(diyErr(s)).toBeCloseTo(0.1);
+    expect(accountants(s).wrong).toBeCloseTo(0.1);
     const html = renderToStaticMarkup(createElement(GestorPicker, { s }));
     expect(html).toContain("10%");
     expect(html).toContain("✓ Yours");

@@ -1,6 +1,6 @@
 import { act, makePerson, newGame, registerNow, tick, veteran } from "../src/testPlay";
 import { league, fmtRev, fmtRank, STAGES } from "../src/engine/ranking";
-import { shares } from "../src/engine/rivals";
+import { product } from "../src/engine/products";
 // Bug sweep: long headless games checking the whole state for NaN/Infinity, negatives and broken references.
 import type { GameState } from "../src/engine";
 import { fitOf, offerView } from "../src/engine/clientWork";
@@ -156,8 +156,8 @@ for (const seed of process.argv[2] ? process.argv[2].split(",").map(Number) : [1
       "  market",
       p.name,
       p.cat,
-      shares(s, p.cat)
-        .map((x) => `${x.name}${x.mine ? "*" : ""} ${(x.share * 100).toFixed(0)}% a${x.a.toFixed(2)} u${Math.round(x.users)}`)
+      product(s, p)
+        .shares.map((x) => `${x.id}${x.mine ? "*" : ""} ${(x.share * 100).toFixed(0)}% a${x.a.toFixed(2)}`)
         .join(" | "),
       "rating",
       p.rating,
