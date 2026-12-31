@@ -439,6 +439,7 @@ async function read(key: string): Promise<GameState | null> {
     }
     return g;
   } catch (e) {
+    unread = String((e as Error)?.message ?? e).slice(0, 80);
     // keep it: mark it so nothing writes over it, and say why
     if (localStorage.getItem(key) != null)
       setMeta(key, { ...(slotInfo(key) ?? {}), broken: String((e as Error)?.message ?? e).slice(0, 200) });
@@ -451,6 +452,7 @@ async function read(key: string): Promise<GameState | null> {
   }
 }
 export async function loadSlot(key: string): Promise<boolean> {
+  unread = "";
   const g = await read(key);
   if (!g) return false;
   autoEpoch++;
@@ -533,8 +535,11 @@ async function fromDb(d: DbSave): Promise<GameState | null> {
     return null;
   }
 }
-/** why the last game from the database didn't load */
+/** why the last game picked from the list didn't load */
 let unread = "";
+/** What to tell the player about it. */
+export const loadProblem = () =>
+  unread ? tr("That game didn't load ({{v0}}). It's kept as it was.", { v0: unread }) : tr("That game didn't load.");
 /** [M127] Games kept in the browser database, newest first. */
 export const dbGames = dbMetaAll;
 export async function loadDb(id: string): Promise<boolean> {
@@ -542,8 +547,7 @@ export async function loadDb(id: string): Promise<boolean> {
   const d = await dbGet(id),
     g = d && (await fromDb(d));
   if (!g || !d || d.gameId !== id || g.gameId !== d.gameId || g.day !== d.day) {
-    if (!newerSave)
-      toast(unread ? tr("That game didn't load ({{v0}}). It's kept as it was.", { v0: unread }) : tr("That game didn't load."));
+    if (!newerSave) toast(loadProblem());
     return false;
   }
   setAside(AUTO);

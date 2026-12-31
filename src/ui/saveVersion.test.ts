@@ -62,6 +62,15 @@ describe("[#187] save version guard", () => {
     });
   });
 
+  it("says why a game from before v0.156 doesn't load, and keeps it (#404)", async () => {
+    const { format: _, mig: __, ...old } = JSON.parse(savedJson("old-game", 3, "0.155.0"));
+    const raw = JSON.stringify(old);
+    seedSlot(AUTO, raw, "0.155.0", 3, "old-game");
+    expect(await store.openSaved(`slot:${AUTO}`)).toBe(false);
+    expect(store.loadProblem()).toContain("before version 0.156");
+    expect(mem.get(AUTO)).toBe(raw);
+  });
+
   it("refuses to auto-load a newer save and leaves its bytes and metadata untouched", async () => {
     const raw = savedJson("future-game", 50, "999.0.0");
     seedSlot(AUTO, raw, "999.0.0", 50, "future-game");

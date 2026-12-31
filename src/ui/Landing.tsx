@@ -2,7 +2,18 @@ import { tr, tx } from "../i18n";
 // [M137] The first screen on a first visit: the title, New game (your name and where you grow up) or load a save.
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
-import { importText, startNew, leaveLanding, landingHasSave, savedGames, openSaved, deleteSaved, newerSaveBlocked, useGame } from "./store";
+import {
+  importText,
+  startNew,
+  leaveLanding,
+  landingHasSave,
+  savedGames,
+  openSaved,
+  loadProblem,
+  deleteSaved,
+  newerSaveBlocked,
+  useGame,
+} from "./store";
 import { VersionPicker } from "./versionsUi";
 import { siteVersions } from "./versions";
 import { onDbReady } from "./idb";
@@ -102,7 +113,7 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
                           className="btn sm"
                           onClick={() =>
                             void openSaved(r.id).then((ok) => {
-                              if (!ok && !newerSaveBlocked()) setErr(t("That game didn't load."));
+                              if (!ok && !newerSaveBlocked()) setErr(loadProblem());
                             })
                           }
                           aria-label={`${t("Load")} ${tx(r.name)}`}
