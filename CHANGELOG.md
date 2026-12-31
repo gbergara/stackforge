@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.159.3](https://github.com/gbergara/stackforge/compare/v0.159.2...v0.159.3) (2026-12-31)
+
+### 🐛 Fixes
+
+* **saves:** the title screen says why a saved game doesn't load (fixes [#404](https://github.com/gbergara/stackforge/issues/404)) ([e05f898](https://github.com/gbergara/stackforge/commit/e05f898bcf85a0181062b5e927ffc83970a4addc))
+
 ## [0.159.2](https://github.com/gbergara/stackforge/compare/v0.159.1...v0.159.2) (2026-12-31)
 
 ### 🐛 Fixes
