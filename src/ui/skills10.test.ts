@@ -96,8 +96,6 @@ describe("[#183] step 3: work uses and trains the named skills", () => {
   });
 });
 
-describe("[#183] balance", () => {});
-
 describe("[#183] step 4: hiring, teams and mentoring use the named skills", () => {
   it("a job ad asks for three skills of the role's own work; a specialist's signature comes first", async () => {
     const { adSkills } = await import("../engine/data/skills");

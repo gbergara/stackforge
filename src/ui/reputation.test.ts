@@ -22,5 +22,3 @@ describe("[#137] reputation follows what users think of your products", () => {
     expect(DOCS.some((d) => d.id === "reputation")).toBe(true);
   });
 });
-
-describe("[#140] every interview gives a potential reading", () => {});
