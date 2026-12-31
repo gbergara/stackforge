@@ -12255,5 +12255,10 @@
   "Get within your {{limit}} limit in {{n}} days, or it goes to a debt collector. ": "Vuelve a tu límite de {{limit}} en {{n}} días o pasará a una agencia de cobros. ",
   "{{list}} …": "{{list}} …",
   "accountants": "contables",
-  "recruiters": "reclutadores"
+  "recruiters": "reclutadores",
+  "Pending this month: {{v}} \u00b7 balance after it: {{b}}": "Pendiente este mes: {{v}} · saldo después: {{b}}",
+  "Debt collector's fees": "Gastos de la empresa de cobros",
+  "Debt due again after the court's plan": "Deuda exigible de nuevo tras el plan del juzgado",
+  "Debt frozen by the court": "Deuda congelada por el juzgado",
+  "Your closed business's debts": "Deudas de tu negocio cerrado"
 }

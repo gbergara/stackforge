@@ -1044,6 +1044,7 @@ export interface GameState {
   /** [#98] this month's small flows, booked on the 1st; the day the statement started; rounding carried */
   stmtAcc?: Record<string, number>;
   stmtFrom?: number;
+  /** only in saves of format 1 */
   stmtCarry?: number;
   /** every reputation change with its reason; small daily gains are merged per month */
   repLog: { day: number; d: number; why: string }[];

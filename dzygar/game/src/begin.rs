@@ -17,7 +17,7 @@ use crate::tables::HOME_CITY;
 use crate::work::work;
 
 /// The number of today's save format (`CONVERSIONS` in `src/engine/state.ts`).
-pub const FORMAT: f64 = 1.0;
+pub const FORMAT: f64 = 2.0;
 
 /// What a player chooses.
 #[derive(Deserialize)]

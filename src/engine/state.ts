@@ -5,7 +5,16 @@ import type { GameState } from "./types";
 export const START_YEAR = 1996;
 /** What brings a saved game from one format to the next: the first goes from 1 to 2, and so on. Add to the end, with a
  * test that loads a save in the format before; never change or remove one. */
-const CONVERSIONS: ((s: GameState) => void)[] = [];
+const CONVERSIONS: ((s: GameState) => void)[] = [
+  // 2 [#405] an account's balance leaves out what isn't booked yet: before, it moved a little every day
+  (s) => {
+    const held = (all?: Record<string, number>) => Object.values(all ?? {}).reduce((a, v) => a + v, 0);
+    if (s.stmtCarry) s.stmtAcc = { ...s.stmtAcc, other: (s.stmtAcc?.other ?? 0) + s.stmtCarry };
+    delete s.stmtCarry;
+    s.savings -= held(s.stmtAcc);
+    for (const a of s.paccts ?? []) a.bal -= held(a.acc);
+  },
+];
 
 /** The number of today's save format. Change what a save holds in a way older ones don't have, and it goes up by one. */
 export const FORMAT = CONVERSIONS.length + 1;

@@ -264,7 +264,7 @@ pub fn wind_up(s: &mut GameState) {
         (me.office, me.mode) = (None, None);
     }
     if sole {
-        *s.savings -= debt;
+        crate::dayjob::personal(s, -debt, "Your closed business's debts".into());
     }
     // written off, or paid by you: booked so the books match the cash
     *s.books.fin += debt;

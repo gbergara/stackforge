@@ -189,6 +189,10 @@ pub fn close(s: &mut GameState, id: &str) -> Reply {
         let left = (a.bal - (change + wire)).max(0.0);
         movement(s, MAIN, left, name.clone(), Some("xfrom"));
     }
+    let shut = s.paccts.iter().flatten().find(|a| a.id == id);
+    for (k, v) in shut.and_then(|a| a.acc.clone()).unwrap_or_default() {
+        crate::dayjob::pending(s, &k, *v);
+    }
     if let Some(all) = &mut s.paccts {
         all.retain(|a| a.id != id);
     }

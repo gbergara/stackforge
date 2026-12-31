@@ -3,7 +3,7 @@
 use crate::actions::Reply;
 use crate::clients::logistic;
 use crate::crew::{department, is_founder};
-use crate::dayjob::{book_other, personal};
+use crate::dayjob::{book_other, note_month, personal};
 use crate::feed::{Value, feed, feed_by, join, msg};
 use crate::js::{euros, fixed, pow, round, text};
 use crate::json::Num;
@@ -633,13 +633,22 @@ fn accounts(s: &mut GameState) {
     let (day, y) = (*s.day, s.year());
     let mut all = s.paccts.take();
     for a in all.iter_mut().flatten() {
-        for (k, v) in &a.acc.take().unwrap_or_default() {
-            let amount = round(**v * 100.0) / 100.0;
-            if amount.abs() >= 0.5 {
-                book_other(a, day - 1.0, amount, k.clone(), Some(1.0));
+        let month = a.acc.replace(Default::default()).unwrap_or_default();
+        let sum = month.values().fold(0.0, |a, v| a + **v);
+        let covered = *a.bal + sum >= 0.0;
+        for (k, v) in month {
+            let amount = round(*v * 100.0) / 100.0;
+            if amount.abs() < 0.5 {
+                **a.acc.get_or_insert_default().entry(k).or_default() += *v;
+            } else if covered {
+                *a.bal += amount;
+                book_other(a, day - 1.0, amount, k, Some(1.0));
+            } else {
+                // you moved the money out since: your main account pays
+                *s.savings += amount;
+                note_month(s, amount, k);
             }
         }
-        a.acc = Some(Default::default());
         let b = named(&a.bank, y, &a.cc);
         let fee = in_money(s, b.fee);
         if fee <= 0.0 {

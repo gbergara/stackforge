@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use crate::careers::log_career;
 use crate::crew::{is_c_level, is_founder};
+use crate::dayjob::pending;
 use crate::hiring::fee;
 use crate::js::{Date, pow, round};
 use crate::json::{Map, Num};
@@ -199,13 +200,8 @@ pub fn month_year(s: &GameState) -> f64 {
         y as f64 + (m - 1) as f64 / 12.0
     })
 }
-fn statement(s: &mut GameState, k: String, v: f64) {
-    if v != 0.0 {
-        **s.stmt_acc.get_or_insert_default().entry(k).or_default() += v;
-    }
-}
-
 pub fn accrue(s: &mut GameState) {
+    let (till, mut named) = (*s.cash, 0.0);
     let y = month_year(s);
     let business = s.company.is_some();
     for i in 0..s.products.len() {
@@ -231,9 +227,10 @@ pub fn accrue(s: &mut GameState) {
         if !business {
             // [#98] it all lands in your own account, so name it on your statement
             let kind = if ads { "ads" } else { "sub" };
-            statement(s, format!("{kind}|{name}"), mrr * DAY);
+            pending(s, &format!("{kind}|{name}"), mrr * DAY);
             let bill = hosting(&s.products[i], y);
-            statement(s, format!("host|{name}"), -bill * DAY);
+            pending(s, &format!("host|{name}"), -bill * DAY);
+            named += (mrr - bill) * DAY;
         }
     }
     // an empty work account can't pay you
@@ -262,6 +259,14 @@ pub fn accrue(s: &mut GameState) {
     cost(s, "Office|Perks running costs", all);
     let own = self_employed(s);
     cost(s, "Taxes|Social security (RETA)", own);
+    if !business {
+        // [#405] none of it moves your account until the month is booked
+        let rest = *s.cash - till - named;
+        if rest.abs() > 1e-9 {
+            pending(s, "other", rest);
+        }
+        s.cash = Num(till);
+    }
     let day = *s.day;
     let worn = s.assets.iter().fold(0.0, |a, x| {
         a + if day - *x.day < *x.life {

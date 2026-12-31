@@ -203,7 +203,7 @@ describe("invariants over long autoplayed games", () => {
         peakPeople = Math.max(peakPeople, s.people.length);
         // [#169] a wind-up moves the company's months to its archive record
         const ms = (s.pastCos?.length ?? 0) !== pc0 ? (s.pastCos!.at(-1)!.monthly ?? []) : s.monthly;
-        const closed = ms.length !== m0 || ms[ms.length - 1] !== last0;
+        const closed = ms.length !== m0 || ms[ms.length - 1]?.day !== last0?.day;
         const moved = closed && ms.length ? flow(ms[ms.length - 1].books) - f0 + flow(s.books) : flow(s.books) - f0;
         expect(s.cash - cash0).toBeCloseTo(moved, 4);
         for (const p of s.people) {
@@ -1092,7 +1092,10 @@ describe("your private life", () => {
     act(s, { t: "mySalary", v: 2000 });
     const a = s.savings;
     days(s, 30);
-    expect(s.savings - a).toBeCloseTo(((income(s) - outgoings(s)) * 12 * 30) / 365, -1);
+    // [#405] what isn't booked yet is pending, not in the balance
+    const pend = Object.values(s.stmtAcc ?? {}).reduce((x, v) => x + v, 0);
+    expect(pend).not.toBe(0);
+    expect(s.savings + pend - a).toBeCloseTo(((income(s) - outgoings(s)) * 12 * 30) / 365, -1);
   });
   it("a bigger home costs more and feels better", () => {
     const s = newGame98(102);

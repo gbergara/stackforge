@@ -1,5 +1,6 @@
 //! One day of the game. The order matters: people's hours → work → markets → money → news.
 use crate::accounts::accrue;
+use crate::actions;
 use crate::agents::agents;
 use crate::allhands::all_hands;
 use crate::careers::{log_career, manager_title};
@@ -8,7 +9,7 @@ use crate::feed::{feed, msg};
 use crate::js::round;
 use crate::json::Num;
 use crate::leavers::{expire_decisions, first_word};
-use crate::state::{GameState, GameStatePacctTx};
+use crate::state::GameState;
 use crate::{applicants, clients, collections, contracts, offers, outsourcing, staffing, visits};
 use crate::{
     banks, board, budget, careers, dayjob, deals, discovery, employment, exec, fatigue, home,
@@ -19,9 +20,6 @@ use crate::{property, pulse, ranking, registration, relocation, retention, rival
 use crate::{
     stalls, stocks, subsidiaries, sunset, tax_returns, unregistered, vacations, wages, work, world,
 };
-
-/// Movements the statement keeps.
-const LINES: usize = 600;
 
 /// One CTO, one CFO…: whoever took the seat later steps down.
 fn one_top_seat(s: &mut GameState) {
@@ -80,36 +78,21 @@ fn unique_team_names(s: &mut GameState) {
         seen.push(t.name.to_lowercase());
     }
 }
-/// On the 1st, last month's small flows become lines of your statement.
+/// On the 1st, last month's small movements become lines of your statement, and move the balance.
 fn book_month(s: &mut GameState) {
-    let Some(all) = s.stmt_acc.replace(Default::default()) else {
-        s.stmt_acc = None;
-        return;
-    };
-    let mut rest = 0.0;
-    for (k, v) in &all {
-        let amt = round(**v * 100.0) / 100.0;
-        rest = rest + **v - amt;
-        if amt.abs() >= 0.5 {
-            s.ptx.push(GameStatePacctTx {
-                day: Num(*s.day - 1.0),
-                amt: Num(amt),
-                note: k.clone(),
-                dd: Some(Num(1.0)),
-                k: None,
-            });
+    for (k, v) in s.stmt_acc.replace(Default::default()).unwrap_or_default() {
+        let amt = round(*v * 100.0) / 100.0;
+        if amt.abs() < 0.5 {
+            dayjob::pending(s, &k, *v);
+            continue;
         }
+        *s.savings += amt;
+        dayjob::note_month(s, amt, k.clone());
+        dayjob::pending(s, &k, *v - amt);
     }
-    let old = s.ptx.len().saturating_sub(LINES);
-    s.ptx.drain(..old);
-    s.stmt_carry = Some(Num(s.stmt_carry.map_or(0.0, |v| v.0) + rest));
-}
-fn flows(s: &GameState) -> f64 {
-    let all = s.stmt_acc.iter().flat_map(|m| m.iter());
-    all.fold(0.0, |a, (_, v)| a + **v)
 }
 
-/// The next day. Every change to your account is explained by a line of the statement or a flow of the month.
+/// The next day. Your balance only changes with a line of the statement; small amounts are pending until the 1st.
 pub fn day(s: &mut GameState) {
     one_top_seat(s);
     unique_team_names(s);
@@ -119,18 +102,15 @@ pub fn day(s: &mut GameState) {
         book_month(s);
     }
     s.stmt_from.get_or_insert(s.day);
-    let (savings, before) = (*s.savings, flows(s));
+    let savings = *s.savings;
     events(s);
     let new = s
         .ptx
         .iter()
         .filter(|x| x.day == s.day && x.dd.is_none_or(|d| *d == 0.0));
     let told = new.fold(0.0, |a, x| a + *x.amt);
-    let gap = *s.savings - savings - told - (flows(s) - before);
-    if gap.abs() >= 0.005 {
-        let all = s.stmt_acc.get_or_insert_default();
-        **all.entry("other".into()).or_default() += gap;
-    }
+    let gap = *s.savings - savings - told;
+    actions::settle(s, gap, "Other movements");
 }
 fn events(s: &mut GameState) {
     fatigue::fatigue(s);

@@ -54,6 +54,17 @@ export function BankHead({ s }: { s: GameState }) {
   );
 }
 
+/** what's coming in or out when the month is booked, and what the balance will be then */
+export function PendingNote({ s }: { s: GameState }) {
+  const v = pending(s).reduce((a, [, x]) => a + x, 0);
+  if (Math.abs(v) < 0.5) return null;
+  return (
+    <p className="small mute" style={{ margin: 0 }}>
+      {tr("Pending this month: {{v}} · balance after it: {{b}}", { v: sg(v), b: fmt$(s.savings + v) })}
+    </p>
+  );
+}
+
 /** your products at the bank: the account, home and property loans, a repayment plan, the overdraft */
 export function BankProducts({ s }: { s: GameState }) {
   const b = myBank(s),
@@ -239,10 +250,10 @@ export function Statement({ s }: { s: GameState }) {
     [month, setMonth] = useState<number | "all">("all"),
     [pages, setPages] = useState(1);
   const pend = pending(s);
-  // running balance, newest first: today's balance less what's pending, then step back line by line
+  // running balance, newest first: today's balance, then step back line by line
   // biome-ignore lint/correctness/useExhaustiveDependencies: the game state is one object changed in place (store.ts), so the memo is keyed on fields that change; a new line, a day or a balance change
   const rows = useMemo(() => {
-    let bal = s.savings - Object.values(s.stmtAcc ?? {}).reduce((a, v) => a + v, 0) - (s.stmtCarry ?? 0);
+    let bal = s.savings;
     const from = s.stmtFrom ?? Infinity;
     const out: { e: Ptx; bal: number | null; m: number; text: string }[] = [];
     for (let i = s.ptx.length - 1; i >= 0; i--) {

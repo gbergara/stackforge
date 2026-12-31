@@ -48,6 +48,10 @@ describe("[#118] more than one personal account", () => {
     const main = s.savings,
       pl = s.paccts![0].bal;
     for (let i = 0; i < 10; i++) tick(s);
+    expect(s.paccts![0].bal).toBe(pl); // [#405] pending until the month is booked
+    for (let i = 0; i < 25; i++) tick(s);
+    const booked = s.paccts![0].tx.filter((e) => e.dd);
+    expect(booked.some((e) => e.note === "living")).toBe(true);
     expect(s.paccts![0].bal).toBeLessThan(pl);
     expect(s.savings).toBeGreaterThanOrEqual(main - 50); // only one-offs, not living costs
   });

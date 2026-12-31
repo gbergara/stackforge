@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { accountNumber } from "../engine/bankAccount";
 import { myBank } from "../engine/banks";
-import { BankHead, BankProducts, Statement } from "./bankAccount";
+import { BankHead, BankProducts, PendingNote, Statement } from "./bankAccount";
 
 const setup = (y: number) => {
   const s = newGame(5, "mad", undefined, y);
@@ -25,14 +25,18 @@ const setup = (y: number) => {
   return s;
 };
 describe("[#98] the bank statement", () => {
-  it("adds up: start balance + every line + what's pending = the balance now", () => {
+  it("the balance only moves with a booked line, and what's pending isn't in it (#405)", () => {
     const s = setup(1997);
-    const s0 = s.savings,
-      n0 = s.ptx.length;
-    for (let i = 0; i < 200; i++) tick(s);
-    const lines = s.ptx.slice(n0).reduce((a, e) => a + e.amt, 0);
-    const pend = Object.values(s.stmtAcc ?? {}).reduce((a, v) => a + v, 0) + (s.stmtCarry ?? 0);
-    expect(s0 + lines + pend).toBeCloseTo(s.savings, 2);
+    for (let i = 0; i < 400; i++) {
+      const before = s.savings,
+        last = s.ptx[s.ptx.length - 1],
+        n = s.ptx.indexOf(last) + 1;
+      tick(s);
+      const lines = s.ptx.slice(n).reduce((a, e) => a + e.amt, 0);
+      expect(s.savings - before, `day ${s.day}`).toBeCloseTo(lines, 6);
+    }
+    expect(s.stmtAcc?.living).toBeLessThan(0);
+    expect(renderToStaticMarkup(createElement(PendingNote, { s }))).toContain("Pending this month: −€");
     const notes = s.ptx.map((e) => e.note);
     expect(notes).toContain("ads|donostin.eus");
     expect(notes).toContain("host|donostin.eus");

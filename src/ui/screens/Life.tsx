@@ -20,7 +20,7 @@ import { homeValue } from "../../engine/valuation";
 import { openDeep, useDeepTab } from "../kit";
 import { Upgrades } from "./Company";
 import { BankPicker } from "../banks";
-import { BankHead, BankProducts, OtherLenders, Statement } from "../bankAccount";
+import { BankHead, BankProducts, OtherLenders, PendingNote, Statement } from "../bankAccount";
 import { AccountsCard } from "../accountsCard";
 import { extraBalance } from "../../engine/accounts";
 import { hostingOf } from "../../engine/ledger";
@@ -360,6 +360,7 @@ function Account({ s }: { s: GameState }) {
         <div className="cashbig" style={{ color: s.savings < 0 ? "var(--bad)" : undefined }}>
           {fmt$(s.savings)}
         </div>
+        <PendingNote s={s} />
         <Chart
           h={130}
           series={[{ v: s.hist.savings.length ? s.hist.savings : [s.savings], c: "var(--violet)", name: tr("Your account"), area: true }]}

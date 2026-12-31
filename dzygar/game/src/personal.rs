@@ -1,7 +1,7 @@
 //! The founder's own money each day: pay, living costs, the overdraft and what happens when it isn't paid
 //! (`lifeTick` in `src/engine/life.ts`).
 use crate::banks::yours;
-use crate::dayjob::{payday, personal};
+use crate::dayjob::{payday, pending, personal};
 use crate::feed::{feed, msg};
 use crate::homes::{Worth, drift, home_market, lets, value};
 use crate::js::{Date, euros, round};
@@ -24,20 +24,15 @@ const BUYING: f64 = 0.1;
 const GAINS: f64 = 0.19;
 const FUND_GAINS: f64 = 0.21;
 
-/// A daily amount in another account, booked as one line on the 1st.
+/// A daily amount in another account: pending until it's booked as one line on the 1st, which moves the balance.
 fn flow(a: &mut GameStatePacct, k: &str, v: f64) {
     if v != 0.0 {
-        *a.bal += v;
         **a.acc.get_or_insert_default().entry(k.into()).or_default() += v;
     }
 }
-fn statement(s: &mut GameState, k: &str, v: f64) {
-    if v != 0.0 {
-        **s.stmt_acc
-            .get_or_insert_default()
-            .entry(k.into())
-            .or_default() += v;
-    }
+fn unbooked(a: &GameStatePacct) -> f64 {
+    let all = a.acc.iter().flat_map(|m| m.values());
+    all.fold(0.0, |a, v| a + **v)
 }
 
 pub fn personal_day(s: &mut GameState) {
@@ -68,18 +63,19 @@ pub fn personal_day(s: &mut GameState) {
     };
     let into = find(s, route.pay).filter(|_| business);
     let from = find(s, route.living);
-    let from = from.filter(|i| s.paccts.as_ref().is_some_and(|a| *a[*i].bal >= out));
-    let (kept, spent) = (into.map_or(pay, |_| 0.0), from.map_or(out, |_| 0.0));
-    *s.savings += kept - spent;
+    let from = from.filter(|i| {
+        s.paccts
+            .as_ref()
+            .is_some_and(|a| *a[*i].bal + unbooked(&a[*i]) >= out)
+    });
     match (into, &mut s.paccts) {
         (Some(i), Some(all)) => flow(&mut all[i], "pay", pay),
-        _ if business => statement(s, "pay", pay),
-        _ => {}
+        _ => pending(s, "pay", pay),
     }
     for (k, v) in costs {
         match (from, &mut s.paccts) {
             (Some(i), Some(all)) => flow(&mut all[i], k, -v * DAY),
-            _ => statement(s, k, -v * DAY),
+            _ => pending(s, k, -v * DAY),
         }
     }
     let date = s.date().map_or((1, 1, 1), Date::parts);
@@ -90,8 +86,7 @@ pub fn personal_day(s: &mut GameState) {
     let plan = s.pdebt.as_ref().is_some_and(|d| d.plan.is_some());
     if *s.savings < 0.0 && !plan {
         let interest = -*s.savings * (yours(s).od / 365.0);
-        *s.savings -= interest;
-        statement(s, "od", -interest);
+        pending(s, "od", -interest);
         s.od_int = Some(Num(s.od_int.map_or(0.0, |v| v.0) + interest));
     }
     debt(s);
@@ -207,10 +202,9 @@ fn debt(s: &mut GameState) {
         return;
     };
     let (step, age) = (*d.step, day - *d.since);
-    let fee = FEE;
     if step == 0.0 && age >= COLLECT {
         d.step = Num(1.0);
-        *s.savings -= fee * s.cpi();
+        chased(s);
         let head = msg("A debt collector is chasing you", &[]);
         let body = msg(
             "Your bank sold the overdraft to a collection agency, and you're on the debtors' list (ASNEF): no mortgage or loan until it's paid. They add their fees. If it's still unpaid by day {{insolvent}}, you'll have to declare personal insolvency.",
@@ -221,8 +215,13 @@ fn debt(s: &mut GameState) {
     } else if step == 1.0 && age >= INSOLVENT {
         insolvent(s);
     } else if step >= 1.0 && first {
-        *s.savings -= fee * s.cpi();
+        chased(s);
     }
+}
+/// The debt collector's fee.
+fn chased(s: &mut GameState) {
+    let fee = FEE * s.cpi();
+    personal(s, -fee, "Debt collector's fees".into());
 }
 /// The court's plan: a monthly payment from what you have; what's left at the end is written off.
 fn plan_day(s: &mut GameState, first: bool) {
@@ -239,7 +238,7 @@ fn plan_day(s: &mut GameState, first: bool) {
     if below || p.missed.is_some_and(|n| *n >= 3.0) {
         // [#194] revoked when the debtor doesn't keep to it (TRLC, art. 499)
         let left = *p.left;
-        *s.savings -= left;
+        personal(s, -left, "Debt due again after the court's plan".into());
         s.pdebt = Some(GameStatePdebt {
             since: Num(day),
             step: Num(1.0),
@@ -262,13 +261,16 @@ fn plan_day(s: &mut GameState, first: bool) {
     if pay < due - 0.5 {
         p.missed = Some(Num(p.missed.map_or(0.0, |n| n.0) + 1.0));
     }
-    *s.savings -= pay;
     *p.left -= pay;
     *p.months -= 1.0;
-    if *p.left > 0.5 && *p.months > 0.0 {
+    let (left, months) = (*p.left, *p.months);
+    if pay > 0.0 {
+        personal(s, -pay, "Debt repayment plan".into());
+    }
+    if left > 0.5 && months > 0.0 {
         return;
     }
-    let off = p.left.max(0.0);
+    let off = left.max(0.0);
     let written = if off > 1.0 {
         msg(
             "The court wrote off the last {{v0}}. ",
@@ -322,7 +324,7 @@ fn insolvent(s: &mut GameState) {
             ..Default::default()
         });
     }
-    s.savings = Num(0.0);
+    personal(s, debt, "Debt frozen by the court".into());
     let head = msg("You declared personal insolvency", &[]);
     let body = msg(
         "Under the second-chance law the court froze your {{v0}} of debt: no more interest, and a five-year plan of {{v1}} a month from what you earn. What's left after five years is written off. Until then, no bank will lend to you.",

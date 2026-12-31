@@ -1,6 +1,7 @@
 // [#98] Your personal account as a bank statement. One-off movements are booked as they happen (s.ptx). Small daily
 // flows (living costs, bills, rent, the car, a product's income and hosting before you have a company) build up in
-// monthly buckets and are booked once a month, on its last day, the way a bank books card spending and direct debits.
+// monthly buckets and are booked once a month, on its last day, the way a bank books card spending and direct debits:
+// until then they are pending, and the balance leaves them out (#405).
 // Every change to your balance is accounted for: what a day or an action changes that no line explains is booked as
 // "Other movements", so the running balance always adds up (double-entry reconciliation).
 import type { GameState } from "./types";
@@ -23,4 +24,9 @@ export const stmtLabels = () => [
   tr("Transfer from your company"),
   tr("Other movements"),
   tr("Foreign buyer tax"),
+  tr("Debt collector's fees"),
+  tr("Debt repayment plan"),
+  tr("Debt due again after the court's plan"),
+  tr("Debt frozen by the court"),
+  tr("Your closed business's debts"),
 ];

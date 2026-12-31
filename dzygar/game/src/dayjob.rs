@@ -22,6 +22,13 @@ pub fn personal(s: &mut GameState, amount: f64, note: String) {
     let day = s.day;
     book(&mut s.ptx, day, amount, note, MAIN);
 }
+/// A small daily amount, in or out: it's booked with the rest of the month's in one line, and only then moves the balance.
+pub fn pending(s: &mut GameState, k: &str, v: f64) {
+    if v != 0.0 {
+        let all = s.stmt_acc.get_or_insert_default();
+        **all.entry(k.into()).or_default() += v;
+    }
+}
 /// Writes a movement in the main private account that was already counted.
 pub fn note_private(s: &mut GameState, amount: f64, note: String) {
     let day = s.day;
@@ -32,6 +39,14 @@ pub fn book_other(a: &mut GameStatePacct, day: f64, amount: f64, note: String, d
     book(&mut a.tx, Num(day), amount, note, OTHER);
     if let Some(x) = a.tx.last_mut() {
         x.dd = dd.map(Num);
+    }
+}
+/// Writes a month of small daily movements.
+pub fn note_month(s: &mut GameState, amount: f64, note: String) {
+    let day = Num(*s.day - 1.0);
+    book(&mut s.ptx, day, amount, note, MAIN);
+    if let Some(x) = s.ptx.last_mut() {
+        x.dd = Some(Num(1.0));
     }
 }
 /// The same with the kind of movement, so the account can group them.

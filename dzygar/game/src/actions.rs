@@ -885,7 +885,7 @@ fn product(s: &GameState, id: &str) -> Option<usize> {
 pub fn act(s: &mut GameState, a: Action) -> Reply {
     s.stmt_from.get_or_insert(s.day);
     let label = label(&a);
-    let (before, known) = (*s.savings, kept_apart(s));
+    let before = *s.savings;
     let old = std::mem::take(&mut s.ptx);
     let last = old.last().map(|x| (x.day, x.amt));
     let reply = lend(s, a, last);
@@ -894,15 +894,9 @@ pub fn act(s: &mut GameState, a: Action) -> Reply {
     let new = std::mem::replace(&mut s.ptx, old);
     s.ptx.extend(new);
     crate::dayjob::trim(&mut s.ptx);
-    let gap = *s.savings - before - lines - (kept_apart(s) - known);
+    let gap = *s.savings - before - lines;
     settle(s, gap, label);
     reply
-}
-fn kept_apart(s: &GameState) -> f64 {
-    s.stmt_acc
-        .iter()
-        .flat_map(|a| a.values())
-        .fold(0.0, |a, v| a + **v)
 }
 /// What an action's movement is called on your statement, when it writes no line of its own.
 fn label(a: &Action) -> &'static str {
@@ -986,16 +980,19 @@ fn lend(s: &mut GameState, a: Action, last: Option<(Num, Num)>) -> Reply {
     reply
 }
 /// What changed your account and has no line of its own.
-fn settle(s: &mut GameState, gap: f64, label: &str) {
+pub fn settle(s: &mut GameState, gap: f64, label: &str) {
     if gap.abs() < 0.005 {
         return;
     }
     if gap.abs() >= 0.5 {
-        note_private(s, round(gap * 100.0) / 100.0, label.into());
+        let amount = round(gap * 100.0) / 100.0;
+        *s.savings += amount - gap;
+        note_private(s, amount, label.into());
         return;
     }
-    let all = s.stmt_acc.get_or_insert_default();
-    **all.entry("other".into()).or_default() += gap;
+    // too small for a line: it waits for the month's
+    *s.savings -= gap;
+    crate::dayjob::pending(s, "other", gap);
 }
 
 fn run(s: &mut GameState, a: Action) -> Reply {

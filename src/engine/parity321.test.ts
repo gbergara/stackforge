@@ -140,7 +140,7 @@ describe("[#321] reference replay parity", () => {
     const digest = roundedDigest(reloaded);
     expect(digest).toBe(roundedDigest(s)); // [#353] the same game, whether or not it was saved and loaded
     expect(reloaded.day).toBe(s.day);
-    expect(digest).toBe("c815dc356fa32868339a7c6e8d201c8a29ff8feed99e156e1c53e2345e076e4c");
+    expect(digest).toBe("f29bbd46953e585f5d0a42849b293cd457a07251b4734fdfc147730584acb677");
     expect(products.length).toBe(4);
   });
 
