@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.159.4](https://github.com/gbergara/stackforge/compare/v0.159.3...v0.159.4) (2026-12-31)
+
+### ⚡ Performance
+
+* **engine:** the advisor, the plan's figures and the alerts come from Dzygar, several times faster (refs [#400](https://github.com/gbergara/stackforge/issues/400)) ([2d949b5](https://github.com/gbergara/stackforge/commit/2d949b5d9bd5fc659e2b3d0a80d7021d1fb45c22))
+
 ## [0.159.3](https://github.com/gbergara/stackforge/compare/v0.159.2...v0.159.3) (2026-12-31)
 
 ### 🐛 Fixes
