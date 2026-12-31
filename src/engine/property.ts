@@ -1,20 +1,17 @@
 import { acctTx, routed } from "./accounts";
 import { feedMsg } from "../i18n/messages";
-import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M63] Buy to let. Homes follow the market (INE/MITMA price per m²); tenants arrive and leave as Poisson events,
 // a few stop paying; rent income is taxed after the housing-rental reduction (Ley 46/2002, Ley 35/2006 art. 23.2).
 import type { GameState } from "./types";
-import { dateOf, dateStr, feed, fmt$, rng, uid, year } from "./core";
+import { dateOf, dateStr, feed, fmt$, rng, year } from "./core";
 import { HOMES } from "./data/life";
 import { roomsOf } from "./homes";
 import { homeValue } from "./valuation";
 import { HOME_CITY, cityById } from "./data/offices";
 import { propRules } from "./data/propRules";
 import { pushPtx } from "./statement";
-import { lenderFor } from "./banks";
-import { buyBlock, buyTax } from "./buyRules";
-import { annuity, income, mortRate, personal, personalBan, prepay, prepayFee, priceOf, rentOf } from "./life";
+import { annuity, income, mortRate, personal, priceOf, rentOf } from "./life";
 
 export interface Property {
   id: string;
@@ -108,66 +105,6 @@ export function letLoanFor(s: GameState, type: string, years = 25, down = 1 - LE
           v1: fmt$(Math.round(cap)),
         }),
   };
-}
-export function buyToLet(s: GameState, type: string, years = 25, down = 1 - LET_LTV, lid?: string, use: "let" | "empty" = "empty"): string {
-  const li = lid ? (s.homeMarket ?? []).find((x) => x.id === lid) : undefined;
-  if (lid && !li) return tr("That listing is gone.");
-  if (li && !li.sale) return tr("That one is to rent, not for sale.");
-  if (li) type = li.type;
-  const h = HOMES.find((x) => x.id === type);
-  if (!h?.buy) return tr("You can't buy that.");
-  const m = letLoanFor(s, type, years, down, li?.f ?? 1, li?.fr ?? 1);
-  // [#96] rules for foreign buyers there
-  const city0 = li?.city ?? s.home.city ?? HOME_CITY,
-    blk = buyBlock(s, city0, type);
-  if (blk) return blk;
-  const ftax = buyTax(s, city0, type, m.price);
-  if (m.loan > 0 && personalBan(s)) return personalBan(s);
-  if (!m.ok) return m.why;
-  if (s.savings < m.upfront + ftax)
-    return tr("You need {{v0}}: {{v1}}% down plus ≈10% taxes and notary. You have {{v2}}.", {
-      v0: fmt$(m.upfront + ftax),
-      v1: Math.round(m.down * 100),
-      v2: fmt$(s.savings),
-    });
-  if (ftax) personal(s, -ftax, "Foreign buyer tax");
-  s.props = lets(s);
-  const rb = roomsOf(type, li?.m2 ?? m2Of(type));
-  const p: Property = {
-    id: uid(s, "pr"),
-    osmId: li?.osmId,
-    rooms: rb.rooms,
-    baths: rb.baths,
-    type,
-    area: li?.area ?? "the city",
-    city: li?.city,
-    m2: li?.m2,
-    f: li?.f,
-    fr: li?.fr,
-    cond: li?.cond,
-    use,
-    value: m.price,
-    paid: m.price,
-    since: s.day,
-    loan: m.loan
-      ? {
-          bal: m.loan,
-          rate: m.rate,
-          pay: m.pay,
-          left: years * 12,
-          months: years * 12,
-          bank: lenderFor(s, cityById(li?.city ?? HOME_CITY).cc),
-        }
-      : null,
-    tenant: null,
-    vacantSince: s.day,
-  };
-  s.props.push(p);
-  if (li) s.homeMarket = (s.homeMarket ?? []).filter((x) => x !== li);
-  personal(s, -m.upfront, `Bought ${label(p)}${m.loan ? ` (${fmt$(m.loan)} mortgage)` : ""}`);
-  return use === "let"
-    ? tr("It's yours. Finding a tenant usually takes a few weeks.")
-    : tr("It's yours. Let it, move in, or keep it empty: Personal → Homes.");
 }
 export const label = (p: Property) => {
   const base = HOMES.find((h) => h.id === p.type)?.l.split(",")[0] ?? "flat",
@@ -354,60 +291,3 @@ export function fixLeases(s: GameState) {
  * early (LAU art. 11: one month's rent per year left), one month's rent per year left, at least two */
 export const buyoutCost = (s: GameState, p: Property) =>
   p.tenant ? p.tenant.rent * Math.max(2, Math.ceil((p.tenant.until - s.day) / 365)) : 0;
-export function endLeaseEarly(s: GameState, id: string): string {
-  const p = lets(s).find((x) => x.id === id),
-    t = p?.tenant;
-  if (!p || !t) return "";
-  if (t.out != null) return tr("They're already moving out.");
-  const cost = buyoutCost(s, p);
-  if (s.savings < cost)
-    return tr("The tenant wants {{v0}} to leave early; your account has {{v1}}.", { v0: fmt$(cost), v1: fmt$(s.savings) });
-  personal(s, -cost, `Paid the tenant to leave the ${label(p)}`);
-  t.out = s.day + 30;
-  p.noRenew = true;
-  return tr("Agreed: you paid {{v0}} and they move out in 30 days. Then you can move in.", { v0: fmt$(cost) });
-}
-
-// ---------- [M120] your portfolio: like offices, you buy, then choose what each home is for ----------
-/** Start letting a home you own: it goes on the market, and a tenant usually comes within weeks. */
-export function letProp(s: GameState, id: string): string {
-  const p = lets(s).find((x) => x.id === id);
-  if (!p) return "";
-  if (isLet(p) && !p.noRenew) return tr("It's already let.");
-  p.use = "let";
-  p.noRenew = false;
-  if (!p.tenant) p.vacantSince = s.day;
-  return p.tenant
-    ? tr("The lease will be renewed.")
-    : tr("Your {{v0}} is on the rental market. A tenant usually comes within a few weeks.", { v0: label(p) });
-}
-/** Stop letting: an empty home comes off the market now; a tenant stays to the end of their lease (LAU 29/1994 arts. 9–10:
- * the landlord can't end a lease early), and it's not renewed. */
-export function stopLetting(s: GameState, id: string): string {
-  const p = lets(s).find((x) => x.id === id);
-  if (!p) return "";
-  if (!p.tenant) {
-    p.use = "empty";
-    return tr("Off the rental market. It stays empty: you still pay its costs.");
-  }
-  p.noRenew = true;
-  return tr("The tenant can stay until their lease ends ({{v0}}): Spanish law doesn't let you end it early. It won't be renewed.", {
-    v0: dateOf(s, p.tenant.until).toLocaleDateString(dateLoc(), { month: "short", year: "numeric" }),
-  });
-}
-/** Pay off a property's mortgage from your account (0.25% early-repayment fee). */
-export function payPropLoan(s: GameState, id: string, amt?: number, mode: "pay" | "term" = "term"): string {
-  const p = lets(s).find((x) => x.id === id),
-    L = p?.loan;
-  if (!p || !L) return "";
-  // [#111] part or all of it, with the early-repayment fee of the country the home is in
-  const part = Math.min(L.bal, Math.max(0, Math.round(amt ?? L.bal))),
-    fee = Math.round(part * prepayFee(s, L, cityById(p.city ?? HOME_CITY).cc));
-  if (part <= 0) return "";
-  if (s.savings < part + fee)
-    return tr("You need {{v0}} in your account (including a {{v1}} fee).", { v0: fmt$(part + fee), v1: fmt$(fee) });
-  personal(s, -(part + fee), `Early repayment on the mortgage on your ${label(p)}`);
-  const msg = prepay(L, part, fee, mode);
-  if (L.bal <= 1) p.loan = null;
-  return msg;
-}

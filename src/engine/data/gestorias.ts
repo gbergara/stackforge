@@ -40,9 +40,6 @@ export const FIRM_KINDS: FirmKind[] = perLang(() => [
 ]);
 /** fee per job, € of 1998 in Spain: periodic return, yearly return, registering a company */
 export const GEST_FEE = { p: { sole: 45, co: 110 }, y: { sole: 60, co: 320 }, reg: 250 };
-/** fixed fine for a late or wrong return (Spain: Ley 58/2003 General Tributaria art. 198, €200; elsewhere the same
- *  order of size: UK £100 late-filing penalty, Germany Verspätungszuschlag from €25 a month) */
-export const FINE = 200;
 
 type MD = [number, number]; // month, day
 export interface Filing {

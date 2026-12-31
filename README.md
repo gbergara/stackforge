@@ -236,8 +236,10 @@ npx vite-node scripts/report.ts 10 11,12,13  # three strategies × three worlds 
 
 ## 🗂️ Code layout
 
-- `src/engine/`: the simulation. Pure TypeScript with no browser code. The UI only calls `act(state, action)` and
-  `tick(state)`. `docs.ts` holds the Engine screen's description of every formula.
+- `dzygar/game/`: the rules, in Rust on the [Dzygar](https://github.com/gbergara/dzygar) kernel. Every action and every
+  day of the game is played here.
+- `src/engine/`: what the screens read the game with. Pure TypeScript with no browser code: the state, new games, loading
+  saves, estimates and advice. `docs.ts` holds the Engine screen's description of every formula.
 - `src/engine/data/`: historical data (gear and prices by year, cities, countries, roles).
 - `src/ui/`: the React interface (`kit.tsx` and `skills.tsx` hold shared pieces).
 - `src/i18n/`: translations; `locales/*.json` holds one file per language.

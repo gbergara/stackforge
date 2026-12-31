@@ -1,5 +1,5 @@
 // [#278] Finance/CFO/accountants actively work overdue invoices by a safe, player-controlled policy.
-import { act } from "../testPlay";
+import { act, setCollectionsPolicy, chase, remindInvoice, receivablesTick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame, type GameState, type Person, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
@@ -11,11 +11,9 @@ import {
   expectedCollectionProb,
   financeCollectionsActor,
   legalCollectionsActor,
-  setCollectionsPolicy,
   worthAutoCollection,
 } from "./collectionsPolicy";
-import { chase, clientCollectionEvents, remindInvoice, allCollectionEvents } from "./collections";
-import { receivablesTick } from "./contracts";
+import { clientCollectionEvents, allCollectionEvents } from "./collections";
 
 const SK: Sk = [60, 60, 60, 60];
 function setup(seed = 278) {

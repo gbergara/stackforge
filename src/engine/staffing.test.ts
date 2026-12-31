@@ -1,14 +1,14 @@
 // [#350] Staffing agreements of an outsourcing company: action → state → daily tick → invoices, seats and renewals.
-import { act, tick } from "../testPlay";
+import { act, tick, contractsTick, staffingTick } from "../testPlay";
 import { beforeEach, describe, expect, it } from "vitest";
 import { deserialize, newGame, serialize, type GameState, type Person } from "./index";
 import { makePerson } from "./hiring";
 import { registerNow } from "./incorporation";
-import { contractsTick, teamMeetsBar } from "./contracts";
+import { teamMeetsBar } from "./contracts";
 import { entityMonthly } from "./employment";
 import { outsourcingCapacity, outsourcingStats, outsourcingSubs, spinOutPlan } from "./outsourcing";
 import { placementOf, type StaffRequest } from "./placements";
-import { billRate, candidatesFor, renewChance, requestRate, staffingTick } from "./staffing";
+import { billRate, candidatesFor, renewChance, requestRate } from "./staffing";
 
 let s: GameState, crew: Person[];
 const arm = () => outsourcingSubs(s)[0]!;

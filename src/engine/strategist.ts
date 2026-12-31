@@ -1,18 +1,10 @@
-// [#374] The strategic advisor is a person. `advisorReport` works out every problem the company has; this file decides how
-// much of it reaches you: what anyone would notice, what your Chief Strategy Officer sees, and what the last review you
-// bought found. Seeing a problem is an item of a test: the chance grows with skill and falls with how hard the problem is
-// (the one-parameter logistic model, Rasch 1960). Texts and numbers are in docs.ts ("strategist").
-import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
 import { ADVISOR_AREAS, advisorReport, type AdvisorArea, type AdvisorFinding, type AdvisorReport } from "./advisor";
-import { dateOf, feed, fmt$, touchPeople } from "./core";
+import { dateOf } from "./core";
 import { roleOf, TOP_MGR } from "./data/people";
-import { ceoSkill, hashGauss, normInv, seatOf, type Okr } from "./exec";
-import { execTaken } from "./hiring";
-import { hqCountry, spend } from "./ledger";
+import { ceoSkill, hashGauss, normInv, type Okr } from "./exec";
+import { hqCountry } from "./ledger";
 import { clamp } from "./models";
-import { logCareer, mgrTitle, titleOf } from "./people";
-import { goalSolves, problems } from "./planning";
+import { goalSolves } from "./planning";
 import type { GameState, Person } from "./types";
 import { marketRole } from "./wages";
 
@@ -119,75 +111,8 @@ export const reviewDays = (s: GameState) => Math.min(20, 3 + Math.floor(s.people
  * (the rule of three of professional firms, Maister 1993), over 21 working days a month. */
 export const reviewFee = (s: GameState, k: ReviewKind) =>
   Math.round(((marketRole(s, { cc: s.company?.cc ?? hqCountry(s) }, "cso", k.lvl) * 3) / 21) * reviewDays(s));
-export function buyReview(s: GameState, kind: string): string {
-  const k = REVIEWS.find((x) => x.id === kind);
-  if (!k) return "";
-  if (!s.company) return tr("Register a company first (Company screen).");
-  const fee = reviewFee(s, k);
-  if (s.cash < fee) return tr("You need {{v0}} for this review.", { v0: fmt$(fee) });
-  spend(s, "Professional services|Consulting", fee, "Strategy review");
-  const found = problems(advisorReport(s)).filter((f) => !isPlain(f.id) && spots(`review:${s.day}:${k.id}`, k.skill, f));
-  s.strat = { ...s.strat, review: { day: s.day, kind: k.id, ids: found.map((f) => f.id).sort() } };
-  feed(
-    s,
-    found.length ? "good" : "",
-    feedMsg("The strategy review is ready"),
-    found.length
-      ? feedMsg("Problems found beyond the obvious ones: {{n}}. Read them in Company → Advisor; the report is good for three months.", {
-          n: found.length,
-        })
-      : feedMsg("They found nothing beyond the obvious. A better consultant might see more."),
-  );
-  return "";
-}
 /** Who can be promoted to strategist: leaders, from Manager up, other than the CEO. */
 export const canLeadStrategy = (p: Person) =>
   !p.founder && p.track === "mgr" && p.level >= 4 && !p.notice && !["ceo", "cso"].includes(p.role);
 /** What they are paid in the new job: the market for a CSO, never less than now. */
 export const csoPay = (s: GameState, p: Person) => Math.max(p.salary, marketRole(s, { cc: p.cc }, "cso", TOP_MGR, s.day, false, true));
-export function appointCso(s: GameState, id: string): string {
-  const p = s.people.find((x) => x.id === id);
-  if (!p) return "";
-  const taken = execTaken(s, "cso");
-  if (taken) return taken;
-  if (!canLeadStrategy(p)) return tr("Only a manager or above can become CSO.");
-  const before = p.salary;
-  s.strat = { ...s.strat, was: { id, role: p.role, track: p.track, level: p.level } };
-  p.salary = csoPay(s, p);
-  p.role = "cso";
-  p.level = TOP_MGR;
-  p.levelSince = s.day;
-  for (const t of s.teams) t.members = t.members.filter((x) => x !== id); // a C-level joins Leadership
-  for (const o of s.orgs ?? []) if (o.director === id) o.director = undefined;
-  touchPeople(s);
-  logCareer(s, p, "promo", "Promoted to CSO", before);
-  p.morale = clamp(p.morale + APPOINT_MORALE, 0, 100);
-  feed(
-    s,
-    "good",
-    feedMsg("{{name}} is your new CSO", { name: p.name }),
-    feedMsg("They know the company from day one, and earn {{v0}} a month. Their old job is empty.", { v0: fmt$(p.salary) }),
-  );
-  return "";
-}
-/** Morale from the promotion, and lost when it is undone. */
-const APPOINT_MORALE = 12;
-export function returnCso(s: GameState): string {
-  const p = strategist(s),
-    was = p && oldJob(s, p);
-  if (!p || !was) return "";
-  if (was.track === "mgr" && was.level >= TOP_MGR) {
-    const top = mgrTitle(was.role, TOP_MGR),
-      who = s.people.find((x) => x !== p && seatOf(x) === top && !x.founder);
-    if (who) return tr("You already have a {{top}}: {{name}}.", { top, name: who.name });
-  }
-  p.role = was.role;
-  p.track = was.track;
-  p.level = was.level;
-  p.levelSince = s.day;
-  touchPeople(s);
-  logCareer(s, p, "seat", `Back to ${titleOf(p)}`);
-  p.morale = clamp(p.morale - APPOINT_MORALE, 0, 100);
-  s.strat = { ...s.strat, was: undefined };
-  return tr("{{name}} is back in their old job, on the same pay.", { name: p.name });
-}

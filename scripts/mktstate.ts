@@ -1,7 +1,8 @@
+import { act, tick } from "../src/testPlay";
 import { registerNow } from "../src/engine/incorporation";
 // Builds a sample state with a listed company and index funds, for screenshots of Finance → Markets.
 import { writeFileSync } from "node:fs";
-import { act, newGame, tick, serialize } from "../src/engine";
+import { newGame, serialize } from "../src/engine";
 import { listCompany, fundamental } from "../src/engine/market";
 const s = newGame(5, undefined, "Ane", 1998);
 act(s, { t: "buyUsed", id: "beige" });

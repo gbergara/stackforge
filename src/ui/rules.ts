@@ -1,12 +1,13 @@
-// [#321] The rules of the game run on the Dzygar kernel (Rust, compiled to WebAssembly); the screens read a copy of the
-// game in TypeScript, and after every action and every day only what changed is copied over. A browser that can't run
-// it (WebAssembly SIMD: Chrome 91, Firefox 89, Safari 16.4) plays with the TypeScript rules, which give the same game.
+// [#321] The rules of the game run on the Dzygar kernel (Rust, compiled to WebAssembly). The screens read a copy of the
+// game, and after every action and every day only what changed is copied over. It needs WebAssembly SIMD and
+// DecompressionStream: Chrome 91, Firefox 113, Safari 16.4.
 import { loadDzygar, packed } from "virtual:dzygar";
-import { type Action, act, type GameState, serialize, tick } from "../engine";
+import { type Action, type GameState, serialize } from "../engine";
 import { touchPeople } from "../engine/core";
 import { syncTitles } from "../engine/exec";
+import { tr } from "../i18n/core";
 import { renderMessage } from "../i18n/messages";
-import { columnsOf, inColumns, leaveColumns, place } from "./columns";
+import { columnsOf, inColumns, place } from "./columns";
 
 type Kernel = Awaited<ReturnType<typeof loadDzygar>>;
 /** the whole day, among the steps the kernel can run (`STEPS` in dzygar/game/src/host.rs) */
@@ -15,22 +16,29 @@ const text = new TextDecoder(),
   bytes = new TextEncoder();
 
 let kernel: Kernel | null = null,
+  /** the kernel's program, unpacked: a new one starts from it when one stops */
+  program: ArrayBuffer | null = null,
   /** the copy the kernel's game matches: another game has to be loaded first */
   known: GameState | null = null;
 
-/** Unpacks and starts the kernel. Without it the TypeScript rules carry on. */
-export async function startRules(off = false): Promise<void> {
-  if (off || kernel || !packed) return;
+/** Unpacks and starts the kernel. Says whether the game can be played: an old browser can't run it. */
+export async function startRules(): Promise<boolean> {
+  if (kernel) return true;
   try {
-    const zipped = Uint8Array.from(atob(packed), (c) => c.charCodeAt(0));
-    const wasm = new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"));
-    kernel = await loadDzygar(await new Response(wasm).arrayBuffer());
+    if (!program) {
+      const zipped = Uint8Array.from(atob(packed), (c) => c.charCodeAt(0));
+      const wasm = new Blob([zipped]).stream().pipeThrough(new DecompressionStream("gzip"));
+      program = await new Response(wasm).arrayBuffer();
+    }
+    kernel = await loadDzygar(program);
+    return true;
   } catch (e) {
-    console.warn("Dzygar didn't start; playing with the TypeScript rules", e);
+    console.error("Dzygar didn't start", e);
+    return false;
   }
 }
-/** what runs the rules now */
-export const rulesOn = (): "Dzygar" | "TypeScript" => (kernel ? "Dzygar" : "TypeScript");
+/** whether the rules are running: not for a moment after they stop */
+export const rulesOn = () => kernel !== null;
 
 function send(k: Kernel, what: Uint8Array) {
   const command = new Uint8Array(8 + what.length);
@@ -48,7 +56,7 @@ function update(it: object, { set, gone }: News) {
   Object.assign(it, set);
   for (const field of gone ?? []) delete it[field as never];
 }
-/** Brings the screens' copy up to date. Games, people and the rest stay the same objects, as when TypeScript plays. */
+/** Brings the screens' copy up to date. Games, people and the rest stay the same objects. */
 function copy(k: Kernel, s: GameState) {
   // the screens keep the time of day, and the version that saves the game
   const [changes, day] = inColumns(s) ? columnsOf(k.query(4)) : [text.decode(k.query(3))],
@@ -69,19 +77,21 @@ function copy(k: Kernel, s: GameState) {
   touchPeople(s); // nothing worked out from the people before is reused
 }
 /** The kernel, playing this game. */
-function playing(s: GameState): Kernel | null {
-  if (kernel && known !== s) {
+function playing(s: GameState): Kernel {
+  if (!kernel) throw new Error("the rules are starting again");
+  if (known !== s) {
     kernel.start(bytes.encode(serialize(s)));
     kernel.query(inColumns(s) ? 4 : 3); // all of it: the screens have it already
     known = s;
   }
   return kernel;
 }
-/** What failed is not the end of the game: the TypeScript rules go on from the screens' copy, which is untouched. */
-function giveUp(e: unknown) {
-  console.error("Dzygar stopped; playing with the TypeScript rules", e);
-  if (known) leaveColumns(known);
+/** What failed changed nothing in the screens' copy: a new kernel takes the game from there. */
+function restart(e: unknown) {
+  console.error("Dzygar stopped", e);
+  if (!kernel) return; // it is starting already
   kernel = known = null;
+  void startRules();
 }
 
 /** Somebody may have changed the screens' copy: the kernel takes the game from it next time. */
@@ -93,28 +103,24 @@ export const changedByHand = () => {
 export function play(s: GameState, a: Action): string {
   try {
     const k = playing(s);
-    if (k) {
-      send(k, new Uint8Array([255, ...bytes.encode(JSON.stringify(a))]));
-      const said = JSON.parse(text.decode(k.query(2)));
-      copy(k, s);
-      return said ? renderMessage(said) : "";
-    }
+    send(k, new Uint8Array([255, ...bytes.encode(JSON.stringify(a))]));
+    const said = JSON.parse(text.decode(k.query(2)));
+    copy(k, s);
+    return said ? renderMessage(said) : "";
   } catch (e) {
-    giveUp(e);
+    restart(e);
+    return tr("Something went wrong and nothing was done. Your game is as it was: try again.");
   }
-  return act(s, a);
 }
-/** Lets days go by. */
-export function pass(s: GameState, days: number): void {
+/** Lets days go by. Says whether they did: if one can't be played, the game stays as it was before all of them. */
+export function pass(s: GameState, days: number): boolean {
   try {
     const k = playing(s);
-    if (k) {
-      for (let i = 0; i < days; i++) send(k, new Uint8Array([DAY]));
-      copy(k, s);
-      return;
-    }
+    for (let i = 0; i < days; i++) send(k, new Uint8Array([DAY]));
+    copy(k, s);
+    return true;
   } catch (e) {
-    giveUp(e);
+    restart(e);
+    return false;
   }
-  for (let i = 0; i < days; i++) tick(s);
 }

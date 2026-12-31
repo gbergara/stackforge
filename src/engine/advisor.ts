@@ -2,7 +2,7 @@
 // diagnosis (portfolio ceilings, one-off roll-off, allocation, pricing, hiring, retention, subsidiaries).
 // Pure engine code: no UI, no network, no model; every number comes from the existing cited models.
 import { goalSolves } from "./planning";
-import { seenReport, strategist } from "./strategist";
+import { seenReport } from "./strategist";
 import { cashPace, EASY_MONTHS, runway } from "./runway";
 import type { GameState, Person, Product } from "./types";
 import { dateOf, fmt$, fmtMoney } from "./core";
@@ -16,7 +16,7 @@ import { burn, employerSS, payroll } from "./ledger";
 import { operatingRevenue, ranking, stageMetrics, stageOf, myRevenue, STAGES } from "./ranking";
 import { peopleCare } from "./hr";
 import { subsidiaryAdvice, suggestedTrim } from "./subsidiaryReview";
-import { EXEC_PICK_MAX, costCuts, hasExecTeam, seatHolder, staleJobs, stepDone, type Okr, type Step } from "./exec";
+import { costCuts, seatHolder, staleJobs, type Okr, type Step } from "./exec";
 import { supportLoad } from "./leadership";
 import type { Action } from "./actions";
 import { groupSubHeads, isOutsourcingSub, outsourcingCapacity, outsourcingClients, outsourcingStats } from "./outsourcing";
@@ -1373,63 +1373,4 @@ export function advisorProposal(r: AdvisorReport, goals: Okr[]): Omit<Okr, "id" 
 export function advisorSteps(s: GameState, own?: Okr, others: Okr[] = []): Step[] {
   const r = seenReport(s, advisorReport(s), own);
   return advisorPlanFields(r, (id) => others.some((o) => o.kind !== "advisor" && goalSolves(o, id, r)))?.steps ?? [];
-}
-/** The advisor's plan as an owned goal: the CSO's when there is one, otherwise the founder/CEO's. */
-export function advisorPlanOkr(s: GameState, own?: Okr): Okr | null {
-  const fields = advisorPlanFields(seenReport(s, advisorReport(s), own));
-  if (!fields) return null;
-  const cso = strategist(s),
-    who = cso ?? s.people.find((p) => p.founder);
-  if (!who) return null;
-  return { ...fields, id: `adv${s.day}`, who: who.id, seat: cso ? "CSO" : "CEO" };
-}
-/** Put the advisor review into the current quarter's goals (idempotent). If the plan is full, a headcount goal is
- * replaced first, else the last picked goal. */
-export function adoptAdvisorGoal(s: GameState): string {
-  if (!hasExecTeam(s)) return tr("Hire a C-level or take a seat first: quarterly goals need an executive team.");
-  const fresh = advisorPlanOkr(
-    s,
-    s.exec?.props.find((o) => o.kind === "advisor" && o.end == null),
-  );
-  if (!fresh) return tr("The advisor has no priority actions for this quarter.");
-  const e = (s.exec ??= { q: "", day: s.day, props: [], picked: [], held: false, hist: [] });
-  if (!e.props.length && !e.held) {
-    const d = dateOf(s);
-    e.q = `${d.getFullYear()} Q${Math.floor(d.getMonth() / 3) + 1}`;
-    e.day = s.day;
-  }
-  const existing = e.props.find((o) => o.kind === "advisor" && o.end == null);
-  let goal = fresh;
-  if (existing) {
-    // [#351] what you already solved stays in the goal, ticked, even though the advisor no longer lists it
-    const done = (existing.steps ?? []).filter((st) => stepDone(s, st)).map((st) => ({ ...st, done: true })),
-      keys = new Set(done.map((st) => st.key)),
-      steps = [...done, ...(fresh.steps ?? []).filter((st) => !keys.has(st.key))];
-    goal = { ...fresh, id: existing.id, start: existing.start, steps, target: steps.length };
-    Object.assign(existing, goal);
-  } else {
-    if (e.props.some((o) => o.id === goal.id)) goal.id = `${goal.id}-${e.props.length}`;
-    if (e.held) goal.start = s.day;
-    e.props.unshift(goal);
-  }
-  if (!e.held)
-    return existing ? tr("Advisor plan refreshed for this quarter's meeting.") : tr("Advisor plan added to this quarter's meeting.");
-  let replaced = "";
-  if (!e.picked.includes(goal.id)) {
-    if (e.picked.length >= EXEC_PICK_MAX) {
-      const picked = e.props.filter((o) => e.picked.includes(o.id) && o.end == null && o.kind !== "advisor");
-      const drop = picked.find((o) => o.kind === "heads") ?? picked[picked.length - 1];
-      if (drop) {
-        replaced = say(drop.title);
-        e.picked = e.picked.filter((id) => id !== drop.id);
-        e.props = e.props.filter((o) => o !== drop);
-      }
-    }
-    e.picked.push(goal.id);
-  }
-  return replaced
-    ? tr('Advisor plan added to this quarter\'s goals (replaced "{{title}}").', { title: replaced })
-    : existing
-      ? tr("Advisor plan refreshed in this quarter's goals.")
-      : tr("Advisor plan added to this quarter's goals.");
 }

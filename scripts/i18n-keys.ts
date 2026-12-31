@@ -97,7 +97,55 @@ export function usedKeys(): Set<string> {
     };
     v(sf);
   }
+  for (const k of ruleTexts()) keys.add(k);
   return keys;
+}
+/** Short texts the rules pick with an `if` ("home", "years"), which can't be told apart from ids. */
+const SHORT = [
+  "a coworking space",
+  "a real office",
+  "business",
+  "corporate tax return and annual accounts",
+  "could be stronger",
+  "hiring for it",
+  "home",
+  "is in the distress zone",
+  "it stays live, with ops, support, sales and marketing as before",
+  "people are",
+  "person is",
+  "personal",
+  "the build pauses where it is",
+  "year",
+  "yearly income-tax return",
+  "years",
+  "your Finance team",
+  "your decision",
+];
+/** The texts the rules write (dzygar/game/src): what goes into msg(), say(), is() or told(), and the ledger's two parts.
+ *  A sentence chosen some other way counts when a language file has it; `npm run fuzz:rules` finds the ones none has. */
+export function ruleTexts(): Set<string> {
+  const out = new Set(SHORT),
+    es = JSON.parse(readFileSync("src/i18n/locales/es.json", "utf8")) as Record<string, string>;
+  for (const f of globSync("dzygar/game/src/**/*.rs")) {
+    const src = readFileSync(f, "utf8")
+      .split("#[cfg(test)]")[0]
+      .replace(/^\s*\/\/.*$/gm, "");
+    for (const m of src.matchAll(/"((?:[^"\\]|\\[\s\S])*)"/g)) {
+      const k = m[1]
+          .replace(/\\\n\s*/g, "")
+          .replace(/\\n/g, "\n")
+          .replace(/\\(["\\])/g, "$1"),
+        ledger = /^([A-Z][A-Za-z &]+)\|([A-Z][^|\n{]+[^|\s{])$/.exec(k);
+      if (ledger) for (const x of ledger.slice(1)) out.add(x);
+      else if (
+        /\b(msg|say|is|told)\(\s*$/.test(src.slice(Math.max(0, m.index - 60), m.index))
+          ? /[a-z]{2}/i.test(k.replace(/\{\{.*?\}\}/g, ""))
+          : / /.test(k) && k in es
+      )
+        out.add(k);
+    }
+  }
+  return out;
 }
 if (process.argv[1]?.includes("vite-node") && !process.env.VITEST) {
   const keys = usedKeys(),

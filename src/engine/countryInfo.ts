@@ -190,7 +190,6 @@ export function countryFacts(s: GameState, cc: string, y = year(s)) {
     },
   };
 }
-export type CountryFacts = ReturnType<typeof countryFacts>;
 
 /** history for the charts: one point per year, 1996 to y */
 export function countrySeries(cc: string, y: number, from = 1996) {

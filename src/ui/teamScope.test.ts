@@ -1,9 +1,9 @@
-import { act } from "../testPlay";
+import { act, orgsTick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { newGame } from "../engine";
-import { orgsTick } from "../engine/orgs";
+
 import { TeamCard } from "./screens/Team";
 import { DutyPicker } from "./screens/TeamViews";
 

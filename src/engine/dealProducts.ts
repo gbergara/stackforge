@@ -7,7 +7,7 @@ import { CATS, MODELS } from "./data/categories";
 import { STACKS, type StackGroup } from "./data/tech";
 import { INDUSTRY, type IndustryId } from "./data/industries";
 import { clamp } from "./models";
-import { year, fmt$, fmtN } from "./core";
+import { year } from "./core";
 import { uid } from "./core";
 import { createProduct, refPrice, stackQuality } from "./products";
 
@@ -372,5 +372,3 @@ export function productFromTarget(s: GameState, t: TargetProduct): Product {
   if (!Number.isFinite(rp) || rp <= 0) p.price = Math.max(1, t.actual.price);
   return p;
 }
-/** Human-readable summary used by tests/docs/UI: e.g. 1.2k users, €3.4k/mo MRR. */
-export const targetMetricsLine = (m: TargetMetrics) => `${fmtN(m.users)} users · ${fmt$(m.mrr)}/mo · ${m.rating.toFixed(2)}★`;

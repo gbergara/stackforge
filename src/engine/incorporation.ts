@@ -4,7 +4,7 @@ import { feedMsg } from "../i18n/messages";
 // start a business" for that country and year (data/countries setup), split over the steps; fees add up to the
 // form's cost. A sole trader registers the same day (Spain: modelo 036/037 and RETA). Sources in docs.ts ("incorp").
 import type { GameState } from "./types";
-import { feed, year, dateStr, fmt$ } from "./core";
+import { feed, year, dateStr } from "./core";
 import { tr } from "../i18n/core";
 import { spend, hqCountry } from "./ledger";
 import { personal } from "./life";
@@ -15,8 +15,6 @@ import { worldOf } from "./data/world";
 import { homeCityOf } from "./data/offices";
 import { regInfo, recordRegistration, type Form } from "./registry";
 import { onRegister } from "./tax";
-import { freeToSettle } from "./residence";
-import { CNAME } from "./data/people";
 import { eresReady } from "./eresidency";
 import { gestFee, gestRegFactor, myGestor } from "./gestoria";
 
@@ -139,65 +137,6 @@ export const regPlaces = (s: GameState, form: Form) => [
 ];
 // Before registration act temporarily moves savings into cash. Conversions use company cash alone.
 export const registrationFunds = (s: GameState) => (s.company ? s.cash : s.cash + s.savings);
-export function startIncorp(s: GameState, name: string, form: Form, where?: string): string {
-  if (s.incorp) return tr("Your registration is already under way.");
-  // [#151] only a public limited company (an SA, a PLC, an AG) can have its shares listed (Directive (EU) 2017/1132,
-  // art. 2 and annex I; Spain: Ley de Sociedades de Capital, art. 495), and a sole trader has no shares for investors at all
-  if (s.stock && form !== "corp") return tr("A listed company has to stay a corporation: only an SA can have listed shares.");
-  if (form === "sole" && (s.cap ?? []).length > 1)
-    return tr("A sole trader has no shares, and you have other shareholders: you can't go back to being one.");
-  const cc = where && regPlaces(s, form).includes(where) ? where : hqCountry(s);
-  if (where && where !== cc) return tr("You can't register there yet.");
-  if (!s.company && s.residence?.[cc]?.kind === "nomad" && !freeToSettle(s, cc))
-    return tr(
-      "Your digital nomad visa doesn't let you run a company in {{country}}: apply for a self-employment or start-up permit there.",
-      { country: tr(CNAME[cc] ?? cc) },
-    );
-  const city = cc === hqCountry(s) ? homeCityOf(s) : cc === "EE" ? "tll" : homeCityOf(s),
-    steps = incSteps(s, form, cc, city),
-    { fee } = incTotal(steps);
-  const available = registrationFunds(s);
-  if (available < fee) return tr("You need {{v0}}; you have {{v1}}", { v0: fmt$(fee), v1: fmt$(available) });
-  const nm = s.company?.name ?? (name.trim().slice(0, 28) || "Halfbyte Labs");
-  if (form === "sole" && !s.company) {
-    spend(s, "Legal & admin|Registration", fee, `Registered as ${FORMS[0].l}`);
-    complete(
-      s,
-      nm,
-      form,
-      steps.map((x) => ({ ...x, start: s.day, done: s.day })),
-    );
-    return tr("{{name}}: {{l}}", { name: nm, l: tr(FORMS[0].l) });
-  }
-  s.incorp = { name: nm, form, cc, city, start: s.day, steps, conv: !!s.company };
-  const st = steps[0];
-  st.start = s.day;
-  if (st.fee) spend(s, "Legal & admin|Registration", st.fee, st.l);
-  const { days } = incTotal(steps);
-  return tr("Registration started. Steps: {{n}}. It should take {{v0}}.", {
-    n: steps.length,
-    v0: days < 1 ? tr("less than a day") : days === 1 ? tr("about a day") : tr("about {{d}} days", { d: days }),
-  });
-}
-/** Daily: finish the step that's due and start the next; the last one creates (or converts) the company. */
-export function incorpTick(s: GameState) {
-  const p = s.incorp;
-  if (!p) return;
-  for (let k = 0; k < p.steps.length; k++) {
-    const st = p.steps.find((x) => x.done == null);
-    if (!st) break;
-    st.start ??= s.day;
-    if (s.day < st.start + st.days) return;
-    st.done = s.day;
-    const nx = p.steps.find((x) => x.done == null);
-    if (nx) {
-      nx.start = s.day;
-      pay(s, nx.fee, nx.l);
-    }
-  }
-  s.incorp = undefined;
-  complete(s, p.name, p.form, p.steps, p.cc, p.city);
-}
 /** Register at once (setup for tests, bots and scenarios): every step done today, fees paid. */
 export function registerNow(s: GameState, name: string, form: Form) {
   const steps = incSteps(s, form),
@@ -209,11 +148,6 @@ export function registerNow(s: GameState, name: string, form: Form) {
     form,
     steps.map((x) => ({ ...x, start: s.day, done: s.day })),
   );
-}
-export function cancelIncorp(s: GameState): string {
-  if (!s.incorp) return "";
-  s.incorp = undefined;
-  return tr("Registration cancelled. The fees already paid are gone.");
 }
 function complete(s: GameState, name: string, form: Form, steps: IncStep[], cc?: string, city?: string) {
   const f = FORMS.find((x) => x.id === form)!;

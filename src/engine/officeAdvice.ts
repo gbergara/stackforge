@@ -3,8 +3,6 @@
 import type { GameState, OfficeListing, Person } from "./types";
 import { deskNeed, officeCap, officeLoanFor, roomIn } from "./offices";
 import { TOP_MGR, roleOf } from "./data/people";
-import { feed, firstName, fmt$ } from "./core";
-import { feedMsg, type FeedMessage } from "../i18n/messages";
 
 export interface OfficeBuyCandidate {
   listing: OfficeListing;
@@ -70,49 +68,4 @@ export function officeShortage(s: GameState): OfficeShortage {
       })
       .slice(0, 3);
   return { short, free: Math.max(0, free), room, openPosts, needed, peopleLead, cfo, candidates };
-}
-
-/** Weekly-ish (90-day cooldown): mail when desks are tight, with the best office to buy for the team. */
-export function officeAdviceTick(s: GameState) {
-  if (!s.company) return;
-  const a = officeShortage(s);
-  if (!a.short) {
-    if (s.officeAdviceAt != null) s.officeAdviceAt = undefined;
-    return;
-  }
-  if (s.officeAdviceAt != null && s.day - s.officeAdviceAt < 90) return;
-  s.officeAdviceAt = s.day;
-  const speaker = (p: Person, dept: "people" | "finance"): FeedMessage =>
-      feedMsg("{{name}} ({{role}})", { name: firstName(p), role: feedMsg(officeAdvisorTitleKey(p, dept)) }),
-    people = a.peopleLead ? speaker(a.peopleLead, "people") : null,
-    finance = a.cfo ? speaker(a.cfo, "finance") : null,
-    who = people && finance ? feedMsg("{{v0}} and {{v1}}", { v0: people, v1: finance }) : (people ?? finance ?? feedMsg("Your team"));
-  const top = a.candidates[0],
-    cand = top
-      ? feedMsg("Best option on the market: {{name}}, {{desks}} desks, {{price}} ({{upfront}} upfront, {{monthly}}/month).", {
-          name: top.listing.name,
-          desks: top.listing.desks,
-          price: fmt$(top.listing.price),
-          upfront: fmt$(top.upfront),
-          monthly: fmt$(top.monthly),
-        })
-      : feedMsg("No office is for sale right now: search the listings or lease space.");
-  feed(
-    s,
-    "bad",
-    feedMsg("Office space is running short"),
-    feedMsg(
-      "{{who}}: {{free}} desks free for {{people}} people{{posts}}. You need about {{needed}} more desks for open roles and planned growth. {{cand}} Buy for your team to use, not as an investment. Open Company → Offices.",
-      {
-        who,
-        free: a.free,
-        people: s.people.length,
-        posts: a.openPosts ? feedMsg(" ({{n}} already promised to open posts)", { n: a.openPosts.toFixed(1) }) : "",
-        needed: a.needed,
-        cand,
-      },
-    ),
-    undefined,
-    who,
-  );
 }

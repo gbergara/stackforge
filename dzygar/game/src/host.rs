@@ -74,9 +74,9 @@ impl CanonicalState for World {
     }
 }
 
-/// One ported step of a day, run on request while the port is compared with TypeScript.
+/// One part of a day, played on its own for a test (`src/testPlay.ts`).
 type Step = fn(&mut GameState);
-/// By the number the comparison asks for (`scripts/dzygarParity.ts`).
+/// By the number the test asks for.
 const STEPS: [Step; 79] = [
     sync_all,
     learn,
@@ -215,7 +215,7 @@ impl RuleSet for Rules {
 }
 
 impl WasmGame for Rules {
-    /// Start message: a game in the TypeScript engine's JSON.
+    /// Start message: a saved game's JSON.
     fn start(init: &[u8]) -> Result<(World, TickConfig), &'static str> {
         let world = Self::decode_snapshot(init).map_err(|e| e.key())?;
         Ok((world, Self::config(init)?))

@@ -127,9 +127,6 @@ for (const c of CITIES) {
 export const cityById = (id: string): City => CITY_BY_ID.get(id)!;
 /** [#287] Cached cities of a country (never refilter the full expanded list in hot loops). */
 export const citiesIn = (cc: string): City[] => CITY_BY_CC.get(cc) ?? [];
-/** [M120] Cities sorted by country, then name (for pickers). */
-export const citiesByCountry = (cname: (cc: string) => string = (c) => c) =>
-  [...CITIES].sort((a, b) => cname(a.cc).localeCompare(cname(b.cc)) || a.l.localeCompare(b.l));
 export const HOME_CITY = "bcn";
 /** [M101] where you live (your home town at the start): its city and country, and its price level against Barcelona's
  * (the city pay index doubles as a price-level index, as Eurostat's comparative price levels track wages closely). */

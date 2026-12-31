@@ -3,12 +3,11 @@ import { idx, personalTax, selfMonthly, selfScheme } from "./pit";
 import { ssRate } from "./data/countries";
 import { fxRate } from "./countryInfo";
 import { feedMsg } from "../i18n/messages";
-import { hqCountry } from "./ledger";
 import { homeCc } from "./data/offices";
 // Self-employment in Spain: RETA social security, the minimum-wage "habitual activity" threshold,
 // Modelo 347 cross-checks, and what happens if you're caught (or come forward). [M55]
 import type { GameState } from "./types";
-import { feed, fmt$, rng, year, dateOf } from "./core";
+import { feed, fmt$, year, dateOf } from "./core";
 import { spend } from "./ledger";
 
 /** Spanish minimum wage (SMI), € per month, paid 14 times a year (BOE royal decrees). */
@@ -192,15 +191,6 @@ export const reported = (s: GameState) =>
   (year(s) >= 2023 && onlineIncome(s) > 2000 ? 1 : 0);
 /** Detection hazard per year: random inspections plus cross-checks of clients' Modelo 347 returns. */
 export const inspectLambda = (s: GameState) => (s.informal.owed > 0 ? 0.1 + 0.45 * reported(s) : 0);
-
-export function taxTick(s: GameState) {
-  if (s.company) return;
-  roll(s);
-  const f = s.informal;
-  if (f.inc > informalLimit(f.yr, homeCc(s))) f.owed += 12 / 365;
-  const lam = inspectLambda(s);
-  if (lam && rng(s).chance(lam / 365)) inspection(s);
-}
 export const backBill = (s: GameState, surcharge: number, penalty: number) => {
   // [#23] months owed at your country's full contribution; income tax at your own rate where you live
   const cc = homeCc(s),
@@ -230,24 +220,6 @@ function settle(s: GameState, surcharge: number, penalty: number, why: string) {
   s.informal.owed = 0;
   s.informal.untaxed = 0;
   return b;
-}
-function inspection(s: GameState) {
-  const me = s.people.find((p) => p.founder)!;
-  const b = settle(s, 0.2, 0.5, "surcharge");
-  s.company = { name: me.name, form: "sole", founded: year(s) };
-  s.entities ??= [{ cc: hqCountry(s), kind: "hq", opened: s.day, ready: s.day }]; // [M123]
-  s.regDay = s.day;
-  s.noPlana = true;
-  if (s.teams[0]?.name === "Just me") s.teams[0].name = "Founding team";
-  feed(
-    s,
-    "bad",
-    feedMsg("Labour inspection"),
-    feedMsg(
-      "Your clients' tax returns showed payments to you. You've been registered as self-employed ex officio and must pay {{v0}}: back social security with a 20% surcharge, and the income tax you skipped plus a 50% penalty. No new-registrant discount for you.",
-      { v0: fmt$(b.total) },
-    ),
-  );
 }
 /** Called when you register: come forward voluntarily if you owe anything. */
 export function onRegister(s: GameState) {

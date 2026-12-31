@@ -11,7 +11,7 @@ import { tr } from "../i18n/core";
 // limited company's debts die with it, except the loans you guaranteed yourself; a sole trader answers with their own
 // savings (Código Civil art. 1911; a personal guarantee, the fianza of art. 1822, survives the company).
 import type { GameState } from "./types";
-import { dateStr, feed, fmt$, year } from "./core";
+import { feed, fmt$, year } from "./core";
 import { isGuaranteed } from "./finance";
 import { recordExit } from "./exits";
 import { expireDecisions } from "./core";
@@ -29,84 +29,6 @@ export const lateWagesMorale = (s: GameState) => {
   const n = s.insolv?.late ?? 0;
   return n <= 0 ? 0 : n === 1 ? -15 : -25;
 };
-
-/** At every month close. */
-export function insolvencyMonth(s: GameState) {
-  if (!s.company) {
-    s.insolv = undefined;
-    return;
-  }
-  const staff = s.people.filter((p) => !p.founder).length;
-  if (s.cash >= 0) {
-    if (insolv(s))
-      feed(
-        s,
-        "good",
-        feedMsg("Back above zero"),
-        s.insolv!.deadline
-          ? feedMsg("The company can pay its debts again: no insolvency filing. Wages go out on time.")
-          : feedMsg("Wages went out on time this month."),
-      );
-    s.insolv = undefined;
-    return;
-  }
-  const v: Insolv = s.insolv ?? { late: 0 };
-  v.late++;
-  v.since ??= s.day;
-  s.insolv = v;
-  if (v.late === 1)
-    feed(
-      s,
-      "bad",
-      staff ? feedMsg("Wages paid late") : feedMsg("The company is below zero"),
-      feedMsg(
-        "{{name}} closed the month at {{v1}}.{{v2}} Another month-end below zero and the company is insolvent: raise money, borrow, move your own money in, pay yourself less, cut costs or sell something (Finance, Personal → Bank account).",
-        {
-          name: s.company.name,
-          v1: fmt$(s.cash),
-          v2: staff ? feedMsg(" Salaries went out late and in part: everyone's morale drops, and keeps dropping until it's fixed.") : "",
-        },
-      ),
-    );
-  else if (!v.deadline) {
-    v.deadline = s.day + FILE_DAYS;
-    feed(
-      s,
-      "bad",
-      feedMsg("{{name}} is insolvent", { name: s.company.name }),
-      feedMsg(
-        "Two month-ends below zero ({{v0}} now). The law gives you two months, until {{v1}}, to get back above zero: raise a round, take a loan, move your own money in, pay yourself less, cut costs or sell a product. After that an administrator winds the company up{{v2}}.",
-        {
-          v0: fmt$(s.cash),
-          v1: dateStr(s, v.deadline),
-          v2:
-            s.company.form === "sole"
-              ? feedMsg(", and as a sole trader you answer for its debts with your own savings")
-              : s.loans.some((l) => isGuaranteed(s, l))
-                ? feedMsg(", and you still have to repay the loans you guaranteed")
-                : "",
-        },
-      ),
-    );
-  } else
-    feed(
-      s,
-      "bad",
-      feedMsg("Wages late again"),
-      feedMsg("{{v0}}. {{v1}} days left before the company is wound up.", { v0: fmt$(s.cash), v1: Math.max(0, v.deadline - s.day) }),
-    );
-}
-/** Daily: the deadline. */
-export function insolvencyDay(s: GameState) {
-  const v = s.insolv;
-  if (!v?.deadline || !s.company || s.day < v.deadline) return;
-  if (s.cash >= 0) {
-    s.insolv = undefined;
-    feed(s, "good", feedMsg("Insolvency avoided"), feedMsg("Cash is above zero: no filing."));
-    return;
-  }
-  windUp(s);
-}
 
 /** The company is liquidated: everyone but you leaves, the creditors take what's left. You're a freelancer again. */
 export function windUp(s: GameState): string {

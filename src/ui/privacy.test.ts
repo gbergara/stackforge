@@ -1,10 +1,12 @@
 // [#20] Data breaches and the law of the day: none before 2000, Spain's LOPD, then the GDPR.
+import { privacyMonth } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
+import { createProduct } from "../engine/products";
 import { registerNow } from "../engine/incorporation";
-import { breach, breachFine, monthlyBreach, privacyLaw, privacyMonth } from "../engine/privacy";
+import { breach, breachFine, monthlyBreach, privacyLaw } from "../engine/privacy";
 import { PrivacyCard } from "./privacyCard";
 import type { GameState } from "../engine/types";
 
@@ -13,7 +15,16 @@ function co(y: number) {
   s.savings += 2000;
   registerNow(s, "Testco", "llc");
   s.cash = 1e6;
-  s.products.push({ name: "Ledgerly", stage: "live", users: 50000 } as never);
+  Object.assign(
+    createProduct(s, {
+      name: "Ledgerly",
+      cat: "saas",
+      model: "sub",
+      stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+      features: ["Invoicing"],
+    }),
+    { stage: "live", users: 50000, tasks: null },
+  );
   return s;
 }
 const toDate = (s: GameState, ymd: string) => {

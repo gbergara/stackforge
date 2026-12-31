@@ -1,7 +1,8 @@
 // [#213] "At this pace" shouldn't jump: each day's work counts at that day's share, and weekends aren't slow days.
+import { contractsTick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame } from "./index";
-import { contractsTick, etaAt } from "./contracts";
+import { etaAt } from "./contracts";
 import { workday } from "./people";
 import type { Contract } from "./types";
 
@@ -9,7 +10,23 @@ describe("[#213] a steady estimate for client work", () => {
   it("stays put when the job's share drops and over a weekend", () => {
     const s = newGame(4, "mad"),
       t = s.teams[0];
-    const c = { id: "a", title: "a", client: "C", tech: null, start: s.day, dl: 60, tasks: [{ kind: "Backend", total: 100, done: 0 }] };
+    const c = {
+      id: "a",
+      title: "a",
+      client: "C",
+      tech: null,
+      start: s.day,
+      dl: 60,
+      key: "k",
+      ctype: "corp",
+      kind: "Website",
+      pay: 5000,
+      dep: 0,
+      paidDep: 0,
+      net: 30,
+      rep: 0,
+      tasks: [{ id: "t", kind: "Backend", tech: null, who: [], total: 100, done: 0 }],
+    };
     s.contracts.push(c as never);
     t.alloc = [{ target: { kind: "contract", id: "a" }, share: 1 }] as never;
     if (!t.members.length) t.members.push(s.people[0].id);
@@ -18,7 +35,12 @@ describe("[#213] a steady estimate for client work", () => {
     for (let d = 0; d < 21; d++) {
       // a second job arrives on day 10 and takes 32% of the team's time
       if (d === 10) {
-        s.contracts.push({ ...c, id: "b", title: "b", tasks: [{ kind: "Backend", total: 999, done: 0 }] } as never);
+        s.contracts.push({
+          ...c,
+          id: "b",
+          title: "b",
+          tasks: [{ id: "t", kind: "Backend", tech: null, who: [], total: 999, done: 0 }],
+        } as never);
         t.alloc = [
           { target: { kind: "contract", id: "a" }, share: 0.68 },
           { target: { kind: "contract", id: "b" }, share: 0.32 },

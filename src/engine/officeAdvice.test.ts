@@ -1,12 +1,13 @@
 // [#315] Office shortage advice: People + CFO flag full offices, recommend buying for the team, and feed the quarter plan.
+import { officeAdviceTick, execPick } from "../testPlay";
 import { plain } from "../i18n/messages";
 import { describe, expect, it } from "vitest";
 import { newGame, type GameState, type Person, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
-import { officeAdviceTick, officeShortage } from "./officeAdvice";
+import { officeShortage } from "./officeAdvice";
 import { recommended } from "./planning";
-import { proposals, EXEC_PICK_MAX, execPick, type Okr } from "./exec";
+import { proposals, EXEC_PICK_MAX, type Okr } from "./exec";
 
 const SK: Sk = [60, 60, 60, 60];
 function setup(seed = 315): GameState {
@@ -18,7 +19,7 @@ function setup(seed = 315): GameState {
     label: `M${i}`,
     rev: 500_000,
     cost: 300_000,
-    books: { rev: {}, exp: {}, fin: 0, capex: 0 } as never,
+    books: { rev: {}, exp: {}, fin: 0, capex: 0, days: 30 } as never,
     heads: 5,
     cash: s.cash,
     savings: 0,

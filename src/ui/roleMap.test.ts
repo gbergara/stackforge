@@ -1,5 +1,5 @@
 // [#132] The role map is generated from the engine's tables: what it shows is what the game does.
-import { act } from "../testPlay";
+import { act, createTeamFor } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -58,7 +58,6 @@ describe("[#136] seating a new hire", () => {
   });
 });
 
-import { createTeamFor } from "../engine/leadership";
 describe("[#139] an old team-split proposal", () => {
   it("only puts people still at the company into the new team", () => {
     const s = newGame(5, undefined, undefined, 2005);

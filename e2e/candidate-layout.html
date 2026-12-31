@@ -7,7 +7,7 @@ const wait = () => new Promise(resolve => setTimeout(resolve, 150));
 const check = (condition, message) => { if (!condition) throw Error(message); };
 game.onload = async () => {
   if (!game.contentWindow.__sf) await new Promise((ok) => game.contentWindow.addEventListener("sf", ok)); // the rules start first
-  if (game.contentWindow.__sf.rules() !== "Dzygar") throw new Error("Dzygar didn't start");
+  if (!game.contentWindow.__sf.rules()) throw new Error("Dzygar didn't start");
   const w = game.contentWindow, d = w.document, sf = w.__sf;
   let context = "fixture";
   try {

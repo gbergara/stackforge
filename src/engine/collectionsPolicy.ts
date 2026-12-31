@@ -50,24 +50,6 @@ export function collectionsPolicy(s: GameState): Required<CollectionsPolicy> {
     writeOffAfter: raw.writeOffAfter <= 0 ? 0 : clampInt(raw.writeOffAfter, 30, 730),
   };
 }
-/** Change the policy from Finance/Invoices; bounds keep silly values safe. */
-export function setCollectionsPolicy(s: GameState, patch: Partial<CollectionsPolicy>): string {
-  const cur = collectionsPolicy(s),
-    next: Required<CollectionsPolicy> = { ...cur };
-  if (typeof patch.enabled === "boolean") next.enabled = patch.enabled;
-  if (patch.remindAfter != null && Number.isFinite(patch.remindAfter)) next.remindAfter = clampInt(patch.remindAfter, 0, 90);
-  if (patch.demandAfter != null && Number.isFinite(patch.demandAfter))
-    next.demandAfter = patch.demandAfter <= 0 ? 0 : clampInt(patch.demandAfter, 7, 180);
-  if (patch.escalateAfter != null && Number.isFinite(patch.escalateAfter))
-    next.escalateAfter = patch.escalateAfter <= 0 ? 0 : clampInt(patch.escalateAfter, 30, 365);
-  if (patch.escalateTo === "court" || patch.escalateTo === "agency") next.escalateTo = patch.escalateTo;
-  if (patch.minAmount != null && Number.isFinite(patch.minAmount))
-    next.minAmount = Math.max(0, Math.min(1_000_000, Math.round(patch.minAmount)));
-  if (patch.writeOffAfter != null && Number.isFinite(patch.writeOffAfter))
-    next.writeOffAfter = patch.writeOffAfter <= 0 ? 0 : clampInt(patch.writeOffAfter, 30, 730);
-  s.collections = next;
-  return "";
-}
 
 export interface CollectionsActor {
   p: Person;

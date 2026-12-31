@@ -250,7 +250,6 @@ export function rivalsMonth(s: GameState) {
   }
   if (s.rivals.length > 80) s.rivals = s.rivals.filter((x) => x.gone == null || s.day - x.gone < 730);
 }
-export const MODEL_L = MODELS;
 
 /** [M102] Who reads the market: any marketer does competitive analysis; a Marketing Manager or CMO (manager track, level 4+) advises. */
 export function marketTier(s: GameState): { tier: 0 | 1 | 2; who: string } {

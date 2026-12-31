@@ -1,13 +1,13 @@
 // [#352] Strategy, advisor, chiefs' goals and the quarter's plan work as one system.
-import { act, tick } from "../testPlay";
+import { act, tick, adoptAdvisorGoal, setFocus } from "../testPlay";
 import { plain } from "../i18n/messages";
 import { beforeEach, describe, expect, it } from "vitest";
 import { deserialize, newGame, serialize, type GameState, type Person, type RoleId } from "./index";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { createProduct } from "./products";
-import { advisorReport, adoptAdvisorGoal } from "./advisor";
-import { focusOptions, proposals, setFocus, strategyOf, type Okr } from "./exec";
+import { advisorReport } from "./advisor";
+import { focusOptions, proposals, strategyOf, type Okr } from "./exec";
 import { cantAfford, goalPace, goalSolves, planCoverage, planSize, problems, recommended, seatWorries } from "./planning";
 import { canAfford, cashPace, runway } from "./runway";
 import { projectDashboard } from "./projection";

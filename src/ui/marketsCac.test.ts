@@ -1,13 +1,13 @@
 // [#91] Euronext Paris and the CAC 40: a French company lists there by default; Euronext's later members from the
 // year they joined; an older save without the index gets it filled in.
 import { upgrade } from "../engine/state";
-import { tick } from "../testPlay";
+import { tick, marketDay } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
 import { registerNow } from "../engine/incorporation";
-import { ensureMarket, homeExchange, listCompany, marketDay } from "../engine/market";
+import { ensureMarket, homeExchange, listCompany } from "../engine/market";
 import { setLang } from "../i18n";
 
 import { Markets } from "./screens/Markets";

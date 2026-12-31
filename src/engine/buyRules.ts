@@ -1,17 +1,10 @@
-// [#96] Buying a home abroad: the rules that apply to you there (data/propertyRules.ts), a permit to buy where one is
-// needed (fees, waiting time, refusal: the same Bernoulli model as residence and work permits), and a surcharge where
-// the country taxes foreign buyers. Checked when you buy to live in it and when you buy to let.
-import { logPermit, permitOffice, permitReceived } from "./permitMail";
-import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import type { GameState } from "./types";
-import { feed, fmt$, rng, uid } from "./core";
 import { CNAME } from "./data/people";
-import { citiesIn, cityById, homeCc } from "./data/offices";
+import { cityById, homeCc } from "./data/offices";
 import { BUY_RULES, type BuyRule } from "./data/propertyRules";
 import { inEea, ymd } from "./permits";
 import { citizenship, mayLive } from "./residence";
-import { personal } from "./life";
 
 export interface BuyCheck {
   /** why you can't buy, if you can't */ ban?: string;
@@ -66,61 +59,6 @@ export function buyBlock(s: GameState, city: string, type: string, live = false)
           permit: tr(c.permit.permit!.name),
         });
   return "";
-}
-/** the foreign-buyer surcharge on a price there, € */
-export const buyTax = (s: GameState, city: string, type: string, price: number, live = false) =>
-  Math.round(price * buyCheck(s, city, type, live).tax);
-
-/** apply for a permit to buy there (the permit for a house, which covers flats too) */
-export function applyBuyPermit(s: GameState, cc: string): string {
-  const city = citiesIn(cc)[0];
-  const pm = city ? buyCheck(s, city.id, "house").permit?.permit : undefined;
-  if (!pm) return tr("You don't need a permit to buy there.");
-  if ((s.permits ?? []).some((x) => x.kind === "prop" && x.dest === cc)) return tr("You have an application waiting.");
-  if (s.savings < pm.fee) return tr("The fees are {{v}}; your account has {{h}}.", { v: fmt$(pm.fee), h: fmt$(s.savings) });
-  const days = Math.round(rng(s).range(pm.days[0], pm.days[1]));
-  if (pm.fee) personal(s, -pm.fee, `${pm.name} (${CNAME[cc] ?? cc})`);
-  (s.permits ??= []).push({
-    id: uid(s, "bp"),
-    kind: "prop",
-    name: s.people.find((p) => p.founder)?.name ?? "You",
-    pid: "me",
-    cc: citizenship(s),
-    dest: cc,
-    route: "buy",
-    routeName: pm.name,
-    start: s.day,
-    ready: s.day + days,
-    refuse: pm.refuse,
-    fee: pm.fee,
-  });
-  permitReceived(s, s.permits[s.permits.length - 1]); // [#104]
-  return tr("Applied for the {{route}}: a decision in about {{d}} days.", { route: tr(pm.name), d: days });
-}
-export function decideBuyPermit(s: GameState, pm: NonNullable<GameState["permits"]>[number], ok: boolean) {
-  const country = CNAME[pm.dest] ?? pm.dest,
-    route = { key: pm.routeName };
-  logPermit(s, pm, ok); // [#104]
-  if (!ok) {
-    feed(
-      s,
-      "bad",
-      feedMsg("Your permit to buy in {{country}} was refused", { country }),
-      feedMsg("The {{route}} was turned down. The fees aren't refunded; you can apply again from Countries.", { route }),
-      undefined,
-      permitOffice(pm),
-    );
-    return;
-  }
-  (s.buyPermits ??= {})[pm.dest] = s.day + 365;
-  feed(
-    s,
-    "good",
-    feedMsg("Your permit to buy in {{country}} came through", { country }),
-    feedMsg("{{route}}: you can buy a home there in the next 12 months.", { route }),
-    undefined,
-    permitOffice(pm),
-  );
 }
 
 /** names of every rule and permit, for the language files */

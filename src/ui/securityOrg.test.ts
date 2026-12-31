@@ -1,5 +1,5 @@
 // [#250] Security, SRE and Legal are real duties and organizations: a CISO can direct a Security team.
-import { act } from "../testPlay";
+import { act, autoOrgs } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -8,7 +8,7 @@ import { createProduct } from "../engine/products";
 import { makePerson } from "../engine/hiring";
 import { registerNow } from "../engine/incorporation";
 import { dutyOfRole, newTeamNeed, teamForRole } from "../engine/leadership";
-import { ORG_PRESETS, autoOrgs, directorsFor, dutyLoad, newOrg, orgItems } from "../engine/orgs";
+import { ORG_PRESETS, directorsFor, dutyLoad, newOrg, orgItems } from "../engine/orgs";
 import { opsNeedEffort } from "../engine/reliability";
 import { dutiesFromName } from "../engine/work";
 import { OrgChart, Orgs } from "./screens/Orgs";

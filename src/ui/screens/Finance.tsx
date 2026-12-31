@@ -37,8 +37,6 @@ import { canChase, courtCost, courtName } from "../../engine/collections";
 import { CollectionHistoryByCustomer, CollectionTimeline, CollectionsOverviewCard, CollectionsPolicyCard } from "../CollectionHistory";
 import { collectionsPolicy } from "../../engine/collectionsPolicy";
 import { dispatch } from "../store";
-import { RelocReview } from "../RelocReview";
-import { FootprintReview } from "../FootprintReview";
 
 function Books({ s }: { s: GameState }) {
   const periods = [
@@ -747,10 +745,8 @@ function FinanceBody({ s, go }: Props) {
       />
       {tab === "fc" && (
         <div className="stack" style={{ gap: 14 }}>
-          <FootprintReview s={s} />
           <CollectionsOverviewCard s={s} openInvoices={() => setTab("inv")} />
           <Forecast s={s} />
-          <RelocReview s={s} />
           {s.company && <BackOfficeCard s={s} d="finance" />}
         </div>
       )}

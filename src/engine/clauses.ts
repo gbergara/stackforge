@@ -11,7 +11,6 @@ import type { JobClauses, GameState, Person } from "./types";
 import { feed, firstName, fmt$, rng } from "./core";
 import { spend, hqCountry } from "./ledger";
 import { ncLaw } from "./data/clauses";
-import { legalCov } from "./employment";
 import { cityById } from "./data/offices";
 
 export const NO_CLAUSES: JobClauses = { nc: 0, ip: false, conf: false };
@@ -23,14 +22,6 @@ const lawCc = (s: GameState, p: Person) => {
 };
 /** Contractors and freelancers are not employees: no non-compete for them, and their code needs an IP assignment. */
 const notEmployee = (p: Person) => p.eng === "contractor" || p.eng === "freelance";
-
-/** Set the template for new hires. The non-compete is capped by the law where you're based. */
-export function setClauses(s: GameState, c: JobClauses): string {
-  const law = ncLaw(hqCountry(s)),
-    nc = Math.max(0, Math.min(law.max, Math.round(c.nc)));
-  s.jobClauses = { nc, ip: !!c.ip, conf: !!c.conf };
-  return tr("New contracts: {{v0}}.", { v0: clauseText(s.jobClauses) });
-}
 export const clauseText = (c: JobClauses) =>
   [
     c.nc ? tr("{{n}}-month non-compete", { n: c.nc }) : tr("no non-compete"),
@@ -49,16 +40,6 @@ export function clausesMatch(p: Person, t: JobClauses) {
 export function signClauses(s: GameState, p: Person) {
   const t = template(s);
   if (t.nc || t.ip || t.conf) p.clauses = clausesFor(p, t);
-}
-/** Re-paper existing staff to the current template, one person or everyone who differs. */
-export function updateClauses(s: GameState, id?: string): string {
-  const t = template(s),
-    people = s.people.filter((p) => !p.founder && !p.notice && (!id || p.id === id)),
-    targets = people.filter((p) => !clausesMatch(p, t));
-  if (!targets.length)
-    return id ? tr("That contract already matches the current clauses.") : tr("Every contract already matches the current clauses.");
-  for (const p of targets) p.clauses = clausesFor(p, t);
-  return id ? tr("Updated {{name}}'s contract.", { name: targets[0].name }) : tr("Updated {{n}} contracts.", { n: targets.length });
 }
 
 /** How much a non-compete puts candidates off, as a share of pay (unpaid ones more). */
@@ -128,20 +109,4 @@ export function clausesOnExit(s: GameState, p: Person, rival?: string) {
       );
     }
   }
-}
-/** Settle or fight an IP claim. In court: a lawyer raises the odds; losing costs the claim and the legal bill. */
-export function ipClaim(s: GameState, name: string, amt: number, fight: boolean): string {
-  for (const f of s.feed)
-    if (f.choices && !f.done && f.choices.some((c) => c.action.t === "ipClaim" && (c.action as { name: string }).name === name))
-      f.done = true;
-  if (!fight) {
-    spend(s, "Professional services|IP settlements", amt, `IP assignment from ${name}`);
-    return tr("{{name}} signs the code over to you for {{amt}}.", { name, amt: fmt$(amt) });
-  }
-  const fees = Math.round(amt * 0.5),
-    win = 0.45 + 0.3 * legalCov(s);
-  spend(s, "Professional services|Court costs", fees, `IP case against ${name}`);
-  if (rng(s).chance(win)) return tr("You won: the court found the work was done for you. Legal costs {{fees}}.", { fees: fmt$(fees) });
-  spend(s, "Professional services|IP settlements", amt * 2, `IP case lost to ${name}`);
-  return tr("You lost: you pay {{v0}} for the rights, plus {{fees}} in legal costs.", { v0: fmt$(amt * 2), fees: fmt$(fees) });
 }

@@ -44,14 +44,11 @@ import {
   slotInfo,
   loadSlot,
   SLOTS,
-  useEngineMode,
-  setEngineMode,
 } from "./store";
 import { desktop, DIR } from "./savefile";
 import { Backdrop, CardModal, Icon } from "./kit";
 import { Overview } from "./screens/Overview";
 import { Subsidiary } from "./screens/Subsidiary";
-import { WorkerPilot } from "./WorkerPilot";
 import { Work } from "./screens/Work";
 import { Products } from "./screens/Products";
 import { Team } from "./screens/Team";
@@ -822,20 +819,6 @@ function Menu({ close }: { close: () => void }) {
           <ThemePicker />
         </div>
         <VersionPicker />
-        <div className="row small" style={{ gap: 8, flexWrap: "wrap" }}>
-          <span className="mute">{t("Simulation engine")}</span>
-          <span className="small">{t("Main thread")}</span>
-          <button
-            type="button"
-            className="btn sm"
-            onClick={() => {
-              close();
-              void setEngineMode("worker");
-            }}
-          >
-            {t("Open worker dashboard (experimental)")}
-          </button>
-        </div>
         <p className="mute small">
           {t("The game saves itself in this browser every month and when you leave. Saves stay on this device.")}
         </p>
@@ -948,7 +931,6 @@ function Menu({ close }: { close: () => void }) {
 
 export function App() {
   const s = useGame();
-  const engineMode = useEngineMode();
   useLang();
   const tst = useToast();
   const [route, go] = useRoute();
@@ -959,7 +941,6 @@ export function App() {
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (engineMode === "worker") return;
       if (document.querySelector("dialog[open]")) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -977,7 +958,7 @@ export function App() {
     };
     addEventListener("keydown", k);
     return () => removeEventListener("keydown", k);
-  }, [s.speed, engineMode]);
+  }, [s.speed]);
   if (onLanding())
     return (
       <>
@@ -989,13 +970,6 @@ export function App() {
             </>
           }
         />
-        <NewerSaveModal />
-      </>
-    );
-  if (engineMode === "worker")
-    return (
-      <>
-        <WorkerPilot />
         <NewerSaveModal />
       </>
     );

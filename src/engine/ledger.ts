@@ -1,15 +1,13 @@
 import { tr } from "../i18n/core";
 import { feedMsg } from "../i18n/messages";
 import { diiaSS, RU_IT_SS, ruItCit } from "./war";
-import { isCLevel } from "./exec";
-import { logCareer } from "./people";
 import { perksMonthly } from "./gear";
 // Bookkeeping: every euro that moves is a transaction; revenue and expenses accrue into the
 // month's books by category; the books close on the 1st.
 import type { Books, GameState } from "./types";
-import { year, dateOf, feed, fmt$, MONTHS, teamOf } from "./core";
-import { channelFee, hostBill, productAnnualRevenue } from "./hosting";
-import { pushPtx, stmtAdd } from "./statement";
+import { year, dateOf, feed, fmt$ } from "./core";
+import { hostBill } from "./hosting";
+import { pushPtx } from "./statement";
 const yf = (s: GameState) => dateOf(s).getFullYear() + dateOf(s).getMonth() / 12;
 import { cuota, informalIncome } from "./tax";
 import { ssRate, citRate, countryOf } from "./data/countries";
@@ -111,11 +109,6 @@ export function spend(s: GameState, cat: string, amt: number, note = "", capex =
     s.assets.push({ cost: amt, day: s.day, life: 1080 });
   } else s.books.exp[cat] = (s.books.exp[cat] || 0) + amt;
 }
-export function financing(s: GameState, cat: string, amt: number, note: string) {
-  s.cash += amt;
-  s.books.fin += amt;
-  logTx(s, cat, amt, note, "fin");
-}
 
 export const rentNow = (s: GameState) => officesMonthly(s);
 /** [#99] a product's hosting bill this month: its hosting's price that year, its traffic and licences (hosting.ts) */
@@ -197,8 +190,6 @@ export const payroll = (s: GameState) =>
   ) +
   eorMonthly(s) +
   entitiesMonthly(s);
-/** Without a business, what you move from your work account to your personal one is a transfer, not a cost. */
-export const drawings = (s: GameState) => (s.company ? 0 : (s.people.find((p) => p.founder)?.salary ?? 0));
 export const mrr = (s: GameState) => s.products.reduce((a, p) => a + p.mrr, 0);
 /** recurring monthly costs */
 /** [bot finding] The founder's own social security is booked under one key in every country ("Taxes|Social security
@@ -209,69 +200,6 @@ export const bookLabel = (s: GameState, c: string) => (c === SS_KEY ? ssLabel(s)
 /** the ledger lines with no other label in the code */
 export const ledgerLabels = () => [tr("Depreciation (non-cash)")];
 export const burn = (s: GameState) => payroll(s) + rentNow(s) + hostingNow(s) + perksMonthly(s) + cuota(s) - subletIncome(s);
-export const deprMonthly = (s: GameState) => s.assets.reduce((a, x) => a + (s.day - x.day < x.life ? (x.cost / x.life) * 30 : 0), 0);
-
-function salaryCat(s: GameState, pid: string, founder: boolean) {
-  if (founder && !s.company) return "Living costs|You";
-  const t = teamOf(s, pid),
-    p = s.people.find((x) => x.id === pid);
-  return "Salaries|" + (t ? t.name : p && isCLevel(p) ? "Leadership" : "Unassigned");
-}
-
-/** One day of recurring flows (scale = 12/365 of a month). */
-export function accrueDay(s: GameState) {
-  const scale = 12 / 365;
-  const add = (type: "rev" | "exp", cat: string, v: number) => {
-    if (!v) return;
-    s.books[type][cat] = (s.books[type][cat] || 0) + v * scale;
-    s.cash += (type === "rev" ? 1 : -1) * v * scale;
-  };
-  for (const p of s.products) {
-    if (p.mrr) {
-      add("rev", (p.model === "ads" ? "Advertising|" : "Subscriptions|") + p.name, p.mrr); // ads aren't subscriptions
-      if (!s.company) informalIncome(s, "online:" + p.name, p.mrr * scale);
-      const fee = channelFee(p, yf(s), p.mrr, productAnnualRevenue(s, p));
-      if (fee > 0) add("exp", "Products|Store and platform fees", fee);
-    }
-    // [#98] no company: it all lands in your own account, so name it on your statement
-    if (!s.company) {
-      if (p.mrr) stmtAdd(s, (p.model === "ads" ? "ads|" : "sub|") + p.name, p.mrr * scale);
-      const h = hostingOf(p, s);
-      if (h) stmtAdd(s, "host|" + p.name, -h * scale);
-    }
-  }
-  // only what's there: an empty work account can't pay you
-  {
-    const d = Math.min(drawings(s) * scale, Math.max(0, s.cash));
-    s.today.drawn = Math.max(d, 0);
-    if (d > 0) {
-      s.cash -= d;
-      s.books.fin -= d;
-    }
-  }
-  for (const p of s.people) {
-    if (p.logSal == null) p.logSal = p.salary;
-    else if (p.logSal !== p.salary) {
-      const w = p.logSal;
-      logCareer(s, p, "pay", p.salary > w ? "Pay rise" : "Pay cut", w);
-    }
-    if ((p.founder && !s.company) || p.service != null) continue; // [#80] serving in the armed forces: unpaid
-    p.paid = (p.paid ?? 0) + p.salary * scale;
-    add("exp", salaryCat(s, p.id, !!p.founder), p.salary);
-    if (!p.founder) add("exp", "Salaries|Employer social security", p.salary * employerSS(s, p));
-  }
-  add("exp", "People|EOR and contractor fees", eorMonthly(s)); // [M123]
-  add("exp", "Admin|Local entities", entitiesMonthly(s));
-  add("exp", "Office|Rent", rentNow(s));
-  add("rev", "Office|Sublet income", subletIncome(s));
-  add("exp", "Infrastructure|Hosting", hostingNow(s));
-  add("exp", "Office|Perks running costs", perksMonthly(s));
-  add("exp", "Taxes|Social security (RETA)", cuota(s));
-  const dep = deprMonthly(s);
-  if (dep) s.books.exp["Office|Depreciation (non-cash)"] = (s.books.exp["Office|Depreciation (non-cash)"] || 0) + dep * scale;
-  s.books.days += 1;
-  if (s.firstRevDay == null && (mrr(s) > 0 || s.employment)) s.firstRevDay = s.day;
-}
 
 /** Close the month on the 1st. Returns true if a month closed. */
 /** [M71] Corporate income tax, once a year on the year's profit, at the headquarters country's rate (paid with the
@@ -309,41 +237,6 @@ export function corporateTax(s: GameState, yr: number) {
     feedMsg("Corporate tax for {{yr}}: {{v1}}", { yr, v1: fmt$(tax) }),
     feedMsg("{{v0}}% of {{v1}} profit, in {{l}}.", { v0: Math.round(rate * 100), v1: fmt$(profit), l: c.l }),
   );
-}
-export function closeMonth(s: GameState): boolean {
-  const d = dateOf(s);
-  if (d.getDate() !== 1 || s.day === 0) return false;
-  const prev = new Date(d);
-  prev.setDate(0);
-  const label = MONTHS[prev.getMonth()] + " " + prev.getFullYear();
-  const b = s.books;
-  for (const [k, v] of Object.entries(b.rev))
-    if (/^(Subscriptions|Employment)\||^Office\|Sublet/.test(k)) logTx(s, k, v, `Monthly total · ${label}`, "recurring");
-  for (const [k, v] of Object.entries(b.exp))
-    if (
-      (/^(Salaries|Living costs)\|/.test(k) && k !== "Salaries|Severance") ||
-      k === "Office|Rent" ||
-      k === "Infrastructure|Hosting" ||
-      k === "Taxes|Social security (RETA)"
-    )
-      logTx(s, k, -v, `Monthly total · ${label}`, "recurring");
-  s.monthly.push({
-    label,
-    rev: sumO(b.rev),
-    cost: sumO(b.exp),
-    books: b,
-    heads: s.people.filter((p) => !p.founder).length,
-    cash: Math.round(s.cash),
-    savings: Math.round(s.savings),
-    mrr: Math.round(mrr(s)),
-    debt: Math.round(s.loans.reduce((a, l) => a + l.bal, 0) + s.offices.reduce((a, o) => a + (o.loan?.bal ?? 0), 0)),
-    day: s.day,
-  });
-  if (s.monthly.length > 240) s.monthly.shift(); // twenty years of months
-  s.retained += sumO(b.rev) - sumO(b.exp);
-  s.books = newBooks();
-  if (prev.getMonth() === 11) corporateTax(s, prev.getFullYear());
-  return true;
 }
 
 /** The asset side of Finance → Balance sheet, also used for company size. */

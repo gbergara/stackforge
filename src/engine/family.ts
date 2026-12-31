@@ -14,12 +14,7 @@
 //    24 March 2007, 15 days from then (Ley Orgánica 3/2007), 4 weeks from 2017, 5 from 5 July 2018, 8 from 1 April
 //    2019, 12 from 2020 and 16 from 2021 (Real Decreto-ley 6/2019). You choose whether to take it: you don't work.
 import type { GameState } from "./types";
-import { dateOf, dateStr, feed, fmt$, rng, year } from "./core";
-import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
-import { ageOf, ADULT } from "./age";
-import { NAMES } from "./data/people";
-import { homeCc } from "./data/offices";
+import { dateOf, year } from "./core";
 
 export const LOOK_P = 2 * (1 - Math.pow((1 - 0.518) / (1 - 0.024), 1 / 192));
 export const FECUND0 = 0.135;
@@ -76,7 +71,6 @@ export interface Family {
   lastLeave?: number;
   leaveDone?: boolean;
 }
-const fam = (s: GameState): Family => (s.family ??= { kids: [] });
 const together = (s: GameState) => s.family?.partner?.home != null && s.home.id !== "parents";
 /** Your share of the household's monthly costs that a partner covers (half the home). */
 export const partnerShare = (s: GameState, housing: number) => (together(s) ? housing / 2 : 0);
@@ -88,89 +82,3 @@ export const kidsCost = (s: GameState) => {
 export const onLeave = (s: GameState) => !!s.family?.leave && s.day >= s.family.leave.from && s.day <= s.family.leave.to;
 
 export type FamilyAct = "look" | "stopLook" | "moveIn" | "tryMe" | "tryPartner" | "stopTry" | "takeLeave" | "skipLeave";
-export function familyAct(s: GameState, a: FamilyAct): string {
-  const f = fam(s);
-  switch (a) {
-    case "look":
-      if (f.partner) return "";
-      f.looking = s.day;
-      return tr("You're open to meeting someone.");
-    case "stopLook":
-      f.looking = undefined;
-      return "";
-    case "moveIn":
-      if (!f.partner || f.partner.home != null) return "";
-      if (s.home.id === "parents") return tr("You need a home of your own to move in together.");
-      f.partner.home = s.day;
-      feed(s, "good", feedMsg("You moved in with {{name}}", { name: f.partner.name }), feedMsg("You split the home's costs in half."));
-      return tr("Moved in together.");
-    case "tryMe":
-    case "tryPartner":
-      if (!f.partner) return tr("You need a partner first.");
-      if (ageOf(s) < ADULT) return tr("You're under 18.");
-      if (f.due) return "";
-      f.trying = { since: s.day, carrier: a === "tryMe" ? "me" : "partner" };
-      return tr("You're trying for a child.");
-    case "stopTry":
-      f.trying = undefined;
-      return "";
-    case "takeLeave": {
-      if (!f.kids.length || f.leaveDone) return "";
-      f.leaveDone = true;
-      f.leave = { from: s.day, to: s.day + (f.lastLeave ?? 0) };
-      return tr("You're on leave until {{v0}}.", { v0: dateStr(s, f.leave.to) });
-    }
-    case "skipLeave":
-      f.leaveDone = true;
-      return tr("You keep working.");
-  }
-}
-
-/** Daily: the monthly chances on the 1st, and a birth on its day. */
-export function familyTick(s: GameState) {
-  const f = s.family;
-  if (!f) return;
-  const r = rng(s);
-  if (f.due && s.day >= f.due.day) {
-    const carrier = f.due.carrier === "me";
-    f.due = undefined;
-    const cc = homeCc(s);
-    const names = NAMES[cc]?.[0] ?? NAMES.ES[0],
-      name = r.pick(names);
-    f.kids.push({ name, born: s.day });
-    const days = leaveDays(s, carrier);
-    f.lastLeave = days;
-    f.leaveDone = false;
-    feed(
-      s,
-      "decision",
-      feedMsg("{{name}} is born", { name }),
-      feedMsg("Congratulations! The law gives you {{v0}} days of leave. Raising a child costs about {{v1}} a month.", {
-        v0: days,
-        v1: fmt$(childCost(year(s))),
-      }),
-      [
-        { label: feedMsg("Take the leave"), action: { t: "family", a: "takeLeave" } },
-        { label: feedMsg("Keep working"), action: { t: "family", a: "skipLeave" } },
-      ],
-    );
-  }
-  if (dateOf(s).getDate() !== 1) return;
-  if (f.looking != null && !f.partner && r.chance(LOOK_P)) {
-    const cc = homeCc(s),
-      name = r.pick(NAMES[cc]?.[0] ?? NAMES.ES[0]);
-    f.partner = { name, since: s.day };
-    f.looking = undefined;
-    feed(
-      s,
-      "good",
-      feedMsg("You met {{name}}", { name }),
-      feedMsg("Things are going well. You could move in together: Personal → Family."),
-    );
-  }
-  if (f.trying && f.partner && r.chance(fecundity(ageOf(s)))) {
-    f.due = { day: s.day + 280, carrier: f.trying.carrier };
-    f.trying = undefined;
-    feed(s, "good", feedMsg("A baby is on the way"), feedMsg("Due in about nine months."));
-  }
-}

@@ -1,12 +1,12 @@
 // [#304] Quick job posts from a team's ask (and headcount approvals) must find an office with room when HQ is full.
-import { act } from "../testPlay";
+import { act, approveHeadcount } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { newGame, type Office } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { createProduct } from "../engine/products";
-import { approveHeadcount, teamAsks, teamLead } from "../engine/leadership";
+import { teamAsks, teamLead } from "../engine/leadership";
 import { Team } from "./screens/Team";
 
 const mem = new Map<string, string>();

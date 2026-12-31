@@ -1,8 +1,9 @@
 // [#116] A former client keeps its place: living in Kraków, a Spanish client's opening is in Spain (on site there, or
 // remote), never "on site · Kraków".
+import { careerTick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame } from "./index";
-import { careerTick, clientPlace } from "./career";
+import { clientPlace } from "./career";
 import { cityById } from "./data/offices";
 import { CLIENTS } from "./data/gigs";
 

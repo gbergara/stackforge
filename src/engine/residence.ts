@@ -1,20 +1,12 @@
-// [#90] Founder relocation: where you may live, the permits you can apply for, and what each lets you do.
-// EU/EEA citizens move freely inside it (Directive 2004/38/EC); elsewhere you apply for a residence permit, pay the
-// state's fees from your own account, show proof of means, and wait for a decision (uniform processing time in the
-// route's range, refused with the route's odds: the same Bernoulli model as staff work permits, data/permits.ts).
-// Your personal income tax follows the country you live in (life.ts incomeTax uses the home country).
-import { logPermit, permitOffice, permitReceived } from "./permitMail";
-import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import type { GameState } from "./types";
-import { feed, fmt$, rng, uid, year } from "./core";
+import { fmt$, year } from "./core";
 import { CNAME } from "./data/people";
 import { cityById, homeCc, homeCityOf } from "./data/offices";
 import { GENERIC_SELF, RES_ROUTES, type ResRoute, type Stay } from "./data/residence";
 import { freeToWork, inEea, ymd } from "./permits";
 import { idx } from "./pit";
 import { covers, providersNow } from "./employment";
-import { personal } from "./life";
 
 /** the founder's citizenship: the country they started in */
 export const citizenship = (s: GameState) => s.people.find((p) => p.founder)?.cc ?? "ES";
@@ -71,62 +63,6 @@ function whyNot(s: GameState, dest: string, r: ResRoute): string {
   if (meansFor(s, r.kind) < r.funds) return tr("You need {{v}} to show as means.", { v: fmt$(r.funds) });
   if (s.savings < r.fee) return tr("The fees are {{v}}; your account has {{h}}.", { v: fmt$(r.fee), h: fmt$(s.savings) });
   return "";
-}
-/** apply: pay the fees from your own account; the decision comes after the processing time */
-export function applyResidence(s: GameState, dest: string, id: string): string {
-  if (freeToSettle(s, dest)) return tr("You don't need a permit to live there.");
-  const r = resRoutes(s, dest).find((x) => x.id === id);
-  if (!r) return tr("That permit isn't available.");
-  const why = whyNot(s, dest, r);
-  if (why) return why;
-  const days = Math.round(rng(s).range(r.days[0], r.days[1])),
-    country = CNAME[dest] ?? dest;
-  if (r.fee) personal(s, -r.fee, `${r.name} (${country})`);
-  (s.permits ??= []).push({
-    id: uid(s, "rp"),
-    kind: "stay",
-    name: s.people.find((p) => p.founder)?.name ?? "You",
-    pid: "me",
-    cc: citizenship(s),
-    dest,
-    route: r.id,
-    routeName: r.name,
-    stay: r.kind,
-    start: s.day,
-    ready: s.day + days,
-    refuse: r.refuse,
-    fee: r.fee,
-  });
-  permitReceived(s, s.permits[s.permits.length - 1]); // [#104]
-  return tr("Applied for the {{route}}: a decision in about {{d}} days.", { route: tr(r.name), d: days });
-}
-/** a decision is due: grant it (you may move there) or refuse it */
-export function decideResidence(s: GameState, pm: NonNullable<GameState["permits"]>[number], ok: boolean) {
-  const country = CNAME[pm.dest] ?? pm.dest,
-    route = { key: pm.routeName };
-  logPermit(s, pm, ok); // [#104]
-  if (!ok) {
-    feed(
-      s,
-      "bad",
-      feedMsg("Your residence permit for {{country}} was refused", { country }),
-      feedMsg("The {{route}} was turned down. The fees aren't refunded; you can apply again from Countries.", { route }),
-      undefined,
-      permitOffice(pm),
-    );
-    return;
-  }
-  (s.residence ??= {})[pm.dest] = { name: pm.routeName, kind: pm.stay ?? "self", since: s.day };
-  feed(
-    s,
-    "good",
-    feedMsg("Your residence permit for {{country}} came through", { country }),
-    pm.stay === "nomad"
-      ? feedMsg("{{route}}: you can move there now and work for employers and clients abroad, but not run a company there.", { route })
-      : feedMsg("{{route}}: you can move there now, freelance and register a company there.", { route }),
-    undefined,
-    permitOffice(pm),
-  );
 }
 /** a move abroad: blocked without the right to live there */
 export function moveBlock(s: GameState, dest: string): string {

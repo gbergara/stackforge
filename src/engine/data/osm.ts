@@ -5,8 +5,6 @@
 // Geometry is used as representative modern building stock; start_date/building:levels are shown only when tagged.
 // street names are nearest named OSM highway; numbers are OSM addr:housenumber when tagged, otherwise deterministic.
 import { fnv } from "../rng";
-
-export const OSM_ATTRIBUTION = "OpenStreetMap contributors";
 export const OSM_SNAPSHOT = "2026-12-25";
 export interface OsmBuilding {
   id: string;
@@ -2247,12 +2245,6 @@ export function buildingAddress(b: OsmBuilding): string {
   const street = b.street || b.addr?.[0] || "",
     number = b.number || b.addr?.[1] || "";
   return [street, number].filter(Boolean).join(", ");
-}
-export function buildingLabel(b: OsmBuilding): string {
-  if (b.name) return b.name;
-  const a = buildingAddress(b);
-  if (a) return a;
-  return b.type ? b.type.charAt(0).toUpperCase() + b.type.slice(1) : "Building";
 }
 
 /** Address for any listing/home/office: tagged/derived building street+number, else empty. */

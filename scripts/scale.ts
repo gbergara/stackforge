@@ -1,6 +1,7 @@
+import { act, tick } from "../src/testPlay";
 import { registerNow } from "../src/engine/incorporation";
 // Scale test: a 300-person company for a year. Timing and invariants at the size real players reach. Bug hunting only.
-import { act, newGame, tick } from "../src/engine";
+import { newGame } from "../src/engine";
 import { veteran } from "../src/engine/state";
 import { makePerson } from "../src/engine/hiring";
 import { createProduct } from "../src/engine/products";

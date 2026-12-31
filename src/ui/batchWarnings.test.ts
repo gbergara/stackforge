@@ -1,5 +1,5 @@
 // [#265/#257/#251] Launch council UI, People Ops mail link and stale decision UI record.
-import { act } from "../testPlay";
+import { act, peopleOpsTick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
@@ -9,7 +9,7 @@ import { createProduct } from "../engine/products";
 import { makePerson } from "../engine/hiring";
 import { feed, expireDecisions } from "../engine/core";
 import { feedMsg } from "../i18n/messages";
-import { peopleOpsTick } from "../engine/hr";
+
 import { dateOf } from "../engine/core";
 import { setLang } from "../i18n";
 import { Products } from "./screens/Products";

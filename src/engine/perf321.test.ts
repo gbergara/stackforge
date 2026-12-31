@@ -1,5 +1,5 @@
 // [#321] Engine caches must stay exact across same-day changes, roster edits and save reloads.
-import { act } from "../testPlay";
+import { act, promote, setMentor } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { deserialize, newGame, serialize, type GameState, type Person, type Sk } from "./index";
 import { registerNow } from "./incorporation";
@@ -12,7 +12,7 @@ import { leaderPlace } from "./placement";
 import { deptBoost, SEATS } from "./exec";
 import { seatStatus } from "./seatStatus";
 import { eventGlow } from "./events";
-import { menteeCounts, promote, setMentor } from "./people";
+import { menteeCounts } from "./people";
 import { assignmentOf } from "./work";
 
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };

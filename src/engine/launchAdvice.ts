@@ -1,8 +1,6 @@
 import { cashPace } from "./runway";
 import { tr } from "../i18n/core";
-import { feedMsg } from "../i18n/messages";
 import type { Action } from "./actions";
-import { feed } from "./core";
 import { confidence } from "./advice";
 import { leaderSkill, seatHolder } from "./exec";
 import { missingRules } from "./industry";
@@ -121,20 +119,6 @@ export function launchAdvice(s: GameState, p: Product) {
     by: adviser?.who ?? null,
     skill: adviser?.who ? leaderSkill(adviser.who) : null,
   };
-}
-
-export function launchReadinessTick(s: GameState, p: Product) {
-  if (p.launchReadyNotice || !launchEligible(p) || assessLaunch(s, p)?.next !== "launch") return;
-  p.launchReadyNotice = feed(
-    s,
-    "good",
-    feedMsg("{{name}} is ready to launch", { name: p.name }),
-    feedMsg(
-      "The beta meets market expectations and is on track for a solid press review. Open the product to decide whether to launch 1.0.",
-    ),
-    undefined,
-    feedMsg("Product team"),
-  ).id;
 }
 
 // [#265] Cross-functional launch council: each seat reads the beta from its own numbers, says which path it

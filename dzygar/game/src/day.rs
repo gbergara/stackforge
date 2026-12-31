@@ -1,4 +1,4 @@
-//! One day of the game (`tick` in `src/engine/tick.ts`). The order matters: people's hours → work → markets → money → news.
+//! One day of the game. The order matters: people's hours → work → markets → money → news.
 use crate::accounts::accrue;
 use crate::agents::agents;
 use crate::allhands::all_hands;
@@ -181,7 +181,6 @@ fn events(s: &mut GameState) {
     retention::warning(s);
     pulse::pulse(s);
     relocation::relocations(s);
-    // the relocation and footprint reviews are switched off in the game (`src/engine/features.ts`)
     closing::economy(s);
     personal::personal_day(s);
     unregistered::unregistered(s);

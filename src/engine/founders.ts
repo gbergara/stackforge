@@ -16,18 +16,15 @@
 // Defending costs €15,000 + 4% of the claim (1998 euros, +2.5% a year), paid up front; the loser pays the winner's costs,
 // at most a third of the claim (Spain's Ley de Enjuiciamiento Civil, art. 394). No answer in 30 days: judgement in default.
 import type { GameState, Person, Product, Tx } from "./types";
-import { feed, fmt$, rng, uid, year } from "./core";
-import { feedMsg } from "../i18n/messages";
+import { rng, year } from "./core";
 import { tr } from "../i18n/core";
-import { spend, earn, hqCountry } from "./ledger";
+import { hqCountry } from "./ledger";
 import { NAMES, fullName } from "./data/people";
 import { CATS } from "./data/categories";
 import { refPrice } from "./products";
-import { saleValue } from "./sunset";
 import { attraction, rivalsIn, shares, type Rival } from "./rivals";
 import { officesOf, originFor } from "./expansion";
 import { rivalRev } from "./ranking";
-import { legalCov } from "./employment";
 import { hashGauss, leaderSkill, seatHolder } from "./exec";
 
 /** [#123] The countries where a rival has offices: home first; from its users a year ago (Uppsala: step by step). */
@@ -77,9 +74,6 @@ export interface Suit {
   outcome?: "settled" | "won" | "lost" | "default";
 }
 
-const infl = (s: GameState) => Math.pow(1.025, year(s) - 1998);
-const round = (v: number, to = 1000) => Math.round(v / to) * to;
-
 /** [#123] A founder for a rival: from the company's home country, drawn by gravity from the market where you compete. */
 export function makeFounder(s: GameState, r = rng(s)): Founder {
   const cc0 = s.company ? hqCountry(s) : (s.people.find((p) => p.founder)?.cc ?? "ES");
@@ -92,28 +86,6 @@ export function makeFounder(s: GameState, r = rng(s)): Founder {
 export function founderOf(s: GameState, x: Rival): Founder {
   x.founder ??= makeFounder(s);
   return x.founder;
-}
-
-const bigLive = (s: GameState, cat: string) =>
-  s.products.filter((p) => p.cat === cat && p.stage !== "dev" && !p.closing).sort((a, b) => b.users - a.users)[0] as Product | undefined;
-const openSuit = (s: GameState) => (s.suits ?? []).some((x) => x.done == null);
-
-/** Monthly: what each founder does about your products in their market. */
-export function foundersMonth(s: GameState) {
-  if (!s.rivals?.length) return;
-  const r = rng(s);
-  for (const x of s.rivals) {
-    if (x.gone != null) continue;
-    const f = founderOf(s, x),
-      top = bigLive(s, x.cat);
-    if (!top) continue;
-    if (f.style === "defender") {
-      if (top.users > x.users && !x.sued && !openSuit(s) && top.revenue > 0 && r.chance(0.02)) sue(s, x, f, top, r);
-      else if (top.model !== "ads" && top.users >= x.users * 0.8 && s.day - (x.war ?? -1e9) > 180 && r.chance(0.15)) priceWar(s, x, f, top);
-    } else if ((f.style === "prospector" || f.style === "analyzer") && x.users >= top.users * 1.5 && top.users > 0) {
-      if (!top.sale && s.day - (top.bid ?? -1e9) > 365 && r.chance(0.04)) bid(s, x, f, top, r);
-    }
-  }
 }
 
 /** [M...] Who owns pricing in a price war: CMO first, then VP of Sales, then CEO. */
@@ -170,104 +142,6 @@ export function priceWarAdvice(s: GameState, p: Product, x: Rival): PriceWarAdvi
 }
 export const adviserLabels = () => [tr("CMO"), tr("VP of Sales"), tr("CEO"), tr("confident"), tr("fairly sure"), tr("a hunch")];
 
-function priceWar(s: GameState, x: Rival, f: Founder, p: Product) {
-  x.war = s.day;
-  x.price = Math.round(x.price * 0.75 * 100) / 100;
-  const match = Math.round(refPrice(p) * x.price * 100) / 100;
-  const base = feedMsg(
-    "{{founder}}, its founder, cut prices by 25% to win back users from {{name}}: they now charge ×{{v0}} the market price. Matching keeps your users but earns less from each; holding keeps your margin while price-sensitive users drift away. Price cuts fade over the months.",
-    { founder: f.name, name: p.name, v0: x.price.toFixed(2) },
-  );
-  const advice = priceWarAdvice(s, p, x);
-  const adviceMsg = advice
-    ? advice.match
-      ? feedMsg(
-          "{{name}} ({{seat}}), reading the market ({{conf}}), recommends matching: it keeps an estimated {{v0}}% more monthly revenue than holding your price.",
-          {
-            name: advice.who.name.split(" ")[0],
-            seat: feedMsg(advice.seat),
-            conf: feedMsg(advice.confidence),
-            v0: advice.deltaPct,
-          },
-        )
-      : feedMsg(
-          "{{name}} ({{seat}}), reading the market ({{conf}}), recommends holding your price: matching would bring an estimated {{v0}}% less monthly revenue.",
-          {
-            name: advice.who.name.split(" ")[0],
-            seat: feedMsg(advice.seat),
-            conf: feedMsg(advice.confidence),
-            v0: advice.deltaPct,
-          },
-        )
-    : null;
-  feed(
-    s,
-    "decision",
-    feedMsg("{{rival}} started a price war", { rival: x.name }),
-    adviceMsg ? feedMsg("{{base}}\n\n{{advice}}", { base, advice: adviceMsg }) : base,
-    [
-      { label: feedMsg("Match · {{v0}}", { v0: fmt$(match) }), action: { t: "price", id: p.id, price: match } },
-      { label: feedMsg("Hold your price"), action: { t: "noop" } },
-    ],
-  );
-}
-
-function bid(s: GameState, x: Rival, f: Founder, p: Product, r: ReturnType<typeof rng>) {
-  p.bid = s.day;
-  const base = saleValue(s, p),
-    prem = r.range(0.2, 0.5),
-    price = round(base * (1 + prem));
-  if (price <= 0) return;
-  feed(
-    s,
-    "decision",
-    feedMsg("{{rival}} wants to buy {{name}}", { rival: x.name, name: p.name }),
-    feedMsg(
-      "{{founder}}, its founder, offers {{v0}} for {{name}}, users and code: {{v1}}% more than a broker would get, because buying it removes a rival.",
-      { founder: f.name, name: p.name, v0: fmt$(price), v1: Math.round(prem * 100) },
-    ),
-    [
-      { label: feedMsg("Sell · {{v0}}", { v0: fmt$(price) }), action: { t: "acceptSale", id: p.id, price } },
-      { label: feedMsg("Keep it"), action: { t: "noop" } },
-    ],
-  );
-}
-
-function sue(s: GameState, x: Rival, f: Founder, p: Product, r: ReturnType<typeof rng>) {
-  x.sued = s.day;
-  const k = infl(s),
-    legal = legalCov(s),
-    claim = round(Math.max(20000 * k, p.revenue * r.range(0.05, 0.15))),
-    demand = round(claim * r.range(0.6, 0.8) * (1 - 0.2 * legal)),
-    fees = round((15000 * k + 0.04 * claim) * (1 - 0.4 * legal));
-  const suit: Suit = {
-    id: uid(s, "su"),
-    rival: x.name,
-    founder: f.name,
-    prod: p.name,
-    pid: p.id,
-    claim,
-    demand,
-    fees,
-    filed: s.day,
-    due: s.day + 30,
-  };
-  (s.suits ??= []).push(suit);
-  feed(
-    s,
-    "decision",
-    feedMsg("{{rival}} is suing you over {{name}}", { rival: x.name, name: p.name }),
-    feedMsg(
-      "{{founder}} says {{name}} copies their product and claims {{v0}} in damages (a royalty on its revenue). They'd settle for {{v1}}. Defending costs about {{v2}} in lawyers and takes 6–12 months; courts side with the claimant about half the time, and the loser pays the winner's costs (up to a third of the claim). No answer within 30 days and the court rules against you.",
-      { founder: f.name, name: p.name, v0: fmt$(claim), v1: fmt$(demand), v2: fmt$(fees) },
-    ),
-    [
-      { label: feedMsg("Settle · {{v0}}", { v0: fmt$(demand) }), action: { t: "suit", id: suit.id, a: "settle" } },
-      { label: feedMsg("Defend · {{v0}}", { v0: fmt$(fees) }), action: { t: "suit", id: suit.id, a: "fight" } },
-    ],
-  );
-}
-
 /** Their costs the loser pays: at most a third of the claim (LEC art. 394). */
 export const costsCap = (x: Suit) => Math.min(x.fees, Math.round(x.claim / 3));
 
@@ -302,62 +176,6 @@ export function suitForTx(s: GameState, t: Tx): Suit | undefined {
       t.note === `Judgement in default for ${x.rival}` ||
       t.note === `Damages and costs to ${x.rival}`,
   );
-}
-
-/** Your answer to a lawsuit. */
-export function answerSuit(s: GameState, id: string, a: "settle" | "fight"): string {
-  const x = (s.suits ?? []).find((y) => y.id === id);
-  if (!x || x.done != null || x.ends != null) return "";
-  if (a === "settle") {
-    spend(s, "Professional services|IP settlements", x.demand, `Settlement with ${x.rival}`);
-    x.done = s.day;
-    x.outcome = "settled";
-    return tr("You settled with {{rival}} for {{v0}}. The case is closed.", { rival: x.rival, v0: fmt$(x.demand) });
-  }
-  spend(s, "Professional services|Court costs", x.fees, `Defending the case brought by ${x.rival}`);
-  x.ends = s.day + rng(s).int(180, 365);
-  return tr("Your lawyers are defending the case. A verdict is expected in 6–12 months.");
-}
-
-/** Daily: deadlines and verdicts. */
-export function suitsTick(s: GameState) {
-  for (const x of s.suits ?? []) {
-    if (x.done != null) continue;
-    if (x.ends == null && s.day >= x.due) {
-      spend(s, "Professional services|IP settlements", x.claim + costsCap(x), `Judgement in default for ${x.rival}`);
-      x.done = s.day;
-      x.outcome = "default";
-      feed(
-        s,
-        "bad",
-        feedMsg("You lost {{rival}}'s case by default", { rival: x.rival }),
-        feedMsg("Nobody answered the claim, so the court found for them: {{v0}} in damages and costs.", {
-          v0: fmt$(x.claim + costsCap(x)),
-        }),
-      );
-    } else if (x.ends != null && s.day >= x.ends) {
-      x.done = s.day;
-      if (rng(s).chance(0.5)) {
-        x.outcome = "lost";
-        spend(s, "Professional services|IP settlements", x.claim + costsCap(x), `Damages and costs to ${x.rival}`);
-        feed(
-          s,
-          "bad",
-          feedMsg("You lost the case against {{rival}}", { rival: x.rival }),
-          feedMsg("The court found for them: {{v0}} in damages and {{v1}} of their costs.", { v0: fmt$(x.claim), v1: fmt$(costsCap(x)) }),
-        );
-      } else {
-        x.outcome = "won";
-        earn(s, "Other income|Costs awarded", costsCap(x), `Costs from ${x.rival}`);
-        feed(
-          s,
-          "good",
-          feedMsg("You won the case against {{rival}}", { rival: x.rival }),
-          feedMsg("The court dismissed the claim, and {{rival}} pays {{v0}} of your costs.", { rival: x.rival, v0: fmt$(costsCap(x)) }),
-        );
-      }
-    }
-  }
 }
 
 /** [M87/#26] who poaches your people: a rival in one of your markets (prospectors three times as often), if any. */

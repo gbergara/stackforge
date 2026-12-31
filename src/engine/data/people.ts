@@ -18,7 +18,6 @@ export type Discipline =
   | "legal"
   | "exec"
   | "founder";
-export const GTM: Discipline[] = ["sales", "marketing", "support"];
 
 export interface Role {
   id: RoleId;
@@ -122,7 +121,6 @@ export const isManagement = (track: string | undefined, level: number) => track 
 const at = (a: number[], i: number, max: number) => a[Math.max(0, Math.min(max, i))] ?? 0;
 export const bandFor = (lvl: number, mgr = false) => (mgr ? at(M_BAND, lvl, TOP_MGR) : at(BAND, lvl, TOP_IC));
 export const paySdFor = (lvl: number, mgr = false) => (mgr ? at(M_PAY_SD, lvl, TOP_MGR) : at(PAY_SD, lvl, TOP_IC));
-export const minFor = (lvl: number, mgr = false) => (mgr ? at(M_MIN, lvl, TOP_MGR) : at(LV_MIN, lvl, TOP_IC));
 /** One person's pay draw: log-normal around the level's pay, plus the odd surprise (5% stars asking +25–50%, 5% bargains at 70–85%). */
 export function payDraw(
   r: { gauss: (m: number, s: number) => number; chance: (p: number) => boolean; range: (a: number, b: number) => number },
@@ -231,29 +229,6 @@ export function jobTitle(track: number, lvl: number, intern: boolean, yr: number
   ];
   return T[track][Math.min(TOP_IC, lvl)];
 }
-/** Technologies a job of this family asks for, by era: [main options, extras]. */
-export function jobStack(track: number, yr: number): [string[], string[]] {
-  if (track === 0)
-    return yr < 2004
-      ? [
-          ["PHP", "Java", "Perl", "VBScript", "C++"],
-          ["SQL", "JavaScript", "HTML/CSS", "Linux"],
-        ]
-      : yr < 2012
-        ? [
-            ["Java", "PHP", "C#", "Python", "Ruby"],
-            ["SQL", "JavaScript", "HTML/CSS", "Linux"],
-          ]
-        : [
-            ["JavaScript", "Python", "Java", "Go", "C#"],
-            ["SQL", "HTML/CSS", "Linux", "Cloud VMs"],
-          ];
-  if (track === 1) return [["HTML/CSS"], yr < 2010 ? ["ActionScript", "JavaScript"] : ["JavaScript"]];
-  if (track === 2 || track === 4) return [["Linux"], yr >= 2008 ? ["SQL", "Cloud VMs"] : ["SQL", "Perl"]];
-  if (track === 5) return [["Linux"], ["SQL"]];
-  if (track === 6) return [yr >= 2012 ? ["PostgreSQL", "MySQL", "Oracle", "MongoDB"] : ["Oracle", "MySQL", "PostgreSQL"], ["SQL", "Linux"]];
-  return [[], []];
-}
 /** What a day job trains, by family (Code, Design, Ops, Sales). */
 /** What you practise at a day job: languages and tools by family and era (each company uses one of them). */
 export function jobTech(track: number, yr: number, company: string): string | null {
@@ -290,8 +265,6 @@ export const trackSkill = (p: { sk: number[]; rel?: number; sec?: number; db?: n
   track < 4 ? p.sk[track] : [p.rel ?? 0, p.sec ?? 0, p.db ?? 0][track - 4];
 export const marketPay = (lvl: number, yr: number, mgr = false) =>
   Math.round((950 * bandFor(lvl, mgr) * Math.pow(1.018, yr - 1998)) / 50) * 50;
-/** What the company pays on top of gross salaries: Spanish employer social security, ≈30% (contingencias comunes 23.6%, desempleo 5.5%, FOGASA, formación). */
-export const EMPLOYER_SS = 0.3;
 
 export const TRAITS = [
   "Fast learner",

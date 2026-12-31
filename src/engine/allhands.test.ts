@@ -1,3 +1,4 @@
+import { allHandsTick } from "../testPlay";
 import type { GameState } from "./types";
 import { it, expect } from "vitest";
 import { newGame } from "./state";
@@ -25,7 +26,7 @@ it("edge: no company, empty history, old save", () => {
   expect(t.day).toBe(s.day);
   for (let d = 0; d < 400; d++) {
     t.day++;
-    A.allHandsTick(t);
+    allHandsTick(t);
   }
   // a quarter label far in the past (before the game) must not crash
   A.quarterReport(t, "1990 Q1");

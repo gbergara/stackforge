@@ -3,6 +3,7 @@ import "@xyflow/react/dist/style.css";
 import "./ui/styles.css";
 import "./ui/shell.css";
 import { App } from "./ui/App";
+import { OldBrowser } from "./ui/OldBrowser";
 import { boot } from "./ui/store";
 import { balanceGrids } from "./ui/balance";
 import { applyTheme } from "./ui/theme";
@@ -14,8 +15,8 @@ if (redirect) {
   // [#187] a player who chose the latest release landed on the stable root: open /latest/
   location.replace(redirect);
 } else {
-  boot(() => {
-    createRoot(document.getElementById("root")!).render(<App />);
+  boot((canPlay) => {
+    createRoot(document.getElementById("root")!).render(canPlay ? <App /> : <OldBrowser />);
     balanceGrids();
   });
 }

@@ -2,7 +2,7 @@
 // anniversaries, acquisitions, client wins and events, plus a monthly summary mail.
 import { tx } from "../i18n/core";
 import { feedMsg, renderMessage, type FeedMessage, type FeedText } from "../i18n/messages";
-import { dateOf, feed, fmt$, teamOf } from "./core";
+import { fmt$, teamOf } from "./core";
 import { medalLabel } from "./allhands";
 import type { GameState, Person } from "./types";
 import { joinedTitle, titleOf } from "./people";
@@ -283,31 +283,4 @@ export function pulseSummary(s: GameState, days = 30): PulseSummary {
   if (counts.stage) bits.push(feedMsg("{{n}} stage milestone{{v1}}", { n: counts.stage, v1: counts.stage === 1 ? "" : "s" }));
   const headlineMsg = bits.length ? bits.reduce((a, b) => feedMsg("{{a}} · {{b}}", { a, b })) : feedMsg("A quiet spell: keep building.");
   return { days, items, counts, headline: renderMessage(headlineMsg), headlineMsg };
-}
-
-const monthKey = (s: GameState) => {
-  const d = dateOf(s);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-};
-/** First of the month: one rolling pulse summary mail, only when there is something to celebrate. */
-export function pulseTick(s: GameState) {
-  if (!s.company || dateOf(s).getDate() !== 1) return;
-  const month = monthKey(s);
-  if (s.pulseMonth === month) return;
-  s.pulseMonth = month;
-  const sum = pulseSummary(s, 30);
-  if (!sum.items.length) return;
-  const top = sum.items
-    .slice(0, 4)
-    .map((x) => feedMsg("• {{icon}} {{title}} — {{detail}}", { icon: x.icon, title: x.titleMsg, detail: x.detailMsg }))
-    .reduce((a, b) => feedMsg("{{a}}\n{{b}}", { a, b }));
-  feed(
-    s,
-    "good",
-    feedMsg("Monthly company pulse: {{headline}}", { headline: sum.headlineMsg }),
-    feedMsg(
-      "{{top}}\n\n{{n}} moments in the last 30 days. Open Company → All hands for the year-round celebration hub, quarterly numbers, goals and leadership notes.",
-      { top, n: sum.items.length },
-    ),
-  );
 }

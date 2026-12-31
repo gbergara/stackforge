@@ -1,10 +1,11 @@
 // [#257] Monthly People Ops warning: digest of elevated quit risk, sender, reasons, monthly cadence.
+import { peopleOpsTick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame, type GameState, type Person, type RoleId, type Sk } from "./index";
 import { dateOf } from "./core";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
-import { peopleOpsDigest, peopleOpsTick, peopleOpsSender } from "./hr";
+import { peopleOpsDigest, peopleOpsSender } from "./hr";
 
 const SK: Sk = [20, 20, 20, 20];
 function setup(seed = 257) {

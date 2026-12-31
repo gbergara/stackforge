@@ -18,8 +18,6 @@ import { ssRate } from "./data/countries";
 import { FEATURES } from "./features";
 import { columnTeamPayroll, workforceMappingFor, workforceTeamPayroll } from "./workforceCutover";
 import type { WorkforceMapping } from "./workforceAdapter";
-
-export type Budget = NonNullable<GameState["budget"]>;
 const FIXED = ["Recruiting", "Office", "Equipment", "Infrastructure", "Training", "Legal & admin", "Finance", "Other"] as const;
 /** Purchases (capex) that a budget covers: machines and desks, office perks, renovations. Not deposits or buying property. */
 const CAPEX_LINE: Record<string, string> = {
@@ -188,16 +186,6 @@ export function logBudget(s: GameState, k: string, from: number, to: number, by:
   if (!b || Math.round(from) === Math.round(to)) return;
   b.log = [...(b.log ?? []), { day: s.day, k, from: Math.round(from), to: Math.round(to), by, why }].slice(-200);
 }
-export function setBudget(s: GameState, lines: Record<string, number>, by?: string, why?: string): string {
-  const clean: Record<string, number> = {};
-  for (const [k, v] of Object.entries(lines)) if (Number.isFinite(v) && v >= 0) clean[k] = Math.round(v);
-  const y = dateOf(s).getFullYear(),
-    prev = budgetNow(s),
-    was = prev ? budgetTotal(prev) : 0;
-  s.budget = { y, lines: clean, by, day: s.day, method: by ? budgetMethod(s).l : "set by you", log: prev?.y === y ? prev.log : [] };
-  logBudget(s, "*", was, budgetTotal(s.budget), by ?? "You", why ?? (prev ? "Re-planned the whole budget" : `Adopted the ${y} budget`));
-  return tr("Budget set: {{v0}} a month.", { v0: fmt$(budgetTotal(s.budget)) });
-}
 export function setBudgetLine(s: GameState, k: string, v: number, by = "You", why = "Edited by hand"): string {
   const b = budgetNow(s);
   if (!b || !(v >= 0)) return "";
@@ -303,73 +291,4 @@ export function reviseBudget(s: GameState) {
       }),
     );
   return done;
-}
-
-/** Early January the accountant drafts the year; after each month closes they flag lines more than 10% over. */
-export function budgetTick(s: GameState, monthClosed: boolean) {
-  const d = dateOf(s),
-    y = d.getFullYear();
-  if (!s.company || s.company.form === "sole") return;
-  if (d.getMonth() === 0 && d.getDate() === 5 && !budgetNow(s)) {
-    const p = proposeBudget(s),
-      fl = s.delegate.budget ? financeLead(s) : null;
-    if (p && fl) {
-      setBudget(s, p.lines, p.who);
-      feed(
-        s,
-        "",
-        feedMsg("{{v0}} set the {{y}} budget", { v0: fl.name.split(" ")[0], y }),
-        feedMsg("{{v0}} a month across {{length}} lines. You delegated the budget to the Finance team. Finance → Budget to change it.", {
-          v0: fmt$(budgetTotal(p)),
-          length: Object.keys(p.lines).length,
-        }),
-      );
-    } else if (p)
-      feed(
-        s,
-        "decision",
-        feedMsg("{{who}} drafted the {{y}} budget", { who: p.who, y }),
-        feedMsg(
-          "{{v0}} a month across {{length}} lines (method: {{method}}), from today's run rate{{v3}}. Finance → Budget to adjust it.",
-          {
-            v0: fmt$(budgetTotal(p)),
-            length: Object.keys(p.lines).length,
-            method: p.method,
-            v3: p.tier >= 2 ? feedMsg(" plus the hires you're recruiting") : "",
-          },
-        ),
-        [
-          { label: feedMsg("Adopt it"), action: { t: "setBudget", lines: p.lines, by: p.who } },
-          { label: feedMsg("Not now"), action: { t: "noop" } },
-        ],
-      );
-  }
-  const last = s.monthly[s.monthly.length - 1];
-  // December closes on 1 January: check it against last year's budget, then file that year away
-  const b = last && s.budget && last.label.endsWith(" " + s.budget.y) ? s.budget : null;
-  if (!monthClosed || !b || !last) return;
-  if (last.label.startsWith("Dec")) archiveBudget(s, b.y);
-  if (!last.label.startsWith("Dec")) reviseBudget(s); // [M120]
-  const { cap, who } = deptCap(s, "finance");
-  if (!cap) return;
-  const act = actualOf(s, last.books),
-    over: FeedMessage[] = [];
-  for (const [k, v] of Object.entries(b.lines)) {
-    const a = act[k] ?? 0;
-    if (a > v * 1.1 && a - v > 300)
-      over.push(
-        v
-          ? feedMsg("{{line}} {{a}} vs {{b}} (+{{n}}%)", { line: lineMsg(s, k), a: fmt$(a), b: fmt$(v), n: Math.round((a / v - 1) * 100) })
-          : feedMsg("{{line}} {{a}} vs {{b}} (new)", { line: lineMsg(s, k), a: fmt$(a), b: fmt$(v) }),
-      );
-  }
-  if (over.length)
-    feed(
-      s,
-      "bad",
-      feedMsg("{{who}}: over budget in {{label}}", { who, label: last.label }),
-      over.length > 4
-        ? feedMsg("{{items}} · and {{more}} more. Finance → Budget.", { items: dotted(over.slice(0, 4)), more: over.length - 4 })
-        : feedMsg("{{items}}. Finance → Budget.", { items: dotted(over) }),
-    );
 }

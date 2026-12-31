@@ -1,12 +1,12 @@
 // [#29] Endings: the legacy score, selling the company, the story timeline and the yearly Top 100.
-import { act } from "../testPlay";
+import { act, endingTick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
 
 import { registerNow } from "../engine/incorporation";
-import { endingTick, endingsOpen, legacy, story } from "../engine/ending";
+import { endingsOpen, legacy, story } from "../engine/ending";
 import { seedWorld } from "../engine/ranking";
 import { dateOf } from "../engine/core";
 import { Legacy } from "./legacy";

@@ -1,12 +1,29 @@
 // [#176, #164] A team with more client work than it can finish on time: earliest deadline first, an explanation that
 // says what each job really gets, and estimates that count holidays and sick days.
+import { contractsTick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame } from "./index";
 import { workloadShares } from "./work";
 import { availability } from "./contracts";
 
 const job = (id: string, dl: number, left: number) =>
-  ({ id, title: id, client: "C", tech: null, start: 0, dl, tasks: [{ kind: "Backend", total: left, done: 0 }] }) as never;
+  ({
+    id,
+    title: id,
+    client: "C",
+    tech: null,
+    start: 0,
+    dl,
+    key: "k",
+    ctype: "corp",
+    kind: "Website",
+    pay: 5000,
+    dep: 0,
+    paidDep: 0,
+    net: 30,
+    rep: 0,
+    tasks: [{ id: "t", kind: "Backend", tech: null, who: [], total: left, done: 0 }],
+  }) as never;
 
 describe("[#176] an overbooked team", () => {
   it("gives the soonest deadline all it needs, and tells the others they'll be late", () => {
@@ -36,7 +53,6 @@ describe("[#176] an overbooked team", () => {
 
 describe("[#164] a job heading for lateness", () => {
   it("warns once, while there's time to act", async () => {
-    const { contractsTick } = await import("./contracts");
     const s = newGame(4, "mad"),
       t = s.teams[0];
     s.day = 70;

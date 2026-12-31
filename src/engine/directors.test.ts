@@ -1,5 +1,5 @@
 // [#357] The quarter's plan gets carried out: by chiefs, by directors behind them, and never silently ignored.
-import { act, tick } from "../testPlay";
+import { act, tick, execWeek, runStep } from "../testPlay";
 import { plain } from "../i18n/messages";
 import { beforeEach, describe, expect, it } from "vitest";
 import { newGame, type GameState, type Person, type RoleId } from "./index";
@@ -7,7 +7,7 @@ import { registerNow } from "./incorporation";
 import { hiringManager, makePerson } from "./hiring";
 import { createProduct } from "./products";
 import { GEAR } from "./data/gear";
-import { executor, executors, execWeek, planFor, runStep, stepChance, stepDone, stepSeat, type Okr, type Step } from "./exec";
+import { executor, executors, planFor, stepChance, stepDone, stepSeat, type Okr, type Step } from "./exec";
 import { directorStatus } from "./seatStatus";
 import { productDraft } from "./productDraft";
 
@@ -72,7 +72,7 @@ beforeEach(() => {
 });
 const buildOrg = (who: Person) => {
   s.teams.push({ id: "t1", name: "Ledger Team", color: "#888", members: [who.id], alloc: [], duties: ["build"] } as never);
-  s.orgs = [{ id: "og1", duty: "build", name: "Engineering", teams: ["t1"], director: who.id } as never];
+  s.orgs = [{ id: "og1", duty: "build", name: "Engineering", teams: ["t1"], scope: [], director: who.id } as never];
 };
 
 describe("[#357] directors carry the plan", () => {
@@ -207,7 +207,7 @@ describe("[#357] who hires when the team has no lead", () => {
         [
           () => {
             const d = director("frontend");
-            s.orgs = [{ id: "og1", duty: "build", name: "Engineering", teams: ["t1"], director: d.id } as never];
+            s.orgs = [{ id: "og1", duty: "build", name: "Engineering", teams: ["t1"], scope: [], director: d.id } as never];
             return d;
           },
         ],

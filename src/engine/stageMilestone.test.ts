@@ -1,10 +1,10 @@
 // [#264] Persisted company stage transitions and all-hands celebration data.
-import { act } from "../testPlay";
+import { act, worldMonth } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame, type GameState, type Person, type Sk } from "./index";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
-import { seedWorld, worldMonth, STAGES } from "./ranking";
+import { seedWorld, STAGES } from "./ranking";
 import { quarterReport, quarters } from "./allhands";
 import { companyPulse } from "./pulse";
 

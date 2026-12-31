@@ -1,7 +1,8 @@
 // [#321] Repeatable public performance fixtures (no real player saves): 100–1,000-person companies and a 5M row
 // harness live in workforceBench.ts. Shared by the Node benchmark and the browser/Safari baseline.
+import { act, tick } from "../src/testPlay";
 import { registerNow } from "../src/engine/incorporation";
-import { act, newGame, tick } from "../src/engine";
+import { newGame } from "../src/engine";
 import { veteran } from "../src/engine/state";
 import { makePerson } from "../src/engine/hiring";
 import { createProduct } from "../src/engine/products";
@@ -36,6 +37,7 @@ export function fixture(people: number, seed = 77) {
     desks: 400,
     rent: 40000,
     cond: 80,
+    price: 8_000_000,
     expires: 1e9,
   } as never;
   s.officeMarket.push(office);

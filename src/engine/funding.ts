@@ -1,7 +1,5 @@
 import { runway } from "./runway";
-import { ownPct } from "./core";
-import { feedMsg, type FeedMessage, say } from "../i18n/messages";
-import { boardAfterRound, vote } from "./board";
+import { feedMsg, type FeedMessage } from "../i18n/messages";
 import { investorInterest } from "./eras";
 import { tr, kept } from "../i18n/core";
 import { fmtK } from "./core";
@@ -15,11 +13,9 @@ import { fmtK } from "./core";
  *  - Counter at +33% pre-money: they agree ≈30% of the time; walking away blocks pitching for 30 days.
  *  Limited companies (an SL in Spain, OÜ in Estonia, GmbH…) can raise equity; listing on an exchange needs a public company (SA, AS, AG…). */
 import type { GameState, Person } from "./types";
-import { feed, fmt$, rng, year } from "./core";
-import { financing, mrr, preTax } from "./ledger";
+import { fmt$, year } from "./core";
+import { mrr, preTax } from "./ledger";
 import { clamp, logistic } from "./models";
-import { listCompany } from "./market";
-import { hqCountry } from "./ledger";
 
 export interface RoundDef {
   k: string;
@@ -158,11 +154,6 @@ export function needs(s: GameState, k: string): [FeedMessage, boolean][] {
   }
   return [];
 }
-const PICK: Record<string, string[]> = {
-  angel: ["Two local angels", "A former telecom executive", "A business angels network"],
-  seed: ["Northgate Seed", "Sprout Capital", "Lighthouse Seed", "Faro Ventures"],
-  later: ["Ironwood Ventures", "Bluefin Partners", "Cedar Street VC", "Halcyon Fund", "Meseta Capital"],
-};
 
 // Each observed signal doubles the odds (game calibration, see Engine → Angel pitches).
 // Score one product at a time so an unrelated prototype cannot supply the founder's experience.
@@ -215,114 +206,6 @@ export function pitchOdds(s: GameState): { p: number; cl: number; fit: number; b
           v2: fit < 1 ? tr(": traction maxes out at MRR {{v0}} (2× the bar)", { v0: fmt$(bar * 2) }) : tr(": traction is maxed"),
         });
   return { p, cl, fit, bar, why };
-}
-export function pitch(s: GameState): string {
-  const r = nextRound(s);
-  if (!s.company) return tr("Register a company first.");
-  if (!r) return tr("You're already public.");
-  if (s.termSheet) return tr("You already have a term sheet on the table.");
-  const miss = needs(s, r.k).filter((x) => !x[1]);
-  if (miss.length) return tr("Investors want: {{v0}}.", { v0: miss.map((x) => say(x[0])).join(", ") });
-  if ((s.pitchAfter ?? 0) > s.day)
-    return tr("Investors remember your last pitch. Try again in {{v0}} days.", { v0: s.pitchAfter! - s.day });
-  const g = rng(s),
-    [cl, mood] = climate(s),
-    od = pitchOdds(s)!,
-    p = od.p;
-  // [M120] every pitch is logged with its odds, so a run of bad luck can be told from a bug
-  s.pitches = [...(s.pitches ?? []), { day: s.day, round: r.k, p: Math.round(p * 100) / 100, ok: false }].slice(-30);
-  if (!g.chance(p)) {
-    s.pitchAfter = s.day + 30;
-    if (od.hint)
-      return tr("Angels passed ({{chance}}% chance). {{hint}} Try again in 30 days.", { chance: Math.round(p * 100), hint: od.hint });
-    return tr("No term sheet this time (the odds were {{v0}}%: {{why}}). {{mood}} Try again in 30 days.", {
-      v0: Math.round(p * 100),
-      why: od.why,
-      mood,
-    });
-  }
-  s.pitches[s.pitches.length - 1].ok = true;
-  const by = r.k === "ipo" ? "The stock exchange" : g.pick(PICK[r.k === "angel" ? "angel" : r.k === "seed" ? "seed" : "later"]);
-  const inv = Math.round((r.inv * clamp(0.6 + 0.4 * cl, 0.6, 1.4) * g.range(0.85, 1.15)) / 1e4) * 1e4;
-  const pre = Math.round((Math.max(r.floor * clamp(cl, 0.4, 1.5), arr(s) * multiple(s)) * clamp(g.gauss(1, 0.12), 0.7, 1.4)) / 1e4) * 1e4;
-  s.termSheet = { k: r.k, l: r.l, by, inv, pre, expires: s.day + 14, countered: false };
-  feed(
-    s,
-    "decision",
-    feedMsg("{{by}} sent a term sheet", { by }),
-    feedMsg("{{l}}: {{v1}} at {{v2}} pre-money, for {{v3}}% of the company. It expires in 14 days: Finance → Investors.", {
-      l: r.l,
-      v1: fmt$(inv),
-      v2: fmt$(pre),
-      v3: Math.round((100 * inv) / (pre + inv)),
-    }),
-  );
-  return tr("{{by}} sent a term sheet.", { by });
-}
-const COLORS = ["#a98bff", "#5ad49a", "#ff8f6b", "#f2c94c", "#ff6b9e", "#8fb3ff", "#5fd3e6"];
-export function termSheet(s: GameState, a: "accept" | "counter" | "walk"): string {
-  const o = s.termSheet;
-  if (!o) return "";
-  if (a === "walk") {
-    s.termSheet = undefined;
-    s.pitchAfter = s.day + 30;
-    return tr("You walked away. {{by}} may fund a rival instead.", { by: o.by });
-  }
-  if (a === "counter") {
-    if (o.countered) return "";
-    o.countered = true;
-    if (rng(s).chance(0.3)) {
-      o.pre = Math.round((o.pre * 4) / 3 / 1e4) * 1e4;
-      return tr("{{by}} agreed to {{v1}} pre-money.", { by: o.by, v1: fmt$(o.pre) });
-    }
-    return tr("{{by}} declined. The original offer stands.", { by: o.by });
-  }
-  // [#27] listing needs the board's approval
-  if (o.k === "ipo" && s.board) {
-    const v = vote(s, s.board.conf / 100);
-    if (!v.pass) {
-      s.termSheet = undefined;
-      s.pitchAfter = s.day + 90;
-      return tr("The board voted {{v0}}–{{v1}} against listing now. Raise their confidence and try again in 90 days.", {
-        v0: v.no,
-        v1: v.yes,
-      });
-    }
-  }
-  const post = o.pre + o.inv,
-    f = o.pre / post;
-  s.cap = (s.cap ?? [{ n: "You", pct: 100, color: COLORS[0] }]).map((x) => ({ ...x, pct: +(x.pct * f).toFixed(2) }));
-  s.cap.push({
-    n: o.k === "ipo" ? "Public shareholders" : o.by,
-    pct: +((100 * o.inv) / post).toFixed(2),
-    color: COLORS[s.cap.length % COLORS.length],
-  });
-  (s.rounds ??= []).push({ k: o.k, l: o.l, day: s.day, inv: o.inv, pre: o.pre, by: o.by });
-  s.lastPost = post;
-  boardAfterRound(s, o.k, o.by);
-  financing(s, `Financing|${o.l}`, o.inv, `${o.by}: ${fmt$(o.inv)} at ${fmt$(o.pre)} pre-money`);
-  s.termSheet = undefined;
-  if (o.k === "ipo") listCompany(s, post, hqCountry(s));
-  feed(
-    s,
-    "good",
-    feedMsg("{{l}} closed", { l: feedMsg(o.l) }),
-    feedMsg("+{{v0}} from {{by}}. They now own {{v2}}% of the company; you keep {{v3}}%.", {
-      v0: fmt$(o.inv),
-      by: o.by,
-      v2: ownPct((100 * o.inv) / post),
-      v3: ownPct(s.cap[0].pct),
-    }),
-  );
-  return tr("{{l}} closed: +{{v1}}.", { l: o.l, v1: fmt$(o.inv) });
-}
-/** Term sheets expire. */
-export function fundingTick(s: GameState) {
-  if (s.termSheet && s.day >= s.termSheet.expires) {
-    feed(s, "bad", feedMsg("{{by}}'s term sheet expired", { by: s.termSheet.by }), feedMsg("You can pitch again in 30 days."));
-    s.termSheet = undefined;
-    s.pitchAfter = s.day + 30;
-  }
 }
 
 /** [M120] Months until MRR reaches a target at the recent growth rate (compound, from the last 6 closed months). */

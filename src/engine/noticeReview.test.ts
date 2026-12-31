@@ -1,12 +1,12 @@
 // [#181] When someone gives notice: list what depends on them, offer one-click cover, and surface long-overdue promotions.
-import { act, tick } from "../testPlay";
+import { act, tick, moraleAndCareers } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame, type GameState } from "./index";
 import { registerNow } from "./incorporation";
 import { dateOf } from "./core";
 import { makePerson } from "./hiring";
 import { createProduct } from "./products";
-import { noticeDecision, moraleAndCareers } from "./people";
+import { noticeDecision } from "./people";
 import { peopleCare } from "./hr";
 import { noticeExtraChoices, noticeImpact } from "./noticeReview";
 import { displayFeed } from "./feedText";

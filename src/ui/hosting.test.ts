@@ -1,11 +1,11 @@
 // [#99][#228] Hosting and distribution bills follow the kind of product and the year; desktop apps don't pay for web servers.
-import { act } from "../testPlay";
+import { act, accrueDay } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
 import { veteran } from "../engine/state";
-import { accrueDay, hostingNow, hostingOf } from "../engine/ledger";
+import { hostingNow, hostingOf } from "../engine/ledger";
 import { createProduct, productDay } from "../engine/products";
 import { channelOf, hostBill, isOfflineProduct, mediaCost, needsAppServers, productAnnualRevenue } from "../engine/hosting";
 import { migrationOptions } from "../engine/migration";

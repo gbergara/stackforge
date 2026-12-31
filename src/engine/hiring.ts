@@ -9,14 +9,14 @@ import { engOptions, b2bPremium, hrCan, type Eng } from "./employment";
 import { CONTINENT_OF } from "./data/atlas/parse";
 import { ceoArrives, isCLevel, seatHolder } from "./exec";
 import { welcomeBack } from "./boomerang";
-import { homeCc, homeCityOf } from "./data/offices";
+import { homeCc } from "./data/offices";
 import { mgrTitle } from "./people";
 import { hqCountry } from "./ledger";
-import { deptCap, hrScreen, hrSourcing, recruitCov, recruiterFor, officeSkill } from "./hr";
+import { deptCap, recruiterFor, officeSkill } from "./hr";
 // Hiring: job posts attract applicants (Poisson), interviews reveal skill, offers are accepted
-import { heatApplicants, marketRole, payLevel, rolePay } from "./wages";
+import { marketRole, payLevel, rolePay } from "./wages";
 // with a logistic probability in offered pay ÷ asking pay.
-import { careStart, relStart, secStart, dbStart, craftOf, postTitle, logCareer, titleOf } from "./people";
+import { careStart, relStart, secStart, dbStart, craftOf, postTitle, titleOf } from "./people";
 import {
   autoHirePlacement,
   defaultHireOffice,
@@ -30,14 +30,14 @@ import {
   desksUsed,
 } from "./offices";
 import type { Applicant, GameState, Inbound, JobPost, Person, RoleId, Sk, Team } from "./types";
-import { CHANNELS, CNAME, HQ, LV, NAMES, ROLES, TRAITS, marketPay, payDraw, roleOf, topRole, POOL, fullName, rolesIn } from "./data/people";
+import { CHANNELS, CNAME, HQ, NAMES, ROLES, TRAITS, marketPay, payDraw, roleOf, topRole, POOL, fullName } from "./data/people";
 import { roleTools } from "./data/roleTools";
 import { STACKS, TECH, type StackGroup } from "./data/tech";
 import { feed, fmt$, rng, uid, year } from "./core";
 import { clamp } from "./models";
 import { spend } from "./ledger";
 import { equipNewHire } from "./gear";
-import { letGoHook, capacity, levelFor, core, dowIsWeekday, leadShare } from "./people";
+import { capacity, levelFor, core, leadShare } from "./people";
 import { teamHeadroom } from "./budget";
 import { cityById } from "./data/offices";
 import { TOP_IC, TOP_MGR, LV_MIN, M_MIN } from "./data/people";
@@ -502,36 +502,6 @@ export function briefTick(s: GameState) {
     }
   }
 }
-export function jobsTick(s: GameState) {
-  briefTick(s);
-  const r = rng(s);
-  for (const j of s.jobs) {
-    if (j.apps.length >= 8) continue;
-    const ch = CHANNELS.find((c) => c[0] === j.chan)!;
-    // [M91] in-house sourcing scales with recruiter time per open role (and stops if they leave)
-    const own = j.chan === "inhouse" ? Math.min(1.4, recruitCov(s)) : 1;
-    const lam =
-      own *
-      ch[3] *
-      heatApplicants(s, jobCountry(s, j)) *
-      clamp(j.sal / jobMarket(s, j), 0.4, 1.6) *
-      { onsite: 1, hybrid: 1.2, remote: year(s) >= 2020 ? 3 : 1.6 }[j.remote] *
-      (0.6 + s.rep / 120) *
-      0.6;
-    const scr = hrScreen(s);
-    for (let k = Math.min(r.poisson(lam * hrSourcing(s)), 8 - j.apps.length); k > 0; k--) {
-      let a = genApp(s, j);
-      // [M91] a recruiter screens two and sends you the stronger
-      if (scr && r.chance(scr)) {
-        const b = genApp(s, j),
-          sc = (x: typeof a) => x.sk.reduce((t, v, i) => t + v * roleOf(j.role).w[i], 0);
-        if (sc(b) > sc(a)) a = b;
-        a.screened = true;
-      }
-      j.apps.push(a);
-    }
-  }
-}
 
 // ---------- people who come to you: unsolicited applications and internships ----------
 // [M31] arrivals are a Poisson process whose rate grows with reputation (weekdays only).
@@ -541,60 +511,10 @@ export const inboundLambda = (s: GameState) => {
   if (!s.company || s.company.form === "sole" || s.employment) return { job: 0, intern: 0 };
   return { job: 0.01 + s.rep / 2500 + s.people.length / 400, intern: 0.006 + s.rep / 5000 };
 };
-const INTERN_ROLES: RoleId[] = ["backend", "frontend", "fullstack", "designer", "qa", "marketer", "support", "sales"];
-export function inboundTick(s: GameState) {
-  const r = rng(s);
-  s.inbound = s.inbound.filter((a) => a.exp > s.day);
-  if (!dowIsWeekday(s) || s.inbound.length >= 6) return;
-  const lam = inboundLambda(s);
-  for (const intern of [false, true]) {
-    if (!r.chance(intern ? lam.intern : lam.job)) continue;
-    // [Run4] nobody writes in asking to be CEO or COO: those are searched for (a post, or the board)
-    const role = intern ? r.pick(INTERN_ROLES) : r.pick(rolesIn(ROLE_OPTIONS, year(s)).filter((x) => x.d !== "exec")).id;
-    const lvl = intern ? 0 : Math.min(4, r.poisson(1.2));
-    const a = genApp(s, { id: "", role, lvl, sal: 0, remote: "hybrid", lang: "", chan: "board", team: "", posted: s.day, apps: [] });
-    if (intern) {
-      a.sk = a.sk.map((v) => Math.max(3, Math.round(v * 0.45))) as Sk;
-      a.ask = Math.round((marketPay(0, year(s)) * 0.35) / 50) * 50;
-    }
-    a.potential = clamp(r.lognormal(intern ? 1.15 : 1, intern ? 0.3 : 0.15), 0.6, 2.4);
-    const note = intern
-      ? r.pick([
-          "Final-year student looking for an internship.",
-          "Wrote to you after reading about your products.",
-          "Self-taught, building things since age twelve.",
-          "Changing careers and willing to learn anything.",
-        ])
-      : r.pick([
-          "Saw your products and wants to join.",
-          "Heard about you from a client.",
-          "Leaving a big company, wants a smaller one.",
-          `Moving to ${cityById(s.offices.find((o) => o.id === s.hq)?.city ?? homeCityOf(s)).l} soon.`,
-        ]);
-    const it: Inbound = { ...a, role, intern, exp: s.day + 21, arr: s.day, note };
-    s.inbound.push(it);
-    feed(
-      s,
-      "",
-      intern ? feedMsg("{{name}} asked for an internship", { name: a.name }) : feedMsg("{{name}} wants to work with you", { name: a.name }),
-      feedMsg("{{v0}} {{l}}, asks {{v2}}/month. See Team → Hiring.", {
-        v0: intern ? feedMsg("Intern") : LV[lvl],
-        l: roleOf(role).l,
-        v2: fmt$(a.ask),
-      }),
-    );
-  }
-}
 /** An interview reads someone's potential with ±0.25 noise (the interview validity in docs "potential"). */
 export function interviewRead(s: GameState, a: { iv?: boolean; signal?: number; potential?: number }) {
   a.iv = true;
   a.signal ??= clamp((a.potential ?? 1) + rng(s).gauss(0, 0.25), 0.4, 2.8);
-}
-export function interviewInbound(s: GameState, id: string) {
-  const a = s.inbound.find((x) => x.id === id);
-  if (!a || a.iv) return;
-  interviewRead(s, a);
-  spend(s, "Recruiting|Interviews", 50, `Interview: ${a.name}`);
 }
 export const inboundCountry = (s: GameState, mode: JobPost["remote"]) =>
   workCc(s, mode === "remote" ? undefined : defaultHireOffice(s, mode));
@@ -655,58 +575,6 @@ export function hireInbound(
  *  Code de l'éducation L124-5: up to 6 months), and end with a decision. Leave it unanswered for two weeks and they say
  *  goodbye. An offer to stay is accepted if morale plus what they learned clears 75: otherwise they turn it down. */
 export const INTERN_DAYS = INTERN_DEFAULT_DAYS;
-const INTERN_ANSWER = 14;
-export const internGained = (p: Person) => Object.values(p.gains).reduce((a, v) => a + v.reduce((x, y) => x + y, 0), 0);
-export const internAcceptsOffer = (p: Person) => p.morale + Math.min(10, internGained(p) / 2) >= 75;
-export function internTick(s: GameState) {
-  for (const p of s.people.slice()) {
-    if (p.internUntil == null || s.day < p.internUntil) continue;
-    if (p.internAsk != null) {
-      if (s.day >= p.internAsk + INTERN_ANSWER) letGoHook(s, p.id);
-      continue;
-    }
-    p.internAsk = s.day;
-    const g = internGained(p);
-    const offer = Math.round((marketPay(0, year(s)) * (0.9 + 0.1 * Math.min(2, p.potential ?? 1))) / 100) * 100;
-    feed(
-      s,
-      "decision",
-      feedMsg("{{name}}'s internship is over", { name: p.name }),
-      feedMsg(
-        "They gained {{v0}} skill points with you (learning speed ×{{v1}} from potential). Offer them a junior job at {{v2}}/month? Without an answer in {{days}} days, they leave.",
-        { v0: g.toFixed(1), v1: (p.potential ?? 1).toFixed(2), v2: fmt$(offer), days: INTERN_ANSWER },
-      ),
-      [
-        { label: feedMsg("Offer a job ({{v0}})", { v0: fmt$(offer) }), action: { t: "keepIntern", id: p.id, salary: offer } },
-        { label: feedMsg("Let them go"), action: { t: "letGo", id: p.id } },
-      ],
-    );
-  }
-}
-export function keepIntern(s: GameState, id: string, salary: number) {
-  const p = s.people.find((x) => x.id === id);
-  if (!p) return;
-  if (!internAcceptsOffer(p)) {
-    feed(
-      s,
-      "bad",
-      feedMsg("{{name}} turned down your offer", { name: p.name }),
-      feedMsg("They chose to move on after the internship."),
-      undefined,
-      feedMsg("People team"),
-    );
-    letGoHook(s, p.id);
-    return;
-  }
-  p.internUntil = undefined;
-  p.internAsk = undefined;
-  const wasI = p.salary;
-  p.salary = salary;
-  logCareer(s, p, "intern", "Internship turned into a permanent job", wasI);
-  p.hired = s.day - 90; // no second probation
-  p.morale = Math.min(100, p.morale + 15);
-  feed(s, "good", feedMsg("{{name}} accepted a permanent job", { name: p.name }), feedMsg("From intern to employee."));
-}
 
 export const defaultTp = (a: { techs: string[]; sk: Sk; tp?: Record<string, number> }) =>
   a.tp ?? Object.fromEntries(a.techs.map((t, i) => [t, Math.round(Math.max(20, Math.max(...a.sk) * (i ? 0.75 : 0.95)))]));
@@ -1024,7 +892,6 @@ export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
   hireNews(s, p, team, left, h.src === "inbound" && !!a.back);
   return p;
 }
-export const MODE_L = { onsite: "on-site", hybrid: "hybrid", remote: "remote" } as const;
 export const ROLE_OPTIONS = ROLES.filter((r) => r.id !== "founder");
 
 /** Market pay for a job post where the hire will work: the office's city, or the target country for remote posts aimed at one. */

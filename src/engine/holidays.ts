@@ -136,16 +136,6 @@ export function isHoliday(cc: string, d: Date) {
 }
 /** Is today a public holiday where this person works? */
 export const onHoliday = (s: GameState, p: Person, day = s.day) => isHoliday(workPlace(s, p).cc, dateOf(s, day));
-/** Public holidays falling on weekdays in a year (for comparisons). */
-export function weekdayHolidays(cc: string, y: number) {
-  let n = 0;
-  for (const k of holidaysIn(cc, y).keys()) {
-    const [m, d] = k.split("-").map(Number);
-    const w = new Date(y, m - 1, d).getDay();
-    if (w !== 0 && w !== 6) n++;
-  }
-  return n;
-}
 
 const MOVE: Record<string, string> = {
   GF: "Good Friday",

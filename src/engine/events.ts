@@ -1,4 +1,3 @@
-import { feedMsg } from "../i18n/messages";
 import { tr, kept } from "../i18n/core";
 // [M120] Company events and the quarterly all-hands.
 // Morale effect: team-building and social events have a moderate, positive effect on how people feel about their team
@@ -7,8 +6,7 @@ import { tr, kept } from "../i18n/core";
 // All-hands: open-book communication of results raises trust and engagement (Men 2014, transparent internal
 // communication, Management Communication Quarterly 28(2)); once a quarter.
 import type { GameState, Person } from "./types";
-import { feed, fmt$, uid, dateOf, daysBetween } from "./core";
-import { spend } from "./ledger";
+import { fmt$, dateOf, daysBetween } from "./core";
 
 export type EventKind = "lunch" | "offsite" | "party" | "hackathon" | "allhands";
 export interface EventDef {
@@ -84,7 +82,6 @@ const qOf = (s: GameState, day = s.day) => {
   const d = dateOf(s, day);
   return `${d.getFullYear()} Q${Math.floor(d.getMonth() / 3) + 1}`;
 };
-export const quarterLabel = qOf;
 /** [M120] The quarter an all-hands is about: the one that just closed (the first 45 days of a quarter), else the current one. */
 export function allHandsQ(s: GameState): string {
   const d = dateOf(s),
@@ -136,23 +133,5 @@ export function eventBlock(s: GameState, k: EventKind, team?: string): string {
   if (k === "allhands" && (s.events ?? []).some((e) => e.k === "allhands" && e.q === allHandsQ(s)))
     return tr("You already held the {{v0}} all-hands.", { v0: allHandsQ(s) });
   if (s.cash < cost) return tr("Needs {{v0}}.", { v0: fmt$(cost) });
-  return "";
-}
-export function holdEvent(s: GameState, k: EventKind, team?: string): string {
-  const why = eventBlock(s, k, team);
-  if (why) return why;
-  const d = defOf(k),
-    { n, cost } = eventCost(s, k, team);
-  spend(s, "Office|Perks", cost, `${d.l}${team ? `: ${s.teams.find((t) => t.id === team)?.name}` : ""} (${n} people)`, true);
-  s.events = [
-    ...(s.events ?? []),
-    { id: uid(s, "ev"), day: s.day, k, team, n, cost, q: k === "allhands" ? allHandsQ(s) : qOf(s), who: audience(s, { team }).slice() },
-  ].slice(-60);
-  feed(
-    s,
-    "good",
-    team ? feedMsg("{{event}} for {{team}}", { event: feedMsg(d.l), team: s.teams.find((t) => t.id === team)?.name ?? "" }) : feedMsg(d.l),
-    feedMsg("{{n}} people, {{v1}}. Morale up to +{{lift}}, fading over {{days}} days.", { n, v1: fmt$(cost), lift: d.lift, days: d.days }),
-  );
   return "";
 }

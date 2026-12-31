@@ -1,9 +1,8 @@
 // People functions that serve the whole company: recruiters/HR, and the accountant's property desk.
-import type { GameState, Office, OfficeListing, Person } from "./types";
+import type { GameState, Office, Person } from "./types";
 import type { Action } from "./actions";
 import { quitHazard, localMarket, perfOf, promoCase, canPromote } from "./people";
-import { dateOf, feed } from "./core";
-import { feedMsg } from "../i18n/messages";
+import { dateOf } from "./core";
 import { tr } from "../i18n/core";
 import { roleOf } from "./data/people";
 import { clamp } from "./models";
@@ -65,10 +64,6 @@ export function hrCov(s: GameState) {
 }
 /** Quit hazard multiplier from onboarding, stay interviews and fair process (Bauer 2010: structured onboarding cuts early turnover). */
 export const hrRetention = (s: GameState) => 1 - 0.2 * hrCov(s);
-/** Applicant-rate multiplier from sourcing (a recruiter searches instead of waiting for applications). */
-export const hrSourcing = (s: GameState) => 1 + 0.8 * recruitCov(s);
-/** [M91] Chance a recruiter pre-screens: of two candidates you meet the stronger one (selection utility, Brogden 1949; Schmidt & Hunter 1998). */
-export const hrScreen = (s: GameState) => 0.6 * recruitCov(s);
 
 /** [M92] Property desk: how sure your best accountant is about a price. Appraisal error ≈ ±10–15% (Crosby, Lavers & Murdoch 1998); skill narrows it. */
 export const valuationSd = (best: number) => 0.04 + 0.14 * (1 - best);
@@ -100,24 +95,6 @@ export function suggestAsk(s: GameState, o: Office, mk: number, waitWeeks: (a: n
   const ask = Math.round((top * (1 + hashN(o.id) * valuationSd(best) * 0.6)) / 50) * 50;
   return { ask, who };
 }
-
-/** [M92] An off-market deal: forced and estate sales go below market (Campbell, Giglio & Pathak 2011). The accountant sees it through their own error. */
-export function dealFind(
-  s: GameState,
-  r: {
-    next: () => number;
-    gauss: (m: number, sd: number) => number;
-    range: (a: number, b: number) => number;
-    chance: (p: number) => boolean;
-  },
-) {
-  const { cap, best, who } = deptCap(s, "finance");
-  if (!cap || !s.company || s.company.form === "sole" || !r.chance(Math.min(0.45, 0.1 * cap))) return null;
-  const disc = r.range(-0.08, 0.3),
-    est = disc + r.gauss(0, valuationSd(best));
-  return est >= 0.08 ? { disc, est: clamp(est, 0.08, 0.45), who } : null;
-}
-export type Deal = NonNullable<OfficeListing["deal"]>;
 
 /** [M120] Who runs a handed-over job: it stays with its recruiter while they work here; a new one goes to the
  * least-loaded recruiter (open briefs ÷ their capacity; join-shortest-queue, Winston 1977), skill breaking ties.
@@ -269,37 +246,4 @@ export function peopleOpsDigest(s: GameState): PeopleOpsDigest {
       .slice(0, 12)
       .map((x) => ({ p: x.p, risk: x.risk, why: x.why, fixes: x.fixes.map((f) => f.l) })),
   };
-}
-/** First of the month: one People Ops retention mail per month, only when someone has elevated risk (>=30%/yr). */
-export function peopleOpsTick(s: GameState) {
-  if (!s.company || dateOf(s).getDate() !== 1) return;
-  const month = monthKey(s);
-  if (s.peopleOpsMonth === month) return;
-  s.peopleOpsMonth = month;
-  const d = peopleOpsDigest(s);
-  if (!d.items.length) return;
-  const by = d.by;
-  const lines = d.items
-    .map((x) =>
-      feedMsg("{{name}} ({{role}}): {{pct}}% risk — {{reasons}}{{fixes}}", {
-        name: x.p.name,
-        role: roleOf(x.p.role).l,
-        pct: Math.round(x.risk * 100),
-        reasons: x.why.join("; "),
-        fixes: x.fixes.length ? feedMsg(". Help: {{list}}", { list: x.fixes.slice(0, 2).join("; ") }) : "",
-      }),
-    )
-    .reduce((a, b) => feedMsg("{{a}}\n{{b}}", { a, b }));
-  const high = d.items.some((x) => x.risk >= 0.5);
-  feed(
-    s,
-    high ? "bad" : "",
-    feedMsg("Monthly People Ops warning: {{n}} at risk of leaving", { n: d.items.length }),
-    feedMsg(
-      "{{lines}}\n\nOpen Team → People care to see everyone and use the retention tools: raises, promotions, hybrid work, perks and their cards.",
-      { lines },
-    ),
-    undefined,
-    by ? feedMsg("{{name}} · People Ops", { name: by.name }) : feedMsg("People Ops"),
-  );
 }

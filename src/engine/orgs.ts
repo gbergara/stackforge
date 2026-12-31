@@ -1,4 +1,3 @@
-import { teamMsg } from "./teamNames";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 /**
@@ -198,64 +197,6 @@ const sigOf = (s: GameState, o: Org) =>
     .map((i) => targetKey(i.target))
     .join(",")}|${o.teams.map((id) => s.teams.find((t) => t.id === id)?.members.length ?? 0).join(",")}`;
 
-/** Daily: re-balance when what's covered changes, else every month (every week with a director). */
-export function orgsTick(s: GameState) {
-  // [M120] weekly: a director adopts teams left outside any organization (new teams, splits, acquisitions)
-  if (s.day % 7 === 0)
-    for (const t of s.teams) {
-      if (t.sub || t.noOrg || !t.members.length || (s.orgs ?? []).some((o) => o.teams.includes(t.id))) continue;
-      const o = (s.orgs ?? []).find((x) => x.director && orgFits(x, t));
-      if (!o) continue;
-      o.teams.push(t.id);
-      applyOrg(s, o);
-      const d = s.people.find((p) => p.id === o.director);
-      feed(
-        s,
-        "",
-        feedMsg("{{v0}} brought {{name}} into {{v2}}", {
-          v0: d?.name.split(" ")[0] ?? feedMsg("The director"),
-          name: teamMsg(t),
-          v2: o.name,
-        }),
-        feedMsg(
-          "It was outside any organization. {{name}} now shares its work with the other teams. To keep a team out, remove it from the organization in Team → Organization.",
-          { name: o.name },
-        ),
-      );
-    }
-  for (const o of s.orgs ?? []) {
-    o.teams = o.teams.filter((id) => {
-      const t = s.teams.find((x) => x.id === id);
-      return !!t && !t.sub;
-    });
-    if (o.director && !s.people.some((p) => p.id === o.director)) o.director = undefined;
-    // [M120] no director: the best free candidate takes it (a specialist manager before the CEO)
-    if (!o.director && o.teams.length >= 2 && s.day % 7 === 0) {
-      const busy = new Set((s.orgs ?? []).map((x) => x.director).filter(Boolean));
-      const d = directorsFor(s, o)
-        .filter((p) => !busy.has(p.id))
-        .sort((a, b) => (a.role === "ceo" ? 1 : 0) - (b.role === "ceo" ? 1 : 0) || (b.lead ?? 0) - (a.lead ?? 0))[0];
-      if (d) {
-        o.director = d.id;
-        feed(
-          s,
-          "good",
-          feedMsg("{{name}} now directs {{v1}}", { name: d.name, v1: o.name }),
-          feedMsg(
-            "They share out the work weekly, move people where it's needed monthly and name the teams. Change it in Team → Organization.",
-          ),
-        );
-      }
-    }
-    const every = o.director ? 7 : 30;
-    if (o.sig !== sigOf(s, o) || s.day - (o.day ?? -999) >= every) applyOrg(s, o);
-    if (o.director && s.day - (o.moved ?? -999) >= 30) {
-      o.moved = s.day;
-      staffOrg(s, o);
-    }
-  }
-}
-
 /** [M120] A director re-staffs the org's teams once a month. Each team's fair headcount is its share of the org's
  * workload, apportioned by Hamilton's largest-remainder method (at least 2 each); then people move from the most
  * over-staffed team to the most under-staffed one, picking whoever's skills fit the receiving team's work best.
@@ -358,35 +299,12 @@ export function newOrg(s: GameState, duty: Duty, name?: string): string {
   (s.orgs ??= []).push(o);
   return "";
 }
-export function orgTeam(s: GameState, orgId: string, teamId: string, on: boolean): string {
-  const o = (s.orgs ?? []).find((x) => x.id === orgId),
-    t = s.teams.find((x) => x.id === teamId);
-  if (!o || !t) return "";
-  for (const x of s.orgs ?? []) x.teams = x.teams.filter((id) => id !== teamId);
-  t.noOrg = on ? undefined : true; // [M120] taken out by hand: directors leave it alone
-  if (on) {
-    o.teams.push(teamId);
-    applyOrg(s, o);
-  }
-  return "";
-}
 /** [M120] Does a team belong in this organization? Client teams in client work; others by their first duty (no duty = building). */
 export const orgFits = (o: Org, t: Team) =>
   !t.sub &&
   (o.duty === "clients"
     ? t.focus === "clients"
     : t.focus !== "clients" && (t.duties?.length ? t.duties[0] === o.duty : o.duty === "build"));
-/** [M120] A new team joins an organization: the one its source team is in when it does the same work (a split),
- * else the organization for its duty. The director then shares out the work and names it. */
-export function placeTeam(s: GameState, t: Team, src?: Team): Org | undefined {
-  if ((s.orgs ?? []).some((o) => o.teams.includes(t.id))) return undefined;
-  const so = src ? orgOf(s, src) : undefined;
-  const o = so && orgFits(so, t) ? so : (s.orgs ?? []).find((x) => orgFits(x, t));
-  if (!o) return undefined;
-  o.teams.push(t.id);
-  applyOrg(s, o);
-  return o;
-}
 /** [#302] Old saves: give a CPO / product managers their Product organization and Product discovery team. C-levels
  * stay out of teams; only non-C-level PMs move in. */
 export function ensureProductOrg(s: GameState): boolean {
@@ -443,43 +361,6 @@ export function ensureProductOrg(s: GameState): boolean {
     for (const j of s.jobs ?? []) if (j.role === "pm" && team && j.team !== team.id) j.team = team.id;
   }
   return changed;
-}
-
-/** One click: an organization per duty, with the teams that do it (a general team building products joins Engineering). */
-export function autoOrgs(s: GameState): string {
-  const made: string[] = [];
-  for (const [duty, name] of ORG_PRESETS) {
-    const ts = s.teams.filter(
-      (t) => !(s.orgs ?? []).some((o) => o.teams.includes(t.id)) && t.members.length > 0 && orgFits({ duty } as Org, t),
-    );
-    if (!ts.length) continue;
-    let o = (s.orgs ?? []).find((x) => x.duty === duty);
-    if (!o) {
-      newOrg(s, duty, name);
-      o = s.orgs!.find((x) => x.duty === duty)!;
-    }
-    o.teams.push(...ts.map((t) => t.id));
-    if (!o.director) {
-      const busy = new Set((s.orgs ?? []).map((x) => x.director).filter(Boolean));
-      const d = directorsFor(s, o)
-        .filter((p) => !busy.has(p.id))
-        .sort((a, b) => (a.role === "ceo" ? 1 : 0) - (b.role === "ceo" ? 1 : 0) || (b.lead ?? 0) - (a.lead ?? 0))[0];
-      if (d) o.director = d.id;
-    }
-    applyOrg(s, o);
-    const by = s.people.find((p) => p.id === o.director);
-    made.push(`${o.name}: ${ts.map((t) => t.name).join(", ")}${by ? ` (director ${by.name})` : ""}`);
-  }
-  if (made.length)
-    feed(
-      s,
-      "good",
-      feedMsg("Organizations set up"),
-      feedMsg("{{v0}}. Each splits its work among its teams by workload; you no longer add products to these teams by hand.", {
-        v0: made.join(". "),
-      }),
-    );
-  return made.length ? "" : tr("No teams left to group.");
 }
 
 /** [M120] A director names the teams after what they do ("AtlasBase squad", "Sproutly & Harbor support").

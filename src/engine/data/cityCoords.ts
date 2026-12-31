@@ -328,4 +328,3 @@ export const CITY_COORDS: Record<string, [number, number]> = {
   anu: [17.1185, -61.8457],
 };
 for (const p of EXPANDED_PLACES) CITY_COORDS[p.id] = [p.lat, p.lon];
-export const cityCoord = (id: string): [number, number] | undefined => CITY_COORDS[id];

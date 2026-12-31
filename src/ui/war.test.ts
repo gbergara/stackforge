@@ -1,12 +1,12 @@
 // [#80] Ukraine from 2022: the exit ban, call-ups and Diia City, from the engine to the Employment card.
-import { act } from "../testPlay";
+import { act, warMonth, warRussia } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
 
 import { employerSS, payroll } from "../engine/ledger";
-import { exitBan, isMan, liable, MOBILISE_YEAR, warMonth, warRussia } from "../engine/war";
+import { exitBan, isMan, liable, MOBILISE_YEAR } from "../engine/war";
 import { citEstimate, hqCountry } from "../engine/ledger";
 import type { GameState } from "../engine/types";
 import { makePerson } from "../engine/hiring";
@@ -62,7 +62,7 @@ describe("[#80] Ukraine at war", () => {
     const before = payroll(s);
     for (let m = 0; m < 60; m++) {
       s.day += 30;
-      warMonth(s, () => true);
+      warMonth(s);
     }
     const n = s.people.filter((p) => p.service != null).length,
       expect5y = s.people.filter(liable).length * (1 - Math.pow(1 - MOBILISE_YEAR, 5));
@@ -94,7 +94,7 @@ describe("[#80] Ukraine at war", () => {
     const n0 = s.people.length;
     to(s, 20220101);
     for (let d = 0; d < 365; d++) {
-      warRussia(s, (p) => p.cc === "RU");
+      warRussia(s);
       s.day++;
     }
     const quit = n0 - s.people.length,

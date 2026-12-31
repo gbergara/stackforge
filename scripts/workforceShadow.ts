@@ -1,7 +1,8 @@
 // [#321] Stage 3 Phase 1 shadow fixture check: fixture → days of ticks, comparing Workforce mapping every day.
 // Usage: npx vite-node scripts/workforceShadow.ts [people=1000] [days=365]
+import { tick } from "../src/testPlay";
 import { fixture } from "./perfFixture";
-import { tick } from "../src/engine";
+
 import { shadowWorkforceCheck } from "../src/engine/workforceShadow";
 
 const people = Number(process.argv[2] ?? 1000);

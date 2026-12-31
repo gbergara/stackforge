@@ -1,11 +1,11 @@
 // [#30] Partner and children: your choices, at sourced chances, with their costs and leave.
-import { act } from "../testPlay";
+import { act, familyTick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
 
-import { childCost, familyTick, fecundity, kidsCost, leaveDays, LOOK_P, onLeave } from "../engine/family";
+import { childCost, fecundity, kidsCost, leaveDays, LOOK_P, onLeave } from "../engine/family";
 import { outgoings } from "../engine/life";
 import { hoursToday } from "../engine/people";
 import { dateOf } from "../engine/core";

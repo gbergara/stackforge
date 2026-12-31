@@ -7,7 +7,6 @@
 // users still on it upgrade or leave, 11.3% of them leaving: forced migration raised churn by 11.27 points
 // (Dikareva-Brugman, Guyt, Konuș & Verhoef 2024, Journal of Interactive Marketing).
 import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
 import { feed, rng } from "./core";
 import type { GameState, Product } from "./types";
 
@@ -56,17 +55,4 @@ export function legacyDay(s: GameState, p: Product) {
     p.legacy = undefined;
     feed(s, "good", feedMsg("{{name}}: everyone is on the new version", { name: p.name }), feedMsg("The old version can go."));
   }
-}
-export function sunsetLegacy(s: GameState, id: string): string {
-  const p = s.products.find((x) => x.id === id);
-  if (!p?.legacy) return tr("No old version is running.");
-  if (p.legacy.off != null) return tr("Already switching off on day {{v0}}.", { v0: p.legacy.off });
-  p.legacy.off = s.day + LEGACY_NOTICE;
-  feed(
-    s,
-    "",
-    feedMsg("{{name}}: the old version will be switched off", { name: p.name }),
-    feedMsg("Notice given: in {{v0}} days. {{v1}} users are still on it.", { v0: LEGACY_NOTICE, v1: legacyUsers(p) }),
-  );
-  return tr("The old version of {{name}} switches off in {{v0}} days.", { name: p.name, v0: LEGACY_NOTICE });
 }

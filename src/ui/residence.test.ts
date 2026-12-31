@@ -1,16 +1,14 @@
 // [#90] Founder relocation: free movement inside the EU, residence permits elsewhere, applied for and decided over
 // time; the move is blocked until you may live there, and a digital nomad visa doesn't let you register a company.
-import { act } from "../testPlay";
+import { act, lookHomes, permitTick, careerTick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
 
-import { lookHomes } from "../engine/homes";
-import { permitTick } from "../engine/permitTick";
 import { freeToSettle, residenceInfo } from "../engine/residence";
 import { homeCc } from "../engine/data/offices";
-import { careerTick } from "../engine/career";
+
 import { MoveThere } from "./screens/Countries";
 
 const rentIn = (s: ReturnType<typeof newGame>, city: string) => {

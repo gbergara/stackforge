@@ -127,8 +127,3 @@ function keepOwn(p: Placed) {
   }
   delete p[PLACE];
 }
-/** Everybody with fields of their own again: the TypeScript rules change them in place. */
-export function leaveColumns(s: GameState) {
-  s.people.forEach(keepOwn);
-  companies.delete(s);
-}

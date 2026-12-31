@@ -1,6 +1,7 @@
 import { packed } from "virtual:dzygar";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { act, type Action, deserialize, newGame, serialize, tick, type GameState } from "../engine";
+import { type Action, deserialize, newGame, serialize, type GameState } from "../engine";
+import { act, tick } from "../testPlay";
 import { fixture } from "../../scripts/perfFixture";
 import { syncSkills } from "../engine/data/skills";
 import { roleOf } from "../engine/data/people";
@@ -15,7 +16,7 @@ const kept = (s: GameState) => {
   g.people.forEach(syncSkills);
   return JSON.parse(JSON.stringify(g, (_, v) => (typeof v === "number" ? +v.toPrecision(9) : v)));
 };
-/** plays the same in both engines, comparing the answers */
+/** plays as the screens do, and with the whole game loaded again for every step, comparing the answers */
 function both(steps: (Action | number)[]) {
   const mine = newGame(7, "bcn", "Ana");
   const theirs = deserialize(serialize(mine));
@@ -44,8 +45,8 @@ describe.skipIf(!packed)("the rules on Dzygar, as the screens use them", () => {
   beforeAll(() => startRules());
   afterEach(() => setLang("en"));
 
-  it("play the same game as TypeScript, copied to the screens as it changes", () => {
-    expect(rulesOn()).toBe("Dzygar");
+  it("are copied to the screens as the game changes", () => {
+    expect(rulesOn()).toBe(true);
     const [mine, theirs] = both(start);
     expect(mine.company).toBeTruthy();
     expect(kept(mine)).toEqual(kept(theirs));
@@ -134,33 +135,26 @@ describe.skipIf(!packed)("the rules on Dzygar, as the screens use them", () => {
     pass(s, 1);
     expect(titleOf(me)).toBe("Founder");
     play(s, { t: "mySeat", d: "eng" });
-    expect([rulesOn(), titleOf(me)]).toEqual(["Dzygar", "Founder & CTO"]);
+    expect([rulesOn(), titleOf(me)]).toEqual([true, "Founder & CTO"]);
     play(s, { t: "mySeat" } as never); // without a seat, and with a CEO, you chair the company
     s.people[1].role = "ceo";
     changedByHand();
     pass(s, 1);
-    expect([rulesOn(), titleOf(me)]).toEqual(["Dzygar", "Founder & Chair"]);
+    expect([rulesOn(), titleOf(me)]).toEqual([true, "Founder & Chair"]);
   });
-  it("go on in TypeScript if the kernel stops", () => {
-    const s = newGame(3);
-    pass(s, 2);
-    play(s, { t: "unheardOf" } as never);
-    expect(rulesOn()).toBe("TypeScript");
-    pass(s, 3);
-    expect(s.day).toBe(5);
-  });
-  it("go on in TypeScript in a big company too", async () => {
-    await startRules();
-    expect(rulesOn()).toBe("Dzygar");
-    const s = fixture(BIG + 5, 6);
-    pass(s, 2);
-    const before = JSON.parse(serialize(s));
-    play(s, { t: "unheardOf" } as never);
-    expect([rulesOn(), inColumns(s)]).toEqual(["TypeScript", true]);
-    expect(JSON.parse(serialize(s)).people).toEqual(before.people);
-    const morale = s.people[40].morale;
-    pass(s, 3);
-    expect(s.day).toBe(before.day + 3);
-    expect(s.people[40].morale).not.toBe(morale);
+  it("start again from the same game when something fails, and lose nothing (#400)", async () => {
+    for (const s of [newGame(3), fixture(BIG + 5, 6)]) {
+      pass(s, 2);
+      const before = serialize(s);
+      expect(play(s, { t: "unheardOf" } as never)).toMatch(/nothing was done/);
+      expect(rulesOn()).toBe(false);
+      expect(pass(s, 1)).toBe(false); // it is starting
+      expect(serialize(s)).toBe(before);
+      expect(await startRules()).toBe(true);
+      const straight = deserialize(before);
+      expect([pass(s, 3), pass(straight, 3)]).toEqual([true, true]);
+      s.mig = straight.mig; // which one-off repairs loading made: not part of the game
+      expect(JSON.parse(serialize(s))).toEqual(JSON.parse(serialize(straight)));
+    }
   }, 60_000);
 });

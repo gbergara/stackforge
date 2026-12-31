@@ -176,7 +176,7 @@ pub struct RelocHold {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct RelocReviewState {
+pub struct GameStateRelocReview {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last: Option<Num>,
     #[serde(rename = "hiddenUntil", default, skip_serializing_if = "Option::is_none")]
@@ -186,7 +186,7 @@ pub struct RelocReviewState {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct FootprintReviewState {
+pub struct GameStateFootprintReview {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last: Option<Num>,
     #[serde(rename = "afterAcq", default, skip_serializing_if = "Option::is_none")]
@@ -3227,9 +3227,9 @@ pub struct GameState {
     #[serde(rename = "relocHolds", default, skip_serializing_if = "Option::is_none")]
     pub reloc_holds: Option<Vec<RelocHold>>,
     #[serde(rename = "relocReview", default, skip_serializing_if = "Option::is_none")]
-    pub reloc_review: Option<RelocReviewState>,
+    pub reloc_review: Option<GameStateRelocReview>,
     #[serde(rename = "footprintReview", default, skip_serializing_if = "Option::is_none")]
-    pub footprint_review: Option<FootprintReviewState>,
+    pub footprint_review: Option<GameStateFootprintReview>,
     #[serde(rename = "stageHistory", default, skip_serializing_if = "Option::is_none")]
     pub stage_history: Option<Vec<GameStateStageHistory>>,
     #[serde(rename = "peopleOpsMonth", default, skip_serializing_if = "Option::is_none")]

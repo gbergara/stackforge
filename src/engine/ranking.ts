@@ -19,7 +19,7 @@ import { groupSubHeads } from "./outsourcing";
 import { CATS, type CategoryId } from "./data/categories";
 import { citiesIn, cityById } from "./data/offices";
 import { MEGAS, megaTrend, type Mega } from "./data/megacorps";
-import { dateOf, feed, fmt$, year, MONTHS } from "./core";
+import { dateOf, feed, fmt$, year } from "./core";
 import { Rng } from "./rng";
 import { clamp } from "./models";
 import { newRival } from "./rivals";
@@ -243,9 +243,7 @@ function wrng(s: GameState) {
   w.rng ??= new Rng(((s.rng?.[0] ?? 1) ^ 0x9e3779b9 ^ s.day) >>> 0).s as [number, number, number, number];
   return new Rng(w.rng);
 }
-
-const BIG = 260,
-  OUT = Math.log(420);
+const BIG = 260;
 function newFirm(s: GameState, r: R, k: number, founded: number, taken: Set<string>): Firm {
   const cc = r.pick(BIG_CC);
   const f: Firm = {
@@ -455,139 +453,6 @@ export function neighbours(s: GameState, rank: number, n: number, taken: Set<num
   }
   return out;
 }
-
-/** Monthly: the giants' noise, the large firms' Gibrat growth, risers and fallers, giants entering markets, your rank. */
-export function worldMonth(s: GameState) {
-  if (s.world?.v !== 2) seedWorld(s);
-  const w = s.world!,
-    r = wrng(s),
-    y = year(s),
-    yf = yfOf(s);
-  const meRev = myRevenue(s).ttm;
-  w.mega ??= {};
-  for (const m of MEGAS) {
-    const st = (w.mega[m.id] ??= { f: r.gauss(0, 0.05) });
-    st.f = 0.97 * st.f + r.gauss(0, 0.012) + (st.fight != null && s.day < st.fight ? 0.008 : 0);
-    if (meRev > megaRev(s, m) * 0.85 && meRev < megaRev(s, m) && st.fight == null && megaTrend(m, yf) > 0) {
-      st.fight = s.day + 365;
-      feed(
-        s,
-        "bad",
-        feedMsg("{{name}} is fighting back", { name: m.name }),
-        feedMsg("You're closing in on them ({{v0}} vs {{v1}} a year). Expect price cuts, bundling and aggressive hiring.", {
-          v0: fmtRev(meRev),
-          v1: fmtRev(megaRev(s, m)),
-        }),
-      );
-    }
-  }
-  const live = w.firms.filter((f) => f.gone == null).sort((a, b) => a.lk - b.lk);
-  live.forEach((f, i) => {
-    f.drift = 0.9 * f.drift + r.gauss(0, 0.006);
-    const size = Math.exp(-ALPHA * f.lk),
-      sigma = 0.045 * Math.pow(size / Math.exp(-ALPHA * Math.log(3)), -0.08); // Stanley: smaller firms swing more
-    const young = y - f.founded < 8 ? 0.004 : 0,
-      fight = f.fight != null && s.day < f.fight ? 0.01 : 0;
-    if (meRev > f.rev * 0.85 && meRev < f.rev && f.fight == null && r.chance(0.1)) {
-      f.fight = s.day + 365;
-      feed(
-        s,
-        "bad",
-        feedMsg("{{name}} is fighting back", { name: f.name }),
-        feedMsg("You're closing in on them ({{v0}} vs {{v1}} a year). They're cutting prices and spending on marketing to stay ahead.", {
-          v0: fmtRev(meRev),
-          v1: fmtRev(f.rev),
-        }),
-      );
-    }
-    f.lk += -(f.drift + young + fight) + r.gauss(0, sigma / ALPHA) + 0.01 * (Math.log(3 + i * 1.5) - f.lk); // Gibrat + momentum + pull to the curve
-    f.rev = revAtRank(s, Math.exp(f.lk));
-    (f.hist ??= []).push(Math.round(f.rev / 1000) * 1000);
-    if (f.hist.length > 13) f.hist.shift();
-    if (f.lk > OUT) {
-      f.gone = s.day;
-      f.fate = r.chance(0.3) ? `bought by ${r.pick(MEGAS.filter((m) => megaTrend(m, yf) > 1e9)).name}` : "fell out of the top 400";
-    }
-  });
-  const taken = new Set([...MEGAS.map((m) => m.name), ...w.firms.map((f) => f.name)]);
-  while (w.firms.filter((f) => f.gone == null).length < BIG)
-    w.firms.push(newFirm(s, r, r.range(180, 380), y - Math.round(r.range(1, 10)), taken));
-  w.firms = w.firms.filter((f) => f.gone == null || s.day - f.gone < 120);
-  megaEntries(s);
-  // your rank, everyone's movement, milestones and stage
-  const rows = ranking(s),
-    me = rows.find((x) => x.me),
-    rank = me?.rank ?? 0,
-    prev = w.rankHist.length ? w.rankHist[w.rankHist.length - 1][1] : 0;
-  const now: Record<string, number> = {};
-  rows.forEach((x) => {
-    if (x.rank <= 300 || x.me || x.rival) now[x.id] = x.rank;
-  });
-  w.lm = now;
-  if (!w.ly || dateOf(s).getMonth() === 0) w.ly = now;
-  (w.top ??= []).push([s.day, Math.round(me?.rev ?? 0), Math.round(rows[0]?.rev ?? 0), rows[0]?.id ?? ""]);
-  if (w.top.length > 480) w.top.shift();
-  if (!me) return;
-  w.rankHist.push([s.day, rank]);
-  if (w.rankHist.length > 480) w.rankHist.shift();
-  if (!w.best || rank < w.best) w.best = rank;
-  if (rank === 1) {
-    w.at1 += 30;
-    w.m1 = (w.m1 ?? 0) + 1;
-    w.at1Best = Math.max(w.at1Best, w.at1);
-    for (const [yrs, l] of [
-      [1, "a year"],
-      [3, "three years"],
-      [5, "five years"],
-      [10, "ten years"],
-    ] as const)
-      if (w.at1 === yrs * 360 && !w.seen.includes(-yrs)) {
-        w.seen.push(-yrs);
-        feed(s, "good", feedMsg("#1 for {{l}}", { l }), feedMsg("The world's biggest software company for {{l}} running.", { l }));
-      }
-  } else w.at1 = 0;
-  if (prev && rank < prev) {
-    const tier = TIERS.find((t) => rank <= t && prev > t);
-    const passed = rows.filter((x) => !x.me && x.rank < prev && x.rank >= rank && !x.synth).map((x) => x.name);
-    if (tier && !w.seen.includes(tier)) {
-      w.seen.push(tier);
-      feed(
-        s,
-        "good",
-        tier === 1
-          ? feedMsg("You are the world's #1 software company")
-          : tier === 3
-            ? feedMsg("On the world's podium: top 3")
-            : feedMsg("Top {{v0}} in the world", { v0: tier.toLocaleString(numLoc()) }),
-        tier === 1
-          ? feedMsg("Ahead of {{v0}}. Now keep it: the others are coming.", { v0: passed[0] ?? "everyone" })
-          : feedMsg("{{v0}} {{y}}: {{v2}} by revenue{{v3}}. See Ranking.", {
-              v0: MONTHS[dateOf(s).getMonth()],
-              y,
-              v2: fmtRank(rank),
-              v3: passed.length ? feedMsg(", past {{v0}}", { v0: passed.slice(0, 3).join(", ") }) : "",
-            }),
-      );
-    } else if (passed.length && rank <= 300)
-      feed(
-        s,
-        "good",
-        feedMsg("You overtook {{v0}}{{v1}}", {
-          v0: passed[0],
-          v1: passed.length > 1 ? feedMsg(" and {{v0}} more", { v0: passed.length - 1 }) : "",
-        }),
-        feedMsg("Now {{v0}} in the world by revenue.", { v0: fmtRank(rank) }),
-      );
-  } else if (prev === 1 && rank > 1)
-    feed(
-      s,
-      "bad",
-      feedMsg("{{name}} took the #1 spot", { name: rows[0].name }),
-      feedMsg("You're {{v0}} now. Win it back.", { v0: fmtRank(rank) }),
-    );
-  stageCheck(s, rows);
-}
-const TIERS = [1, 3, 10, 50, 100, 500, 1000, 10000];
 
 /** Giants enter the game's markets at historical moments: as strong rivals, with their parent's name and brand. */
 const NOUN: Record<string, string> = {
@@ -806,35 +671,4 @@ export function stageOf(s: GameState, m = stageMetrics(s)): Stage {
   let cur = STAGES[1];
   for (const st of STAGES.slice(2)) if (passes(st, m)) cur = st;
   return cur;
-}
-function stageCheck(s: GameState, rows: RankRow[]) {
-  const w = s.world!,
-    st = stageOf(s, stageMetrics(s, rows));
-  if (st.k > (w.stage ?? 0)) {
-    const from = w.stage ?? 0,
-      m = stageMetrics(s, rows);
-    w.stage = st.k;
-    s.stageHistory = [
-      ...(s.stageHistory ?? []),
-      {
-        day: s.day,
-        from,
-        to: st.k,
-        heads: m.heads,
-        rev: m.rev,
-        users: s.products.reduce((a, p) => a + p.users, 0),
-        mrr: s.products.reduce((a, p) => a + p.mrr, 0),
-        countries: m.countries,
-        value: m.value,
-        rank: m.rank,
-      },
-    ].slice(-40);
-    if (st.k >= 2)
-      feed(
-        s,
-        "good",
-        feedMsg("{{v0}}: now a {{v1}}", { v0: s.company?.name ?? feedMsg("You"), v1: st.l.toLowerCase() }),
-        feedMsg("{{d}} Next: {{v1}}. See Ranking → Your path.", { d: st.d, v1: STAGES[st.k + 1]?.l ?? feedMsg("stay on top") }),
-      );
-  }
 }

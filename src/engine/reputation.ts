@@ -1,4 +1,3 @@
-import { repAdd } from "./core";
 import type { GameState } from "./types";
 
 /** [#137] Reputation as a belief about quality that the market keeps updating (Board & Meyer-ter-Vehn 2013), with the
@@ -20,9 +19,4 @@ export function repTarget(s: GameState): number | null {
   const good = rated / users;
   const known = Math.min(1, Math.log1p(users) / Math.log1p(REP_FULL_USERS));
   return 100 * good * known;
-}
-export function reputationDay(s: GameState) {
-  const t = repTarget(s);
-  if (t == null) return;
-  repAdd(s, (t - s.rep) * (1 - Math.exp(-1 / 365)), "What users think of your products");
 }

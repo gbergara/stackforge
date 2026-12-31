@@ -1,15 +1,11 @@
-import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
 import { demand } from "./macro";
 // Loans, credit scoring and lending decisions.
-import type { GameState, Loan, LoanApp } from "./types";
+import type { GameState, Loan } from "./types";
 import { BANK_LOANS, LENDERS, REQ_LABEL, baseRate, type Lender, type ReqKey } from "./data/finance";
 import { bankById, type Bank } from "./data/banks";
 import { banksNow, knownBy, localBank, moneyCc, resolveBank } from "./banks";
-import { dateStr, feed, fmt$, rng, uid, year, repAdd } from "./core";
-import { pushPtx } from "./statement";
+import { year } from "./core";
 import { altmanZ2, annuity, bisect, clamp, logistic, pvAnnuity } from "./models";
-import { financing, logTx, spend } from "./ledger";
 import { owedTotal } from "./contracts";
 
 export const histMonths = (s: GameState) => (s.firstRevDay == null ? 0 : Math.floor((s.day - s.firstRevDay) / 30));
@@ -183,177 +179,7 @@ export const bestLender = (s: GameState) =>
     .filter((x) => x.o.ok && x.L.prod !== "card")
     .sort((a, b) => Number(b.L.prod !== "pers") - Number(a.L.prod !== "pers") || a.o.eff - b.o.eff)[0]?.L;
 
-/** Apply for a loan. Returns an error message, or "" when the application was sent. */
-export function applyLoan(s: GameState, lid: string, amt: number, term: number): string {
-  const L = lendersNow(s).find((x) => x.id === lid);
-  if (!L) return tr("Unknown lender.");
-  if (s.loanApps.some((a) => a.lid === lid)) return tr("You already have an application pending at {{n}}.", { n: L.n });
-  if (s.creditBan > s.day) return tr("After a default, lenders won't talk to you for a while.");
-  const missing = reqs(s, L).filter((x) => !x.ok);
-  if (missing.length) return tr("{{n}} needs: {{v1}}.", { n: L.n, v1: missing.map((x) => tr(x.label)).join(", ") });
-  if (!L.terms.includes(term)) return tr("Pick one of the terms they offer.");
-  const c = credit(s),
-    mx = Math.min(L.max, maxLoan(s, L, c, term));
-  if (mx < L.min) return tr("Your income doesn't support a loan from {{n}} yet (they lend from {{v1}}).", { n: L.n, v1: fmt$(L.min) });
-  if (!(amt >= L.min && amt <= mx)) return tr("Choose an amount between {{v0}} and {{v1}}.", { v0: fmt$(L.min), v1: fmt$(mx) });
-  const q = loanQuote(s, L, c, amt, term);
-  const r = rng(s);
-  const app: LoanApp = {
-    id: uid(s, "la"),
-    lid,
-    amt,
-    term,
-    day: s.day,
-    // your own bank already has your papers: it answers at the quick end
-    decide: s.day + L.days[0] + (L.bank && knownBy(s, L.bank) ? 0 : r.int(0, L.days[1] - L.days[0])),
-    p: q.p,
-    apr: q.apr,
-  };
-  s.loanApps.push(app);
-  feed(
-    s,
-    "",
-    feedMsg("Loan application sent to {{n}}", { n: L.n }),
-    feedMsg("{{v0}} over {{term}} months. They usually answer within {{v2}} day{{v3}}.", {
-      v0: fmt$(amt),
-      term,
-      v2: L.days[1],
-      v3: L.days[1] === 1 ? "" : "s",
-    }),
-  );
-  if (app.decide <= s.day) loanTick(s); // a card balance is decided on the spot
-  return "";
-}
-
-export function loanTick(s: GameState) {
-  const r = rng(s);
-  for (const a of s.loanApps.slice()) {
-    if (s.day < a.decide) continue;
-    s.loanApps = s.loanApps.filter((x) => x !== a);
-    const L = lenderById(s, a.lid);
-    if (!L) continue;
-    const c = credit(s);
-    if (r.chance(approveP(s, L, c))) {
-      const pmt = L.grace ? schedule(a.amt, a.apr, a.term, L.grace)[0] : annuity(a.amt, a.apr / 1200, a.term);
-      s.loans.push({
-        id: uid(s, "ln"),
-        lid: L.id,
-        lender: L.n,
-        kind: L.kind,
-        guar: L.guar,
-        P: a.amt,
-        bal: a.amt,
-        apr: a.apr,
-        term: a.term,
-        left: a.term,
-        grace: L.grace || 0,
-        pmt,
-        start: s.day,
-        missed: 0,
-      });
-      financing(s, "Financing|Loan from " + L.n, a.amt, `${L.kind}: ${fmt$(a.amt)} at ${a.apr.toFixed(2)}% over ${a.term} months`);
-      if (L.fee) spend(s, "Finance|Loan fees", Math.round(a.amt * L.fee), `${L.n}: arrangement fee ${(L.fee * 100).toFixed(1)}%`);
-      feed(
-        s,
-        "good",
-        feedMsg("{{n}} approved your loan", { n: L.n }),
-        feedMsg("{{v0}} is in your account. Payments of about {{v1}} are taken on the 1st of each month.", {
-          v0: fmt$(a.amt),
-          v1: fmt$(pmt),
-        }),
-      );
-    } else
-      feed(
-        s,
-        "bad",
-        feedMsg("{{n}} declined your loan", { n: L.n }),
-        feedMsg("Their risk team said no. Your credit score (Altman Z'' {{v0}}) {{v1}}.", {
-          v0: c.z.toFixed(2),
-          v1: c.z < 1.1 ? feedMsg("is in the distress zone") : feedMsg("could be stronger"),
-        }),
-      );
-  }
-}
-
 /** Whether you answer for a loan yourself: you signed for it, or you trade as yourself (Código Civil art. 1911). */
 const YOURS = new Set(["Personal guarantee from you", "Personal guarantee", "You are personally liable"]);
 export const isGuaranteed = (s: GameState, l: Loan) =>
   !s.company || s.company.form === "sole" || YOURS.has(l.guar ?? LENDERS.find((x) => x.id === l.lid)?.guar ?? "");
-
-/** Monthly payments on the 1st. Three missed payments and the loan defaults. */
-export function loanPayments(s: GameState) {
-  if (s.company || !s.loans.length) return payLoans(s);
-  // without a company the money is all in your own account
-  const before = s.savings;
-  s.cash += s.savings;
-  s.savings = 0;
-  payLoans(s);
-  s.savings += s.cash;
-  s.cash = 0;
-  if (s.savings !== before) pushPtx(s, { day: s.day, amt: s.savings - before, note: "Loan payments" });
-}
-function payLoans(s: GameState) {
-  for (const l of s.loans) {
-    l.lender = loanLender(s, l);
-    const r = l.apr / 1200,
-      i = l.bal * r,
-      grace = s.day - l.start < l.grace * 30;
-    const pay = grace ? i : Math.min(l.bal + i, annuity(l.bal, r, Math.max(1, l.left)));
-    if (s.cash >= pay) {
-      spend(s, "Finance|Interest", i, `${l.lender}: interest`);
-      const pr = pay - i;
-      s.cash -= pr;
-      s.books.fin -= pr;
-      if (pr > 0) logTx(s, "Financing|Loan repayment", -pr, `${l.lender}: principal`, "fin");
-      l.bal = Math.max(0, l.bal - pr);
-      l.left--;
-      l.pmt = pay;
-      l.missed = 0;
-    } else {
-      l.missed++;
-      const fee = Math.round(pay * 0.05);
-      spend(s, "Finance|Late fees", fee, `${l.lender}: missed payment`);
-      feed(
-        s,
-        "bad",
-        feedMsg("Missed a loan payment to {{lender}}", { lender: l.lender }),
-        feedMsg("Not enough cash for {{v0}}. Late fee {{v1}}. {{v2}}", {
-          v0: fmt$(pay),
-          v1: fmt$(fee),
-          v2: 3 - l.missed > 0 ? feedMsg("{{v0}} more and the loan defaults.", { v0: 3 - l.missed }) : "",
-        }),
-      );
-      if (l.missed >= 3) {
-        s.creditBan = s.day + 365;
-        repAdd(s, -10, `Defaulted on a loan from ${l.lender}`);
-        feed(
-          s,
-          "bad",
-          feedMsg("Your loan from {{lender}} defaulted", { lender: l.lender }),
-          feedMsg("They've passed it to collections. No lender will talk to you until {{v0}}.", { v0: dateStr(s, s.creditBan) }),
-        );
-        l.missed = 0;
-      }
-    }
-  }
-  s.loans = s.loans.filter((l) => {
-    if (l.bal < 1) {
-      feed(s, "good", feedMsg("Loan from {{lender}} paid off", { lender: l.lender }), feedMsg("One less monthly payment."));
-      return false;
-    }
-    return true;
-  });
-}
-export function repayLoan(s: GameState, id: string): string {
-  const l = s.loans.find((x) => x.id === id);
-  if (!l) return "";
-  const fee = /(^|\/)card$/.test(l.lid) ? 0 : Math.round(l.bal * 0.01),
-    tot = l.bal + fee;
-  if (s.cash < tot) return tr("You need {{v0}} to repay it.", { v0: fmt$(tot) });
-  if (fee) spend(s, "Finance|Early repayment fees", fee, `${l.lender}: 1% early repayment fee`);
-  s.cash -= l.bal;
-  s.books.fin -= l.bal;
-  logTx(s, "Financing|Loan repayment", -l.bal, `${l.lender}: repaid early`, "fin");
-  s.loans = s.loans.filter((x) => x !== l);
-  return "";
-}

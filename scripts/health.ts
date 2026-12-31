@@ -1,8 +1,9 @@
 // Health report over bot-dumped states: systemic problems the invariants don't catch. Bug hunting only.
+import { tick } from "../src/testPlay";
 import { readFileSync } from "node:fs";
 import { deserialize } from "../src/engine/state";
 import { moraleParts } from "../src/engine/people";
-import { tick } from "../src/engine";
+
 const src = readFileSync(process.argv[2] ?? "shots/states.js", "utf8");
 const states: string[] = JSON.parse(src.slice(src.indexOf("["), src.lastIndexOf("]") + 1));
 for (const j of states) {

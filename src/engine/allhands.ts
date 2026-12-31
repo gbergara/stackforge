@@ -1,6 +1,6 @@
 import { problems, seatWorries } from "./planning";
 import { runway } from "./runway";
-import { feedMsg, sentencesMsg, type FeedMessage, type FeedText, say } from "../i18n/messages";
+import { feedMsg, type FeedMessage, type FeedText, say } from "../i18n/messages";
 import { numLoc, daysBetween } from "./core";
 import { tr } from "../i18n/core";
 // [M120] The quarterly all-hands: what happened in a quarter, with the numbers against the quarter before.
@@ -11,10 +11,9 @@ import type { GameState, Person } from "./types";
 import { measure, scoreOf, fmtOkr, SEATS, SEAT_INFO, seatHolder, cooWork, productManagers, secFloor, testedCount } from "./exec";
 import { seenReport } from "./strategist";
 import { atRisk, legalCov } from "./employment";
-import { dateOf, fmt$, fmtN, feed } from "./core";
+import { dateOf, fmt$, fmtN } from "./core";
 import { maDeals, type MaRationale } from "./maHistory";
-import { logCareer, outputRate, phi } from "./people";
-import { eventCost } from "./events";
+import { outputRate, phi } from "./people";
 import { CNAME, roleOf } from "./data/people";
 import { cityById } from "./data/offices";
 import { preTax } from "./ledger";
@@ -486,56 +485,6 @@ export function backfillMedals(s: GameState): number {
     }
   }
   return n;
-}
-/** [M120] Daily: on the first day of a quarter, keep the closing quarter's top performers and send the all-hands mail. */
-export function allHandsTick(s: GameState) {
-  const d = dateOf(s);
-  if (d.getDate() !== 1 || d.getMonth() % 3 !== 0 || !s.company || s.day < 2) return;
-  const prev = dateOf(s, s.day - 1),
-    q = `${prev.getFullYear()} Q${Math.floor(prev.getMonth() / 3) + 1}`;
-  if (s.qStars?.[q]) return;
-  const stars = starsByGroup(s);
-  s.qStars = { ...(s.qStars ?? {}), [q]: stars };
-  // [M120] each medal goes in the person's career history
-  for (const x of stars) {
-    const p = s.people.find((pp) => pp.id === x.id);
-    if (!p) continue;
-    const i = stars.filter((y) => y.group === x.group).indexOf(x);
-    logCareer(s, p, "star", `${MEDAL[i] ?? "★"} ${medalLabel(i, x.group)} · ${q} all-hands`);
-  }
-  const ks = Object.keys(s.qStars);
-  if (ks.length > 40) delete s.qStars[ks.sort()[0]];
-  if (!s.people.some((p) => !p.founder)) return; // nobody to tell yet (the stars are kept anyway)
-  const r = quarterReport(s, q),
-    h = headlines(s, r).slice(0, 3);
-  const medals = stars
-    .filter((x, i) => stars.findIndex((y) => y.group === x.group) === i)
-    .slice(0, 4)
-    .map((x) => `🥇 ${x.name} (${x.group})`);
-  const G = quarterGoals(s, q);
-  feed(
-    s,
-    "decision",
-    feedMsg("Your {{q}} all-hands is ready", { q }),
-    feedMsg(
-      "{{v0}}{{v1}}{{v2}}\n\nCompany → All hands has the numbers, products, goals, notes from each C-level and the medals. Hold it to share them with everyone: {{v3}}, morale up to +3 for everyone.",
-      {
-        v0: h.length ? sentencesMsg(h) : feedMsg("A quiet quarter."),
-        v1: G.avg != null ? feedMsg(" Leadership delivered {{v0}}% of its goals.", { v0: Math.round(G.avg * 100) }) : "",
-        v2: medals.length
-          ? feedMsg("\n\nTop performers: {{v0}}{{v1}}.", {
-              v0: medals.join(", "),
-              v1: stars.length > medals.length ? feedMsg(" and {{v0}} more", { v0: stars.length - medals.length }) : "",
-            })
-          : "",
-        v3: fmt$(eventCost(s, "allhands").cost),
-      },
-    ),
-    [
-      { label: feedMsg("Hold the all-hands"), action: { t: "holdEvent", k: "allhands" } as never },
-      { label: feedMsg("Not this time"), action: { t: "noop" } },
-    ],
-  );
 }
 
 export interface GoalLine {

@@ -1,5 +1,5 @@
-//! Stackforge's rules in Rust. The TypeScript engine in `src/engine` stays the reference until every
-//! rule here gives the same results; `scripts/dzygarParity.ts` compares them on real games.
+//! Stackforge's rules: every action and every day of the game. `src/engine` holds what the screens read the game with;
+//! a header that names a file there says which figures the two must agree on.
 pub mod accounts;
 mod actions;
 pub mod activity;

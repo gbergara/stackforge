@@ -73,11 +73,12 @@ npm run budget                     # single-file payload + cold-start budget (al
 npx vite-node scripts/monkey.ts 1,2,3 4   # random-play bot: must print an empty ISSUES list and 0 cash mismatches
 ```
 
-**The rules live in two places, and Dzygar is an upstream engine.** The game runs them in Rust, on the [Dzygar](https://github.com/gbergara/dzygar)
-kernel (`dzygar/game/src`). `src/engine` has the same rules in TypeScript: the screens read the game through it, and it
-plays when a browser can't run WebAssembly or the kernel stops. A change to a rule goes into both, in the same commit.
-`STRICT=1 DZYGAR=1 npx vite-node scripts/monkey.ts 4,5 4` plays a bot's games in both and fails on any difference
-(CI runs it). Texts are written once, in English, with the same keys in both.
+**The rules live in Rust, and Dzygar is an upstream engine.** Every action and every day is played by
+`dzygar/game/src`, on the [Dzygar](https://github.com/gbergara/dzygar) kernel, and nowhere else (#400). `src/engine` is
+what the screens read the game with (figures, estimates, advice, labels), plus new games and loading saves. When a
+screen shows a number that a rule also uses, both sides must give the same one: a test plays the action and compares.
+`npm run fuzz:rules` tries every action and whole days on companies in unusual states: no crash, no broken number, a
+game that still saves and loads, and no text without a translation (CI runs it).
 
 Dzygar's own crates (`dzygar-core`, `dzygar-flow`, `dzygar-wasm`, `dzygar-world`) are pinned by release tag in
 `dzygar/*/Cargo.toml`. If a fix or low-level capability belongs in the kernel itself (generic state/flow, indexing,
@@ -94,8 +95,8 @@ use a real `<button>` (`alink` looks like a link, `linkbtn` like text), a dialog
 New features come with tests that check the parts are connected (engine → action → state → what the UI reads).
 Tests play on Dzygar: take `act` and `tick` from `src/testPlay.ts`, not from the engine (after `npm run build:rules`). A
 test company needs every field its type requires, because the kernel refuses an incomplete game (`game.badSave`) or action
-(`game.badAction`). Only the tests that compare both engines, the engine worker's, and those of the switched-off relocation and
-footprint reviews still play the TypeScript rules (#400).
+(`game.badAction`); `cargo run --example why -- game.json` in `dzygar/game` says which field is missing. `testPlay.ts` also
+plays one part of a day on its own (`execWeek`, `marketDay`…).
 
 ## Commits and releases
 
@@ -178,10 +179,11 @@ gh issue create -R gbergara/stackforge --label bug --label P1 --title "…" --bo
 
 | Path | What |
 | --- | --- |
-| `src/engine/` | the simulation: state, daily tick, actions, every system (hiring, products, finance, markets, life…) |
+| `src/engine/` | the game's state and types, new games, loading saves, and what the screens work out from the game |
 | `src/engine/data/` | game data: countries, cities, names, equipment, cars, companies |
 | `src/engine/docs.ts` | the formula reference shown in the game |
-| `dzygar/game/` | the same simulation in Rust, on the [Dzygar](https://github.com/gbergara/dzygar) kernel: what the game runs |
+| `dzygar/game/` | the rules, in Rust on the [Dzygar](https://github.com/gbergara/dzygar) kernel: every action and the daily tick, for every system (hiring, products, finance, markets, life…) |
+| `src/testPlay.ts` | how the tests and the bots play: `act`, `tick` and single parts of a day |
 | `src/ui/rules.ts` | where the screens hand actions and days to the kernel and get back what changed |
 | `src/ui/` | React screens and components; `styles.css` has both themes |
 | `src/i18n/` | the translation setup; `locales/*.json` holds one file per language |

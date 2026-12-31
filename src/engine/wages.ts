@@ -15,7 +15,7 @@ import { CURRENCIES } from "./data/currency";
 import type { GameState, Person } from "./types";
 import { citiesIn, cityById } from "./data/offices";
 import { isManagement, paySdFor, marketPay } from "./data/people";
-import { dateOf, rng, year } from "./core";
+import { dateOf, year } from "./core";
 import { demand } from "./macro";
 
 /** Developer pay relative to Spain (= 1), anchors by year. The last anchor matches today's city factors. */
@@ -238,37 +238,6 @@ export function payWhere(s: GameState, p: Person): { cc?: string; city?: string 
 
 /** OU parameters: reversion speed θ (per year), volatility σ (per √year), tech-cycle loading κ. */
 export const WAGE_OU = { theta: 1.2, sigma: 0.05, kappa: 0.18 };
-/** Weekly: move every country's cycle; monthly: record it (and your pay vs market) for the charts. */
-export function wageTick(s: GameState) {
-  if (s.day % 7 !== 0) return;
-  const w = (s.wages ??= { x: {}, h: [] }),
-    r = rng(s),
-    dt = 7 / 365,
-    d = Math.log(Math.max(0.3, demand(s)));
-  for (const cc of WAGE_COUNTRIES) {
-    // [#91] every country loads on the same global tech cycle (no Spain-only weight)
-    const target = WAGE_OU.kappa * d,
-      x = w.x[cc] ?? target;
-    w.x[cc] = x + WAGE_OU.theta * (target - x) * dt + WAGE_OU.sigma * Math.sqrt(dt) * r.gauss();
-  }
-  if (s.day % 28 === 0) {
-    const ppl = s.people.filter((p) => !p.founder);
-    const compa = ppl.length
-      ? ppl.reduce(
-          (a, p) =>
-            a + p.salary / Math.max(1, marketRole(s, payWhere(s, p), p.role, p.level, s.day, false, isManagement(p.track, p.level))),
-          0,
-        ) / ppl.length
-      : null;
-    // 4 decimals of log-level (0.01% of pay) is plenty for the charts and keeps saves small with 48 countries
-    w.h.push({
-      d: s.day,
-      x: Object.fromEntries(Object.entries(w.x).map(([k, v]) => [k, Math.round(v * 1e4) / 1e4])),
-      compa: compa == null ? undefined : Math.round(compa * 1e4) / 1e4,
-    });
-    if (w.h.length > 420) w.h.shift();
-  }
-}
 
 // ---------- [M82] Role pay, ranges, forecast, heat, merit planning, cost to hire ----------
 /** Pay of a role relative to a backend developer at the same level, by era. Spanish and European salary guides
@@ -365,8 +334,6 @@ export function heat(s: GameState, cc: string): { v: number; l: string; k: "bad"
           ? { v, l: kept("Cool"), k: "good" }
           : { v, l: kept("Balanced"), k: "" };
 }
-/** Applicants per post scale down in hot markets and up in cold ones. */
-export const heatApplicants = (s: GameState, cc: string) => Math.exp(-4 * heat(s, cc).v);
 
 /** Merit matrix (WorldatWork practice): raise % by performance and position in range, scaled to fit a budget. */
 export const MERIT = {

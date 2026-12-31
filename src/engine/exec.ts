@@ -2,12 +2,11 @@ import { goalSolves, recommended } from "./planning";
 import { severance } from "./labour";
 import { canAfford, cashPace, EASY_MONTHS, runway, SAFE_MONTHS } from "./runway";
 import { officeName } from "./offices";
-import { type FeedMessage, type FeedText, feedMsg, listMsg, plain, say, sentencesMsg } from "../i18n/messages";
+import { type FeedMessage, type FeedText, feedMsg, listMsg, plain, say } from "../i18n/messages";
 import { numLoc } from "./core";
 import { tr } from "../i18n/core";
 import { secLevel } from "./privacy";
 import { profitStreak } from "./ledger";
-import { syncSkills } from "./data/skills";
 import { groupSubHeads } from "./outsourcing";
 import { marketLetRent } from "./offices";
 import { fundingAdvice, nextRound } from "./funding";
@@ -26,7 +25,7 @@ import { opportunities } from "./rivals";
 import { jobMarket } from "./hiring";
 import { mrr, payroll } from "./ledger";
 import { myRevenue, operatingRevenue, stageOf, stageMetrics, STAGES, fmtRev } from "./ranking";
-import { mgrTitle, logCareer, setFounderSeat, setHasCeo } from "./people";
+import { mgrTitle, setFounderSeat, setHasCeo } from "./people";
 import { clamp } from "./models";
 import { refPrice, bestAdRate, adChurn, ticketRate } from "./products";
 import { adbudg } from "./models";
@@ -392,17 +391,6 @@ export function focusOptions(s: GameState): Strategy[] {
   return focusScores(s)
     .sort((a, b) => b[0] - a[0])
     .map(([, f]) => f());
-}
-/** [#352] As CEO you choose the focus, until the quarter's plan is approved. */
-export function setFocus(s: GameState, focus: Strategy["focus"]): string {
-  const ceo = ceoOf(s);
-  if (ceo) return tr("{{name}} is the CEO and sets the focus.", { name: ceo.name });
-  if (!s.exec || s.exec.held) return tr("The focus is set for this quarter. You can change it at the next meeting.");
-  const st = focusOptions(s).find((x) => x.focus === focus);
-  if (!st) return tr("That focus doesn't fit the company today.");
-  s.exec.strategy = st;
-  s.exec.props = proposals(s, st); // the chiefs bring goals for it
-  return "";
 }
 /** Every possible focus with its urgency. */
 function focusScores(s: GameState): [number, () => Strategy][] {
@@ -1259,117 +1247,6 @@ export function proposals(s: GameState, focus: Strategy | undefined = s.exec?.st
   for (const o of keep) if (o !== keep.at(-1) || !adv) o.steps = planFor(s, o); // the advisor's goal came with its steps
   return keep;
 }
-
-/** First day of each quarter (from the first exec hire): review the last plan, call the meeting. */
-export function execQuarter(s: GameState) {
-  if (!s.company || dateOf(s).getMonth() % 3 !== 0) return;
-  const e = s.exec;
-  if (e?.held && e.picked.length) {
-    const okrs = e.props.filter((o) => e.picked.includes(o.id)).map((o) => ({ ...o, score: scoreOf(s, o), end: measure(s, o) }));
-    const avg = okrs.reduce((a, o) => a + (o.score ?? 0), 0) / okrs.length;
-    const brought = new Set(e.props.map((o) => o.who)),
-      skipped = execs(s)
-        .filter((p) => brought.has(p.id) && !okrs.some((o) => o.who === p.id))
-        .map((p) => p.id);
-    e.hist.unshift({ q: e.q, okrs, avg, skipped });
-    // [#352] left out twice running: people back decisions they had a say in (Korsgaard, Schweiger & Sapienza 1995)
-    const unheard = execs(s).filter((p) => skipped.includes(p.id) && e.hist[1]?.skipped?.includes(p.id));
-    for (const p of unheard) p.morale = Math.max(0, p.morale - 3);
-    if (unheard.length)
-      feed(
-        s,
-        "",
-        feedMsg("Goals left out again: {{v0}}", { v0: unheard.map((p) => `${p.name.split(" ")[0]} (${seatOf(p)})`).join(", ") }),
-        feedMsg("They brought goals two quarters in a row and none made it into the plan. Their morale drops."),
-      );
-    if (e.hist.length > 16) e.hist.pop();
-    for (const o of okrs) {
-      const p = s.people.find((x) => x.id === o.who);
-      if (p && !p.founder) p.morale = Math.max(0, Math.min(100, p.morale + ((o.score ?? 0) >= 0.7 ? 3 : -1)));
-    }
-    // [M120] the review teaches the owner of each goal (Kolb 1984, learning from experience): a little more from a
-    // quarter that went well, something even from one that didn't. 3%·(0.5 + score) of the way to 100 in their main skill.
-    for (const o of okrs) {
-      const p = s.people.find((x) => x.id === o.who);
-      if (!p || p.founder) continue;
-      const w = p.role === "ceo" ? [0, 0.05, 0.45, 0.5] : roleOf(p.role).w,
-        k = w.indexOf(Math.max(...w)),
-        g = 0.03 * (0.5 + (o.score ?? 0)) * (100 - p.sk[k]);
-      p.sk[k] = Math.min(100, p.sk[k] + g);
-      const e = (p.gains["Quarterly reviews"] = p.gains["Quarterly reviews"] || [0, 0, 0, 0]);
-      e[k] += g;
-      syncSkills(p);
-    }
-    const results = okrs
-      .map((o) =>
-        feedMsg("{{goal}}: {{n}}% ({{value}})", { goal: o.title, n: Math.round((o.score ?? 0) * 100), value: okrValue(o, o.end ?? 0) }),
-      )
-      .reduce((a, b) => feedMsg("{{a}} · {{b}}", { a, b }));
-    feed(
-      s,
-      avg >= 0.7 ? "good" : avg >= 0.4 ? "" : "bad",
-      feedMsg("{{q}} review: {{v1}}% of the plan done", { q: e.q, v1: Math.round(avg * 100) }),
-      e.strategy?.misread
-        ? feedMsg('{{results}} In hindsight the focus was off: the numbers called for "{{better}}", not "{{chosen}}".', {
-            results,
-            better: e.strategy.misread,
-            chosen: e.strategy.title,
-          })
-        : results,
-    );
-    if (e.strategy?.misread) e.hist[0].misread = feedMsg("{{a}} → should have been {{b}}", { a: e.strategy.title, b: e.strategy.misread });
-  }
-  if (e && !e.held && e.props.length) for (const x of execs(s)) x.morale = Math.max(0, x.morale - 2); // the meeting never happened: nobody heard them
-  if (!hasExecTeam(s)) {
-    s.exec = e ? { ...e, props: [], picked: [], held: false, q: qOf(s), day: s.day } : undefined;
-    return;
-  }
-  const ceo = ceoOf(s),
-    strategy = strategyOf(s),
-    props = proposals(s, strategy);
-  if (ceo && e?.strategy && strategy && e.strategy.focus !== strategy.focus)
-    feed(s, "", feedMsg("{{v0}} (CEO): new focus, {{v1}}", { v0: ceo.name.split(" ")[0], v1: strategy.title }), strategy.why);
-  s.exec = {
-    q: qOf(s),
-    day: s.day,
-    props,
-    picked: [],
-    held: false,
-    hist: e?.hist ?? [],
-    strategy,
-    delegate: e?.delegate,
-  };
-  const rec = recommended(s, props);
-  if (ceo && s.exec.delegate) {
-    ceoRuns(s, rec);
-    return;
-  }
-  feed(
-    s,
-    "decision",
-    feedMsg("{{v0}} executive meeting", { v0: qOf(s) }),
-    feedMsg(
-      '{{v0}} bring {{length}} proposals. Pick the plan for the quarter (Company → Leadership). Recommended for the focus "{{focus}}":\n\n{{v2}}',
-      {
-        v0: [...execs(s).map((x) => `${x.name.split(" ")[0]} (${seatOf(x)})`), ...(mySeat(s) && mySeat(s) !== "exec" ? ["you"] : [])].join(
-          ", ",
-        ),
-        length: props.length,
-        focus: strategy.title,
-        v2: planText(s, rec),
-      },
-    ),
-    [
-      {
-        label: feedMsg("Approve this plan: {{v0}}", {
-          v0: rec.map((o) => o.title).reduce<FeedText>((a, b) => (a ? feedMsg("{{a}}; {{b}}", { a, b }) : b), ""),
-        }),
-        action: { t: "execPick", ids: rec.map((o) => o.id) } as never,
-      },
-      { label: feedMsg("I'll choose myself"), action: { t: "noop" } as never },
-    ],
-  );
-}
 export function execPick(s: GameState, ids: string[]): string {
   const e = s.exec;
   if (!e) return tr("No meeting this quarter.");
@@ -1392,26 +1269,6 @@ export function execPick(s: GameState, ids: string[]): string {
     }
   // [M118] the meeting mail is answered
   for (const f of s.feed) if (f.choices && !f.done && (f.en ?? f.title) === `${e.q} executive meeting`) f.done = true;
-  return "";
-}
-export const catLabel = (c?: string) => (c ? (CATS[c as CategoryId]?.l ?? c) : "");
-/** Call a meeting now (e.g. your first C-level just joined mid-quarter): the plan runs to the quarter's end. */
-export function execMeet(s: GameState): string {
-  if (!hasExecTeam(s))
-    return tr("You need at least one C-level: hire one, promote a manager to Executive, or take a seat yourself (CTO, CMO, CFO…).");
-  if (s.exec && s.exec.q === qOf(s) && (s.exec.held || s.exec.props.length)) return tr("This quarter's meeting already happened.");
-  const strategy = strategyOf(s);
-  s.exec = {
-    q: qOf(s),
-    day: s.day,
-    props: proposals(s, strategy),
-    picked: [],
-    held: false,
-    hist: s.exec?.hist ?? [],
-    strategy,
-    delegate: s.exec?.delegate,
-  };
-  if (s.exec.delegate && ceoOf(s)) ceoRuns(s, recommended(s, s.exec.props));
   return "";
 }
 
@@ -1775,68 +1632,6 @@ function recheckNews(s: GameState, changed: FeedMessage[]) {
   const all = changed.reduce((a, b) => feedMsg("{{a}}. {{b}}", { a, b }));
   feed(s, "", feedMsg("Plan re-checked against today's numbers"), feedMsg("{{a}}.", { a: all }));
 }
-export function replan(s: GameState): string {
-  const e = s.exec;
-  if (!e?.props.length) return tr("No goals to plan yet.");
-  const changed = reconcileGoals(s);
-  if (changed.length) recheckNews(s, changed);
-  for (const o of e.props) {
-    if (o.end != null) continue;
-    const old = new Map((o.steps ?? []).map((x) => [x.key, x])),
-      fresh = planFor(s, o);
-    const freshRoles = new Set(fresh.filter((f) => f.key.startsWith("job")).map((f) => f.key.split(":")[1]));
-    const keptDone = (o.steps ?? []).filter(
-      (x) =>
-        x.done &&
-        !fresh.some((f) => f.key === x.key) &&
-        !(x.key.startsWith("job") && (o.kind === "heads" || freshRoles.has(x.key.split(":")[1]))),
-    );
-    o.steps = [...keptDone, ...fresh.map((f) => ({ ...f, done: old.get(f.key)?.done, fail: old.get(f.key)?.fail }))];
-    o.extra = 0;
-  }
-  return "";
-}
-/** [#357] Every week your leaders work on the plan: a failed attempt costs a week, not a month. */
-export function execWeek(s: GameState) {
-  const e = s.exec;
-  if (!e?.held || !e.picked.length || s.day === e.day || (s.day - e.day) % 7) return;
-  const w = leadersWork(
-    s,
-    e.props.filter((o) => e.picked.includes(o.id)),
-  );
-  if (!w.done.length && !w.failed.length) return;
-  e.work ??= { done: [], failed: [] };
-  e.work.done.push(...w.done);
-  e.work.failed.push(...w.failed);
-}
-/** [M117] Monthly: plans adjust, and you hear what your leaders got done. */
-export function execMonth(s: GameState) {
-  const e = s.exec;
-  if (!e?.props.length) return;
-  refreshPlans(s);
-  if (!e.held || e.day === s.day || !e.work) return;
-  const { done, failed } = e.work,
-    same = (x: FeedText) => JSON.stringify(x),
-    open = new Set(e.props.flatMap((o) => (o.steps ?? []).filter((st) => !stepDone(s, st)).map((st) => same(st.l)))),
-    group = (l: Work) => {
-      const m = new Map<string, Map<string, FeedText>>();
-      for (const [who, what] of l) m.set(who, (m.get(who) ?? new Map()).set(same(what), what));
-      return m.size ? sentencesMsg([...m].map(([who, x]) => feedMsg("{{who}}: {{list}}.", { who, list: listMsg([...x.values()]) }))) : "";
-    },
-    late = group(failed.filter(([, l]) => open.has(same(l)))); // what failed and was done a week later is no news
-  e.work = undefined;
-  if (!done.length && !late) return;
-  feed(
-    s,
-    done.length ? "good" : "",
-    feedMsg("The executive team worked on the plan"),
-    done.length && late
-      ? feedMsg("{{done}} Still not done: {{late}} They try again every week; you can do it yourself too.", { done: group(done), late })
-      : done.length
-        ? group(done)
-        : feedMsg("Still not done: {{late}} They try again every week; you can do it yourself too.", { late }),
-  );
-}
 const FAILS = [
   (who: string) => feedMsg("{{who}} got stuck waiting for someone to sign off", { who }),
   (who: string) => feedMsg("other problems came first for {{who}} this week", { who }),
@@ -1863,10 +1658,7 @@ export function normInv(p: number): number {
   );
 }
 /** set by actions.ts (avoids an import cycle): runs an action like the player would */
-export let ceoAct: ((s: GameState, a: Action) => string) | null = null;
-export const setCeoAct = (f: (s: GameState, a: Action) => string) => {
-  ceoAct = f;
-};
+export const ceoAct: ((s: GameState, a: Action) => string) | null = null;
 /** Hiring a CEO mid-quarter: they set a strategy at once and call a meeting. */
 export function ceoArrives(s: GameState) {
   const ceo = ceoOf(s);
@@ -2893,17 +2685,6 @@ export function stepDone(s: GameState, st: Step): boolean {
       return false;
   }
 }
-/** [M118] You tick (or untick) a step yourself. */
-export function markStep(s: GameState, okrId: string, stepId: string, v: boolean): string {
-  const st = s.exec?.props.find((x) => x.id === okrId)?.steps?.find((x) => x.id === stepId);
-  if (!st) return "";
-  st.done = v;
-  if (v) {
-    st.by = "you";
-    st.fail = undefined;
-  } else st.by = undefined;
-  return "";
-}
 export function runStep(s: GameState, okrId: string, stepId: string): string {
   const o = s.exec?.props.find((x) => x.id === okrId),
     st = o?.steps?.find((x) => x.id === stepId);
@@ -3111,29 +2892,12 @@ export function okrWhere(o: Okr): { go: string; tabs: Record<string, string>; pr
   }
 }
 
-/** [M118] Daily: a step that has come true stays ticked for the quarter (a job post that gets filled closes, but
- * the hire was made; a price set stays "done" even if you change it again later). */
-export function latchSteps(s: GameState) {
-  for (const o of s.exec?.props ?? [])
-    if (o.end == null)
-      for (const st of o.steps ?? [])
-        if (!st.done && stepDone(s, st)) {
-          st.done = true;
-        }
-}
-
 /** [M118] Open posts made before this quarter's plan that the plan no longer asks for (an earlier plan's hire,
  * or one posted by hand). Market-advice posts are left alone. */
 export function staleJobs(s: GameState): JobPost[] {
   const e = s.exec;
   if (!e?.held) return [];
   return s.jobs.filter((j) => j.posted < e.day && !plain(j.src).startsWith("Market advice") && !jobGoal(s, j.role));
-}
-export function closeStaleJobs(s: GameState): string {
-  const ids = new Set(staleJobs(s).map((j) => j.id));
-  if (!ids.size) return tr("Every open post is still in the plan.");
-  s.jobs = s.jobs.filter((j) => !ids.has(j.id));
-  return tr("Closed {{size}} post{{v1}} this quarter's plan doesn't need.", { size: ids.size, v1: ids.size === 1 ? "" : "s" });
 }
 
 /** [M119] A counted hiring step's progress: people of that role hired since this quarter's plan, and posts open now. */
@@ -3243,21 +3007,4 @@ export function trimGoalPosts(s: GameState, o: Okr): number {
     want.set(j.role, Math.max(0, (want.get(j.role) ?? 0) - Math.min(room, j.count ?? 1)));
   }
   return n;
-}
-
-/** [M120] Your title in your own company over time (CEO, Founder & CTO, Founder & Chair…): a new CV line and a career
- * log entry whenever it changes — picking a seat, or handing it to someone you hired. */
-export function founderRoleTick(s: GameState) {
-  if (!s.company) return;
-  const me = s.people.find((p) => p.founder);
-  if (!me) return;
-  const t = seatOf(me, s) ?? "Founder",
-    r = (s.myRoles ??= []);
-  if (!r.length) {
-    r.push({ day: s.regDay ?? s.day, title: s.day - (s.regDay ?? s.day) > 1 ? "Founder" : t });
-    if (r[0].title === t) return;
-  }
-  if (r[r.length - 1].title === t) return;
-  r.push({ day: s.day, title: t });
-  logCareer(s, me, "seat", `Now ${t} of ${s.company.name}`);
 }

@@ -7,11 +7,10 @@
 import { newGame } from "../src/engine";
 import { deserialize, serialize, veteran } from "../src/engine/state";
 import type { GameState } from "../src/engine/types";
-import { pass, rulesOn, startRules } from "../src/ui/rules";
+import { pass, startRules } from "../src/ui/rules";
 
-// as players run it: on the Dzygar kernel, with every day copied to the screens (RULES=ts: the TypeScript rules)
-await startRules(process.env.RULES === "ts");
-console.log(`rules: ${rulesOn()}`);
+// as players run it: on the Dzygar kernel, with every day copied to the screens
+await startRules();
 
 const seeds = (process.argv[2] ?? "1,2").split(",").map(Number),
   years = +(process.argv[3] ?? 45),

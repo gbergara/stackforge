@@ -6,7 +6,7 @@ const game = document.querySelector("iframe"), out = document.querySelector("pre
 const wait = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
 game.onload = async () => {
   if (!game.contentWindow.__sf) await new Promise((ok) => game.contentWindow.addEventListener("sf", ok)); // the rules start first
-  if (game.contentWindow.__sf.rules() !== "Dzygar") throw new Error("Dzygar didn't start");
+  if (!game.contentWindow.__sf.rules()) throw new Error("Dzygar didn't start");
   const w = game.contentWindow, d = w.document, sf = w.__sf;
   const query = selector => d.querySelector(selector);
   const check = (v, why) => { if (!v) throw Error(why); };
@@ -19,9 +19,11 @@ game.onload = async () => {
     const [product,other]=state.products, founder=state.people.find(p=>p.founder);
     product.mig={g:"db",to:"oracle",start:state.day-30,tasks:[{id:"check",kind:"QA",tech:null,total:100,done:0,who:[]}]};
     product.priorities.mig=1;
+    delete product.frozen;
     const [source,dest]=state.teams;
     for(const team of state.teams){
       team.sub=undefined;
+      team.mobileOnly=false;
       team.members=team===source?[founder.id]:team===dest?[]:state.people.filter(p=>!p.founder).map(p=>p.id);
       team.alloc=[{target:{kind:"product",id:team===dest?product.id:other.id},share:1}];
       team.manual=true;

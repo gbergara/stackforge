@@ -4,21 +4,16 @@
 // and handles spinning teams in and out.
 import type { GameState, Person, Team } from "./types";
 import type { Sub } from "./acquisitions";
-import { earn, employerSS, hasEntity, spend } from "./ledger";
-import { recordExit } from "./exits";
-import { recordMaEvent } from "./maHistory";
-import { dropRefs, localMarket } from "./people";
+import { employerSS } from "./ledger";
 import { deskNeed, desksUsed, officeMonthly } from "./offices";
-import { entityMonthly, entitySetupCost, entitySetupDays } from "./employment";
-import { citiesIn, cityById, homeCityOf, priceLevel } from "./data/offices";
+import { entityMonthly, entitySetupCost } from "./employment";
+import { citiesIn, cityById, homeCityOf } from "./data/offices";
 import { TOP_MGR, topRole } from "./data/people";
-import { dayRate } from "./data/gigs";
-import { contractShare, gigPayFor, offerEta, slowdown, takeOffer, teamMeetsBar } from "./contracts";
-import { agreementsOf, placedMap, placementOf, type Stance } from "./placements";
-import { BILL_DAYS, STAFF_ROLES, STANCES, endAllAgreements, rosterOf, utilizationOf } from "./staffing";
+import { contractShare } from "./contracts";
+import { agreementsOf, placedMap } from "./placements";
+import { BILL_DAYS, STAFF_ROLES, utilizationOf } from "./staffing";
 import { clamp } from "./models";
-import { dateOf, dow, expireDecisions, feed, fmt$, person, uid, year } from "./core";
-import { feedMsg } from "../i18n/messages";
+import { dateOf, person } from "./core";
 import { tr } from "../i18n/core";
 
 export type OutsourceSub = Sub & { kind: "outsourcing" };
@@ -132,172 +127,8 @@ export function spinOutPlan(s: GameState, teamId: string, place?: string): SpinC
   return { ok: true, team, members, city, cc, cost: entitySetupCost(cc, s) };
 }
 
-/** A spun-out team leaves its parent organization: parent directors must not reassign its work or contracts. */
-function detachFromOrgs(s: GameState, teamId: string) {
-  for (const o of s.orgs ?? []) o.teams = o.teams.filter((id) => id !== teamId);
-}
-
 /** Suggested legal name for the spun-out arm: the parent company + the team name, trimmed to the name limit. */
 export const defaultOutsourcingName = (s: GameState, teamName: string) => `${s.company?.name ?? teamName} ${teamName}`.trim().slice(0, 40);
-
-/** Create an outsourcing subsidiary around a real team (people stay in their team and keep their tenure). */
-export function spinOutSub(s: GameState, teamId: string, rawName: string, place?: string): string {
-  const plan = spinOutPlan(s, teamId, place);
-  if (!plan.ok) return plan.error;
-  const name = rawName.trim().slice(0, 40) || defaultOutsourcingName(s, plan.team.name);
-  if ((s.subs ?? []).some((x) => x.name.toLowerCase() === name.toLowerCase()) || s.company?.name.toLowerCase() === name.toLowerCase())
-    return tr("There's already a company with that name.");
-  if (s.cash < plan.cost)
-    return tr("Setting up the subsidiary costs {{v0}}. Your business has {{v1}}.", { v0: fmt$(plan.cost), v1: fmt$(s.cash) });
-  // [#350] a country where you have no company yet: employing people there waits for the registration, as everywhere else
-  const waits = !hasEntity(s, plan.cc, false);
-  spend(s, "Admin|Entity set-up", plan.cost, `Setting up ${name}`);
-  const x: OutsourceSub = {
-    id: uid(s, "sub"),
-    name,
-    cc: plan.cc,
-    city: plan.city,
-    what: "an outsourcing delivery company",
-    rev: 0,
-    margin: 0,
-    heads: plan.members.length,
-    products: 0,
-    since: s.day,
-    paid: plan.cost,
-    g: 0,
-    earned: 0,
-    earnedRev: 0,
-    revLog: [],
-    costLog: [],
-    auto: true,
-    kind: "outsourcing",
-    color: plan.team.color,
-    stance: "market",
-    rep: Math.round(s.rep * 0.5),
-    acct: -plan.cost,
-    deals: [],
-    requests: [],
-    ...(waits ? { ready: s.day + entitySetupDays(s, plan.cc) } : {}),
-  };
-  (s.subs ??= []).push(x);
-  plan.team.sub = x.id;
-  detachFromOrgs(s, plan.team.id);
-  // Existing contracts allocated to this team become contracts of the subsidiary from now on.
-  const contractIds = new Set(
-    plan.team.alloc.filter((a) => a.target.kind === "contract").map((a) => (a.target.kind === "contract" ? a.target.id : "")),
-  );
-  for (const c of s.contracts) if (contractIds.has(c.id)) c.sub = x.id;
-  feed(
-    s,
-    "good",
-    feedMsg("Spun out {{name}}", { name }),
-    feedMsg("{{team}} now delivers client work through the subsidiary: {{heads}} people, with dedicated teams, hiring and its own P&L.", {
-      team: plan.team.name,
-      heads: plan.members.length,
-    }),
-  );
-  return tr("{{name}} is now an outsourcing subsidiary with {{heads}} people.", { name, heads: plan.members.length });
-}
-
-/** Move an eligible parent team into an existing outsourcing subsidiary. */
-export function moveTeamIntoSub(s: GameState, teamId: string, subId: string): string {
-  const x = (s.subs ?? []).find((v) => v.id === subId && isOutsourcingSub(v));
-  if (!x) return tr("That subsidiary is gone.");
-  const plan = spinOutPlan(s, teamId);
-  if (!plan.ok) return plan.error;
-  plan.team.sub = x.id;
-  detachFromOrgs(s, plan.team.id);
-  const contractIds = new Set(
-    plan.team.alloc.filter((a) => a.target.kind === "contract").map((a) => (a.target.kind === "contract" ? a.target.id : "")),
-  );
-  for (const c of s.contracts) if (contractIds.has(c.id)) c.sub = x.id;
-  return tr("{{team}} now works for {{name}}.", { team: plan.team.name, name: x.name });
-}
-
-/** Move one subsidiary team back under the parent company. Its client contracts go with it. */
-export function returnTeamToParent(s: GameState, teamId: string): string {
-  const t = s.teams.find((v) => v.id === teamId);
-  if (!t?.sub) return "";
-  const x = (s.subs ?? []).find((v) => v.id === t.sub && isOutsourcingSub(v));
-  if (!x) {
-    t.sub = undefined;
-    return "";
-  }
-  if (s.teams.filter((v) => v.sub === x.id).length <= 1)
-    return tr("{{name}} needs at least one team: close the subsidiary instead.", { name: x.name });
-  const contractIds = new Set(
-    t.alloc.filter((a) => a.target.kind === "contract").map((a) => (a.target.kind === "contract" ? a.target.id : "")),
-  );
-  t.sub = undefined;
-  for (const c of s.contracts) if (contractIds.has(c.id)) c.sub = undefined;
-  refreshOutsourcingSub(s, x);
-  return tr("{{team}} returned to the parent company.", { team: t.name });
-}
-
-/** Close an outsourcing subsidiary: its teams return to the parent; the people are never silently sold or removed. */
-export function dissolveOutsourcingSub(s: GameState, id: string): string {
-  const x = (s.subs ?? []).find((v) => v.id === id && isOutsourcingSub(v));
-  if (!x) return "";
-  endAllAgreements(s, x);
-  for (const t of s.teams) if (t.sub === id) t.sub = undefined;
-  for (const c of s.contracts) if (c.sub === id) c.sub = undefined;
-  for (const inv of s.receivables) if (inv.sub === id) inv.sub = undefined;
-  s.subs = (s.subs ?? []).filter((v) => v !== x);
-  feed(s, "", feedMsg("Closed {{name}}", { name: x.name }), feedMsg("Its teams and client contracts moved back to the parent company."));
-  return tr("{{name}} closed; its teams are back in the parent company.", { name: x.name });
-}
-
-/** [#356] Sell the company as a going concern. Its people go with it on the contracts they have, tenure included (transfer of
- * undertakings: Directive 2001/23/EC; Spain ET art. 44), so nobody is owed severance. The buyer takes on its clients and
- * unfinished work; invoices already sent are still paid to you. */
-export function sellOutsourcingSub(s: GameState, x: OutsourceSub, price: number): string {
-  const teams = s.teams.filter((t) => t.sub === x.id),
-    ids = new Set(teams.flatMap((t) => t.members)),
-    people = s.people.filter((p) => ids.has(p.id) && !p.founder),
-    st = outsourcingStats(s, x);
-  recordMaEvent(s, {
-    kind: "sold",
-    targetId: x.id,
-    targetName: x.name,
-    targetCc: x.cc,
-    targetCity: x.city,
-    founded: x.founded,
-    what: x.what,
-    price,
-    rev: Math.round(st.revenue),
-    heads: people.length,
-    products: 0,
-    subId: x.id,
-    status: "sold",
-  });
-  for (const p of people) {
-    recordExit(s, p, "sold", { pay: p.salary / Math.max(1, localMarket(s, p)) });
-    Object.assign(s.exits!.at(-1)!, { to: x.name, replaced: true });
-  }
-  const gone = new Set(people),
-    out = new Set(s.contracts.filter((c) => c.sub === x.id).map((c) => c.id));
-  s.people = s.people.filter((p) => !gone.has(p));
-  for (const p of people) dropRefs(s, p);
-  for (const t of teams) detachFromOrgs(s, t.id);
-  s.teams = s.teams.filter((t) => !teams.includes(t));
-  s.jobs = s.jobs.filter((j) => !teams.some((t) => t.id === j.team));
-  s.contracts = s.contracts.filter((c) => !out.has(c.id));
-  for (const t of s.teams) t.alloc = t.alloc.filter((a) => a.target.kind !== "contract" || !out.has(a.target.id));
-  for (const inv of s.receivables) if (inv.sub === x.id) inv.sub = undefined;
-  s.subs = (s.subs ?? []).filter((v) => v !== x);
-  earn(s, "Asset sales|" + x.name, price, "sold a subsidiary");
-  expireDecisions(s);
-  feed(
-    s,
-    "",
-    feedMsg("You sold {{name}}", { name: x.name }),
-    feedMsg("{{v0}}. Its {{n}} people went with it and keep their contracts. Invoices already sent are still paid to you.", {
-      v0: fmt$(price),
-      n: people.length,
-    }),
-  );
-  return tr("{{name}} sold for {{v0}}.", { name: x.name, v0: fmt$(price) });
-}
 
 export interface OutsourcingStats {
   teams: Team[];
@@ -457,50 +288,6 @@ export function outsourcingCapacity(s: GameState, x: Sub): OutsourcingCapacity {
   };
 }
 
-/** Name, colour, director and prices of the company. */
-export function setOutsourcing(s: GameState, id: string, v: { name?: string; color?: string; md?: string; stance?: Stance }): string {
-  const x = (s.subs ?? []).find((z) => z.id === id && isOutsourcingSub(z));
-  if (!x) return tr("That subsidiary is gone.");
-  if (v.name != null) {
-    const name = v.name.trim().slice(0, 40);
-    if (!name) return tr("Give the company a name.");
-    if (
-      (s.subs ?? []).some((y) => y !== x && y.name.toLowerCase() === name.toLowerCase()) ||
-      s.company?.name.toLowerCase() === name.toLowerCase()
-    )
-      return tr("There's already a company with that name.");
-    x.name = name;
-  }
-  if (v.color && /^#[0-9a-f]{6}$/i.test(v.color)) x.color = v.color;
-  if (v.stance && STANCES[v.stance]) x.stance = v.stance;
-  if (v.md != null) {
-    if (!v.md) x.md = undefined;
-    else {
-      const p = rosterOf(s, x).find((q) => q.id === v.md);
-      if (!p) return tr("The director must work at the company.");
-      if (placementOf(s, p.id)) return tr("{{name}} works at a client: bring them back before they run the company.", { name: p.name });
-      x.md = p.id;
-      return tr("{{name}} runs {{company}} now.", { name: p.name, company: x.name });
-    }
-  }
-  return "";
-}
-
-/** Update the stored summary fields used by ranking and valuation (called monthly by subsMonth). */
-export function refreshOutsourcingSub(s: GameState, x: Sub): OutsourcingStats {
-  const st = outsourcingStats(s, x);
-  x.rev = st.revenue;
-  x.margin = clamp(st.margin, -0.5, 0.6);
-  x.g = st.growth;
-  x.heads = st.heads;
-  x.products = 0;
-  const key = monthKey(s, s.day),
-    log = (x.costLog ??= []);
-  if (!log.some((e) => monthKey(s, e.d) === key)) log.push({ d: s.day, amt: Math.round(st.monthlyCost), heads: st.heads });
-  if (log.length > 24) x.costLog = log.slice(-24);
-  return st;
-}
-
 const monthKey = (s: GameState, day: number) => {
   const d = dateOf(s, day);
   return `${d.getFullYear()}-${String(d.getMonth()).padStart(2, "0")}`;
@@ -641,67 +428,6 @@ export function outsourcingClients(
       b.revenue - a.revenue || b.historical - a.historical || b.pipeline - a.pipeline || b.owed - a.owed || a.name.localeCompare(b.name),
   );
   return { total, rows, unassigned, unassignedHistorical };
-}
-
-/** Let an outsourcing arm take fitting client offers by itself (default on for newly spun-out arms). */
-export function setOutsourcingAuto(s: GameState, id: string, v: boolean): string {
-  const x = (s.subs ?? []).find((z) => z.id === id && isOutsourcingSub(z));
-  if (!x) return "";
-  x.auto = v;
-  return v
-    ? tr("{{name}} will take fitting client work automatically.", { name: x.name })
-    : tr("{{name}} paused automatic client work.", { name: x.name });
-}
-
-/** Its account in the group's cash pool (notional cash pooling: the group keeps one bank balance and each company's share
- * of it is tracked): receipts are added when clients pay, and each day takes its share of the monthly cost. */
-function accountDay(s: GameState) {
-  for (const x of s.subs ?? []) {
-    if (!isOutsourcingSub(x)) continue;
-    const st = outsourcingStats(s, x);
-    // older saves start from an estimate: what it received minus today's cost for every month since it was founded
-    x.acct ??= Math.round((x.earnedRev ?? 0) - x.paid - (st.avgCost * (s.day - x.since)) / 30.4);
-    x.acct -= (st.monthlyCost * 12) / 365;
-  }
-}
-/** Daily: each auto outsourcing arm takes at most one fitting offer, within team capacity and at a safe day rate. */
-export function autoOutsourcingTick(s: GameState) {
-  accountDay(s);
-  if (dow(s) === 0 || dow(s) === 6) return;
-  const away = placedMap(s);
-  for (const x of s.subs ?? []) {
-    if (!isOutsourcingSub(x) || x.auto === false) continue;
-    const teams = s.teams.filter((t) => t.sub === x.id && t.members.length),
-      offers = s.offers.filter((o) => !o.skip);
-    if (!teams.length || !offers.length) continue;
-    const city = cityById(x.city ?? homeCityOf(s)),
-      floor = dayRate(year(s)) * (city?.pay ?? priceLevel(s)) * 0.75;
-    const picks: { t: Team; o: (typeof offers)[number]; score: number }[] = [];
-    for (const t of teams) {
-      const here = t.members.filter((id) => !away.has(id) && id !== x.md).length;
-      if (!here) continue;
-      const lim = Math.max(1, Math.ceil(here / 3)),
-        mine = s.contracts.filter((c) => contractShare(s, c)?.team === t.id).length;
-      if (mine >= lim) continue;
-      for (const o of offers) {
-        const day = gigPayFor(s, o) / Math.max(1, o.d);
-        // [#350] only work it can deliver with a quarter of the time to spare, without making the jobs it already has late
-        const share = 1 / (mine + 1);
-        if (day < floor || !teamMeetsBar(s, t.id, o).ok || offerEta(s, o, t.id, share) > o.dl * 0.75) continue;
-        if (!slowdown(s, t.id, share).every((v) => v.after == null || v.after <= v.left)) continue;
-        picks.push({ t, o, score: day });
-      }
-    }
-    picks.sort((a, b) => b.score - a.score || a.o.exp - b.o.exp);
-    for (const p of picks.slice(0, 8)) {
-      if (!s.offers.includes(p.o)) continue;
-      if (!takeOffer(s, p.o.id, p.t.id, 1)) {
-        const c = s.contracts[s.contracts.length - 1];
-        if (c) c.auto = true;
-        break;
-      }
-    }
-  }
 }
 
 /** People in outsourcing subsidiaries are already in s.people; acquired subsidiaries add abstract heads on top. */

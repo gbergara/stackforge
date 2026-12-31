@@ -1,8 +1,8 @@
 // [#389] Changing jobs can't raise your pay without end: an employer pays up to the top of its range for the level.
-import { act, tick } from "../testPlay";
+import { act, tick, careerTick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame, type GameState } from "./index";
-import { careerTick, rangeTop } from "./career";
+import { rangeTop } from "./career";
 
 const working = (seed: number, salary: number) => {
   const s = newGame(seed);

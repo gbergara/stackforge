@@ -1,10 +1,8 @@
 import { feedMsg, renderMessage, type FeedMessage, type FeedText } from "../i18n/messages";
-import { kept, locale, tr } from "../i18n/core";
+import { kept, tr } from "../i18n/core";
 import { hasEntity } from "./ledger";
 import { CNAME } from "./data/people";
-import { deptCap, suggestAsk } from "./hr";
-import { dealFind } from "./hr";
-import { NAMES, POOL } from "./data/people";
+import { POOL } from "./data/people";
 import { ensureEntity } from "./employment";
 import { livesIn, needsMove } from "./relocation";
 // [M58] The office market: listings to rent or buy, branches, renovations and subletting.
@@ -12,12 +10,11 @@ import type { Person, GameState, Office, OfficeListing } from "./types";
 import { person, feed, fmt$, rng, uid, year } from "./core";
 import { CITIES, HOME_CITY, M2_PER_DESK, REAL_SPACES, citiesIn, cityById, condOf } from "./data/offices";
 import { interp } from "./data/life";
-import { PREPAY_FEE, annuity, prepay } from "./life";
-import { homeCity, officeNearHome } from "./homes";
+import { annuity } from "./life";
+import { homeCity } from "./homes";
 import { pickOsmBuilding } from "./data/osm";
 import { cityAreas } from "./data/districts";
-import { spend, earn, financing } from "./ledger";
-import { officeValue, propertyTips, valuationMonth } from "./valuation";
+import { spend } from "./ledger";
 
 const yf = (s: GameState) => year(s) + (s.day % 365) / 365;
 export const cycle = (s: GameState, city: string) => interp(cityById(city).cycle, yf(s));
@@ -158,26 +155,10 @@ export function seatNew(s: GameState, p: Person, want?: string) {
 }
 /** [#75] An office's name: the player's own if they gave one, else the listing's ("150 m² office floor, Stare Miasto"). */
 export const officeName = (o: { name: string; label?: string }) => o.label || o.name;
-/** Localized country name for messages and cards (Intl region names, fallback to CNAME). */
-export function countryName(cc: string): string {
-  try {
-    return new Intl.DisplayNames([locale()], { type: "region" }).of(cc) ?? tr(CNAME[cc] ?? cc);
-  } catch {
-    return tr(CNAME[cc] ?? cc);
-  }
-}
 /** Office, city and country: "Office · City, Country". */
 export function officePlace(o: Office): FeedMessage {
   const c = cityById(o.city);
   return feedMsg("{{office}} · {{city}}, {{country}}", { office: officeName(o), city: feedMsg(c.l), country: CNAME[c.cc] ?? c.cc });
-}
-/** [#75] Name an office; an empty name goes back to the listing's. */
-export function nameOffice(s: GameState, id: string, label: string): string {
-  const o = s.offices.find((x) => x.id === id);
-  if (!o) return "";
-  const v = label.trim().slice(0, 40);
-  o.label = v && v !== o.name ? v : undefined;
-  return "";
 }
 export const hq = (s: GameState) => s.offices.find((o) => o.id === s.hq) ?? s.offices[0];
 /** Founder works from home until there's an office. */
@@ -319,236 +300,6 @@ function makeListing0(s: GameState, city?: string, kind?: "cowork" | "office"): 
     expires: s.day + r.int(25, 70),
   };
 }
-/** Weekly: new listings (Poisson ≈ 1.5/week), old ones go; tenants ask about spare desks. */
-export function officeTick(s: GameState) {
-  s.officeMarket = s.officeMarket.filter((l) => l.expires > s.day);
-  const r = rng(s);
-  if (s.day % 7 === 0) {
-    const n = r.poisson(1.5);
-    for (let i = 0; i < n && s.officeMarket.length < 10; i++) s.officeMarket.push(makeListing(s));
-  }
-  if (s.day % 7 === 0) for (const l of realListings(s)) s.officeMarket.push(l);
-  // [M92] your accountant's property desk turns up off-market offices (estate and forced sales)
-  if (s.day % 7 === 2 && !s.officeMarket.some((l) => l.deal)) {
-    const d = dealFind(s, r);
-    if (d) {
-      const l = makeListing(s, undefined, "office"),
-        mkt = l.price;
-      l.price = Math.round((mkt * (1 - d.disc)) / 1000) * 1000;
-      l.expires = s.day + r.int(18, 35);
-      const rentY = marketLetRent(s, l as unknown as Office) * 12;
-      l.deal = { est: d.est, who: d.who, yield: rentY / Math.max(1, l.price * 1.1) };
-      s.officeMarket.push(l);
-      feed(
-        s,
-        "good",
-        feedMsg("{{who}} found a property deal in {{l}}", { who: d.who, l: feedMsg(cityById(l.city).l) }),
-        feedMsg(
-          "{{name}}: {{v1}}, about {{v2}}% under market by {{who}}'s estimate (an estate or forced sale). Let out, it would yield ≈{{v4}}% a year gross. Company → Offices → Listings.",
-          { name: l.name, v1: fmt$(l.price), v2: Math.round(d.est * 100), who: d.who, v4: (l.deal.yield * 100).toFixed(1) },
-        ),
-      );
-    }
-  }
-  for (const o of s.offices) {
-    if (o.renoUntil && s.day === o.renoUntil) {
-      feed(
-        s,
-        "good",
-        feedMsg("{{name}}: renovation finished", { name: o.name }),
-        feedMsg("Condition {{v0}}/100 ({{l}}). The team has its office back.", { v0: Math.round(o.cond), l: feedMsg(condOf(o.cond).l) }),
-      );
-    }
-    if (s.day % 30 === 0) o.cond = Math.max(10, o.cond - 0.25); // wear: ≈3 points a year
-    if (o.sublet && s.day >= o.sublet.until) {
-      feed(
-        s,
-        "",
-        feedMsg("{{who}} moved out", { who: o.sublet.who }),
-        o.sublet.whole
-          ? feedMsg("{{name}} is empty again: move people in, re-let it, or sell.", { name: o.name })
-          : feedMsg("{{desks}} desks at {{name}} are free again.", { desks: o.sublet.desks, name: o.name }),
-      );
-      o.sublet = undefined;
-    }
-    if (o.letting && whyCantLet(s, o)) o.letting = undefined; // someone moved in or it became HQ
-    // [M90] a whole office listed for rent: tenants arrive with a weekly hazard that falls steeply when you ask above market
-    if (
-      o.letting &&
-      (!o.sublet || o.sublet.flex) &&
-      s.day % 7 === 5 &&
-      !s.feed.some(
-        (f) => f.choices && !f.done && f.choices.some((c) => c.action.t === "letOffice" && (c.action as { id: string }).id === o.id),
-      )
-    ) {
-      const mk = marketLetRent(s, o);
-      if (r.chance(1 / letWaitWeeks(s, o, o.letting.ask))) {
-        const rent = Math.round((o.letting.ask * r.range(0.9, 1)) / 50) * 50,
-          years = o.own ? r.pick([3, 3, 5, 5, 10]) : r.pick([1, 2, 2, 3]);
-        const tn = tenantFor(r, cityById(o.city).cc, true),
-          who = tn.name,
-          place = officePlace(o);
-        feed(
-          s,
-          "decision",
-          feedMsg("{{who}} wants to rent {{name}}", { who, name: place }),
-          feedMsg(
-            "{{name}} ({{kind}}) offers {{v2}} a month for {{place}} (you asked {{v3}}; market ≈ {{v4}}) on a {{years}}-year {{v6}}. {{v7}} Listed {{v8}} weeks ago.",
-            {
-              name: tn.name,
-              kind: tn.kind,
-              v2: fmt$(rent),
-              place,
-              v3: fmt$(o.letting.ask),
-              v4: fmt$(mk),
-              years,
-              v6: o.own ? "lease" : feedMsg("sublease (your landlord agrees)"),
-              v7: o.own
-                ? feedMsg("You keep paying the mortgage, property tax and upkeep.")
-                : feedMsg("You keep paying your own rent of {{v0}}.", { v0: fmt$(o.rent) }),
-              v8: Math.round((s.day - o.letting.since) / 7),
-            },
-          ),
-          [
-            {
-              label: feedMsg("Sign · {{v0}}/mo for {{years}} years", { v0: fmt$(rent), years }),
-              action: { t: "letOffice", id: o.id, who, rent, years, kind: tn.kind },
-            },
-            { label: feedMsg("Keep looking"), action: { t: "noop" } },
-          ],
-        );
-      }
-    }
-    // the accountant watches empty offices: after a month they bring it up, then every quarter
-    const empty =
-      o.kind === "office" &&
-      !o.sublet &&
-      s.hq !== o.id &&
-      !occupants(s, o).some((p) => p.mode !== "remote") &&
-      !(o.renoUntil && s.day < o.renoUntil);
-    if (!empty) o.idleSince = undefined;
-    else o.idleSince ??= s.day;
-    if (empty && !o.letting && o.idleSince != null && s.day - o.idleSince >= 30 && (o.idleAsked == null || s.day - o.idleAsked >= 90)) {
-      const { cap, who } = deptCap(s, "finance");
-      if (cap) {
-        o.idleAsked = s.day;
-        const mk = marketLetRent(s, o),
-          adv = suggestAsk(s, o, mk, (x) => letWaitWeeks(s, o, x))!,
-          cost = officeMonthly(s, o),
-          wk = Math.round(letWaitWeeks(s, o, adv.ask));
-        feed(
-          s,
-          "decision",
-          feedMsg("{{who}}: {{name}} has been empty for {{v2}} weeks", { who, name: o.name, v2: Math.round((s.day - o.idleSince) / 7) }),
-          feedMsg(
-            "It costs {{v0}} a month and nobody works there. {{who}} suggests letting it {{v2}}at {{v3}} a month (market ≈ {{v4}}; a tenant in ≈{{wk}} weeks){{v6}}.",
-            {
-              v0: fmt$(cost),
-              who,
-              v2: o.own ? "" : feedMsg("as a sublease "),
-              v3: fmt$(adv.ask),
-              v4: fmt$(mk),
-              wk,
-              v6: o.own
-                ? feedMsg(", or selling it for about {{v0}} after the mortgage", {
-                    v0: fmt$(Math.round(o.value * 0.95 - (o.loan?.bal ?? 0))),
-                  })
-                : feedMsg(", or giving it up"),
-            },
-          ),
-          [
-            { label: feedMsg("List it at {{v0}}", { v0: fmt$(adv.ask) }), action: { t: "listForRent", id: o.id, ask: adv.ask } },
-            { label: o.own ? feedMsg("Sell it") : feedMsg("Give it up"), action: { t: "leaveOffice", id: o.id } as never },
-            { label: feedMsg("Keep it empty"), action: { t: "noop" } },
-          ],
-        );
-      }
-    }
-    // [M58] tenants: Poisson arrivals, more when you have spare desks in a decent office
-    const spare = Math.floor(officeCap(s, o) - desksUsed(s, o));
-    if (
-      !o.sublet &&
-      o.kind === "office" &&
-      spare >= 4 &&
-      s.day % 7 === 3 &&
-      r.chance(0.08 * Math.min(3, spare / 4) * (o.cond / 70)) &&
-      !s.feed.some((f) => f.choices && !f.done && /sublet/.test(f.title))
-    ) {
-      const desks = Math.min(spare, r.int(2, Math.max(2, Math.floor(spare * 0.8))));
-      const flex = !!o.letting; // listed for a long-term tenant: desks only month to month, a little cheaper
-      const rent = Math.round((desks * deskRent(s, o.city) * r.range(0.55, 0.85) * (flex ? 0.85 : 1)) / 10) * 10,
-        months = flex ? 36 : r.pick([6, 12, 24]);
-      const tn = tenantFor(r, cityById(o.city).cc, false),
-        who = tn.name,
-        place = officePlace(o);
-      feed(
-        s,
-        "decision",
-        feedMsg("{{who}} wants to sublet {{desks}} desks at {{place}}", { who, desks, place }),
-        flex
-          ? feedMsg(
-              "{{who}} ({{kind}}) offers {{v2}} a month for {{desks}} desks at {{place}}, month to month: they'd leave when you sign a long-term tenant for the whole office, and the search goes on meanwhile.",
-              { who, kind: tn.kind, v2: fmt$(rent), desks, place },
-            )
-          : feedMsg("{{who}} ({{kind}}) offers {{v2}} a month for {{desks}} desks at {{place}}, for {{months}} months.", {
-              who,
-              kind: tn.kind,
-              v2: fmt$(rent),
-              desks,
-              place,
-              months,
-            }),
-        [
-          {
-            label: feedMsg("Accept · {{v0}}/mo{{v1}}", { v0: fmt$(rent), v1: flex ? feedMsg(", month to month") : "" }),
-            action: { t: "sublet", office: o.id, who, desks, rent, months, kind: tn.kind, flex },
-          },
-          { label: feedMsg("No thanks"), action: { t: "noop" } },
-        ],
-      );
-    }
-  }
-}
-
-/** A named tenant: a local firm (surnames of the country) or a branded startup. */
-const TENANT_KINDS: [string, (a: string, b: string) => string, boolean][] = [
-  ["a law firm", (a, b) => `${a} & ${b} Legal`, true],
-  ["an architecture firm", (a, b) => `${a} ${b} Architects`, true],
-  ["an engineering consultancy", (a) => `${a} Engineering`, true],
-  ["an advertising agency", (a, b) => `${a}+${b} Advertising`, true],
-  ["an accounting firm", (a, b) => `${a} & ${b} Accountants`, true],
-  ["a translation agency", (a) => `${a} Translations`, false],
-  ["a design studio", (a) => `Studio ${a}`, false],
-  ["a game studio", () => "", false],
-  ["a fintech startup", () => "", true],
-  ["a health-tech company", () => "", true],
-  ["a video production crew", (a) => `${a} Films`, false],
-];
-const BRANDS = [
-  "Lumen",
-  "Kestrel",
-  "Parallax",
-  "Moss",
-  "Tidal",
-  "Quill",
-  "Ember",
-  "Northstar",
-  "Fable",
-  "Orbit",
-  "Cinder",
-  "Halcyon",
-  "Juniper",
-  "Vela",
-];
-export function tenantFor(r: ReturnType<typeof rng>, cc: string, whole: boolean) {
-  const kinds = TENANT_KINDS.filter((k) => !whole || k[2]),
-    [kind, mk] = r.pick(kinds);
-  const sur = (NAMES[cc] ?? NAMES.ES)[1],
-    a = r.pick(sur),
-    b = r.pick(sur.filter((x) => x !== a)) ?? a;
-  const name = mk(a, b) || `${r.pick(BRANDS)} ${kind.includes("game") ? "Games" : kind.includes("fintech") ? "Pay" : "Health"}`;
-  return { name, kind };
-}
 /** [M90] Market rent for the whole office: local rent per m² × size × condition (a renovated office lets for more). */
 export const marketLetRent = (s: GameState, o: Office) => Math.round((rentM2(s, o.city) * o.m2 * condOf(o.cond).f) / 50) * 50;
 /** Expected weeks to find a tenant at this asking rent (1 / weekly hazard). */
@@ -567,36 +318,6 @@ export function whyCantLet(s: GameState, o: Office): string {
     });
   if (s.hq === o.id) return tr("It's your headquarters: make another office HQ first.");
   return "";
-}
-/** List the office for rent (ask = 0 takes it off the market). */
-export function listForRent(s: GameState, id: string, ask: number): string {
-  const o = s.offices.find((x) => x.id === id);
-  if (!o) return "";
-  if (ask <= 0) {
-    o.letting = undefined;
-    return o.own
-      ? tr("{{name}} is off the rental market.", { name: o.name })
-      : tr("{{name}} is off the sublease market.", { name: o.name });
-  }
-  const why = whyCantLet(s, o);
-  if (why) return why;
-  o.letting = { ask: Math.round(ask / 50) * 50, since: o.letting?.since ?? s.day };
-  const mk = marketLetRent(s, o),
-    r = ask / mk,
-    v3 =
-      r > 1.15
-        ? tr("That's well above market: expect a long wait.")
-        : r < 0.9
-          ? tr("Below market: it should go quickly.")
-          : tr("Typically a tenant within 2–3 months.");
-  return o.own
-    ? tr("{{name}} listed at {{v1}} a month (market ≈ {{v2}}). {{v3}}", { name: o.name, v1: fmt$(o.letting.ask), v2: fmt$(mk), v3 })
-    : tr("{{name}} listed for sublease at {{v1}} a month (market ≈ {{v2}}). {{v3}}", {
-        name: o.name,
-        v1: fmt$(o.letting.ask),
-        v2: fmt$(mk),
-        v3,
-      });
 }
 /** Once an office has a tenant, every other pending offer for it (whole office or desks) is declined at once. */
 export function declineOfficeOffers(s: GameState, id: string, why: FeedText) {
@@ -736,150 +457,12 @@ export function officeLoanFor(s: GameState, l: { price: number }, down = 0.4, ye
       : tr("The bank wants the payment ({{v0}}) under 40% of monthly revenue ({{v1}}).", { v0: fmt$(pay), v1: fmt$(Math.round(revenue)) }),
   };
 }
-export function buyOffice(s: GameState, id: string, down = 0.4, years = 15): string {
-  const l = s.officeMarket.find((x) => x.id === id);
-  if (l?.kind !== "office") return tr("That listing is gone.");
-  if (!s.company || s.company.form === "sole") return tr("Only a limited company can buy property.");
-  const m = officeLoanFor(s, l, down, years);
-  if (m.loan && !m.ok) return m.why;
-  if (s.cash < m.upfront)
-    return tr("You need {{v0}} upfront: {{v1}}% down plus ≈10% taxes and notary.", { v0: fmt$(m.upfront), v1: Math.round(m.down * 100) });
-  spend(s, "Office|Property purchase", m.upfront, `Bought ${l.name}`, true);
-  const o: Office = {
-    id: uid(s, "of"),
-    osmId: l.osmId,
-    city: l.city,
-    kind: "office",
-    name: l.name,
-    m2: l.m2,
-    desks: l.desks,
-    cond: l.cond,
-    own: true,
-    rent: 0,
-    value: l.price,
-    deposit: 0,
-    since: s.day,
-    paid: l.price,
-    loan: m.loan ? { bal: m.loan, rate: m.rate, pay: m.pay, left: years * 12, months: years * 12 } : null,
-  };
-  s.offices.push(o);
-  s.officeMarket = s.officeMarket.filter((x) => x !== l);
-  if (s.offices.length === 1) {
-    s.hq = o.id;
-    moveInFirst(s, o);
-  }
-  syncLayout(s);
-  feed(
-    s,
-    "good",
-    feedMsg("You bought {{name}}", { name: o.name }),
-    m.loan
-      ? feedMsg("{{v0}}: {{v1}}% down and a {{v2}} loan at {{v3}}% over {{years}} years, {{v5}} a month.", {
-          v0: fmt$(l.price),
-          v1: Math.round(m.down * 100),
-          v2: fmt$(m.loan),
-          v3: (m.rate * 100).toFixed(1),
-          years,
-          v5: fmt$(m.pay),
-        })
-      : feedMsg("{{v0}}, paid in cash.", { v0: fmt$(l.price) }),
-  );
-  const reg = ensureEntity(s, cityById(o.city).cc);
-  return tr("{{name}} is the company's.{{v1}}", { name: o.name, v1: reg ? ` ${renderMessage(reg)}` : "" });
-}
-/** Month end: office mortgages amortise; property values follow the market. */
-export function officeMonthEnd(s: GameState) {
-  valuationMonth(s);
-  propertyTips(s);
-  for (const o of s.offices) {
-    if (!o.own) continue;
-    o.value = officeValue(s, o).value;
-    const L = o.loan;
-    if (L) {
-      const i = (L.bal * L.rate) / 12;
-      L.left--;
-      L.bal = L.left <= 0 ? 0 : Math.max(0, L.bal - (L.pay - i));
-      if (L.bal <= 0) {
-        o.loan = null;
-        feed(s, "good", feedMsg("{{name}} is paid off", { name: o.name }), feedMsg("No more office mortgage."));
-      }
-    }
-  }
-}
-export function leaveOffice(s: GameState, id: string): string {
-  const o = s.offices.find((x) => x.id === id);
-  if (!o) return "";
-  const others = s.offices.filter((x) => x !== o);
-  const people = occupants(s, o);
-  const room = others.reduce((a, x) => a + officeCap(s, x) - desksUsed(s, x), 0),
-    needed = people.reduce((a, p) => a + deskNeed(p.mode), 0);
-  if (needed && room < needed && !(people.length === 1 && people[0].founder && !others.length))
-    return tr("People working there: {{length}}. Free desks in your other offices: {{room}}. Make room first.", {
-      length: people.length,
-      room,
-    });
-  // [#81] a lease that came with an acquisition: ending it early costs three months' rent (as for breaking a lease)
-  const brk = !o.own && o.leaseTo != null && s.day < o.leaseTo ? o.rent * 3 : 0;
-  if (brk) {
-    if (s.cash < brk) return tr("Ending the lease early costs {{v0}} (three months' rent).", { v0: fmt$(brk) });
-    spend(s, "Office|Lease break", brk, `Ended the lease on ${o.name} early`);
-  }
-  if (o.own) {
-    const net = Math.round(o.value * 0.95 - (o.loan?.bal ?? 0)); // agency + notary ≈ 5%
-    financing(s, "Office|Property sale", net, `Sold ${o.name} for ${fmt$(o.value)}${o.loan ? `, mortgage repaid` : ""}`);
-  } else if (o.deposit) earn(s, "Office|Deposits returned", o.deposit, `Deposit back: ${o.name}`);
-  s.offices = others;
-  for (const p of people) {
-    const t = others.find((x) => officeCap(s, x) - desksUsed(s, x) >= deskNeed(p.mode) - 1e-9);
-    if (t || !others.length || p.founder) {
-      p.office = (t ?? others[0])?.id;
-      continue;
-    }
-    // [M120] no full desk left anywhere: the office with most room, hybrid if half a desk fits there, else remote
-    const best = others.reduce((a, x) => (officeCap(s, x) - desksUsed(s, x) > officeCap(s, a) - desksUsed(s, a) ? x : a));
-    const was = p.mode,
-      free = officeCap(s, best) - desksUsed(s, best);
-    p.office = best.id;
-    p.mode = free >= 0.5 - 1e-9 && was !== "remote" ? "hybrid" : "remote";
-    if (p.mode !== was)
-      (p.log ??= []).push({ d: s.day, k: "mode", t: `Now works ${p.mode} (no desk left when ${o.name} closed)`, sal: p.salary });
-  }
-  if (s.hq === o.id) s.hq = others[0]?.id ?? "";
-  for (const j of s.jobs) if (j.office === o.id) j.office = s.hq || undefined;
-  syncLayout(s);
-  return o.own ? tr("Sold {{name}}.", { name: o.name }) : tr("You left {{name}}.", { name: o.name });
-}
 export const RENO = {
   light: { l: "Refresh: paint, lights, furniture", perM2: 120, days: 21, to: 75 },
   full: { l: "Full renovation: floors, AC, acoustics", perM2: 380, days: 60, to: 95 },
 } as const;
 export const renoCost = (s: GameState, o: Office, k: keyof typeof RENO) =>
   Math.round((o.m2 * RENO[k].perM2 * Math.pow(1.025, yf(s) - 1998)) / 100) * 100;
-export function renovate(s: GameState, id: string, k: keyof typeof RENO): string {
-  const o = s.offices.find((x) => x.id === id);
-  if (!o || o.kind === "cowork") return tr("You can't renovate a coworking space.");
-  if (o.renoUntil && s.day < o.renoUntil) return tr("The builders are already in.");
-  if (o.cond >= RENO[k].to) return tr("It's already in better shape than that.");
-  const c = renoCost(s, o, k);
-  if (s.cash < c) return tr("It costs {{v0}}.", { v0: fmt$(c) });
-  if (!o.own && k === "full") return tr("A full renovation of a rented office needs the landlord: buy it, or settle for a refresh.");
-  // the works take half the desks: everyone sitting there must still fit
-  const half = Math.floor((o.desks - (o.sublet?.desks ?? 0)) * 0.5),
-    used = desksUsed(s, o);
-  if (used > half)
-    return tr(
-      "During the works, desks usable: {{half}}; desks needed: {{used}}. Free up {{v2}} first: move people to another office, or to hybrid or remote.",
-      { half, used, v2: Math.ceil(used - half) },
-    );
-  spend(s, "Office|Renovation", c, `${RENO[k].l}: ${o.name}`, true);
-  o.renoUntil = s.day + RENO[k].days;
-  o.cond = RENO[k].to;
-  if (o.own) o.value = Math.round(o.value + c * 0.7);
-  return tr("Builders start tomorrow: {{days}} days with half the desks, then {{v1}}.", {
-    days: RENO[k].days,
-    v1: condOf(o.cond).l.toLowerCase(),
-  });
-}
 export function sublet(
   s: GameState,
   id: string,
@@ -905,57 +488,6 @@ export function sublet(
     v1: fmt$(rent),
     v2: flex ? tr(" Month to month: they leave when a long-term tenant signs, and the search goes on.") : "",
   });
-}
-/** Coworking: rent more or fewer desks, month to month. */
-export function setDesks(s: GameState, id: string, n: number): string {
-  const o = s.offices.find((x) => x.id === id);
-  if (o?.kind !== "cowork") return "";
-  // can't give back desks someone sits at, or that a tenant rents from you
-  const max = o.maxDesks ?? 12,
-    min = Math.max(1, Math.ceil(desksUsed(s, o)) + (o.sublet?.desks ?? 0));
-  o.desks = Math.max(min, Math.min(max, Math.round(n)));
-  return tr("{{desks}} desks at {{name}}: {{v2}} a month.{{v3}}", {
-    desks: o.desks,
-    name: o.name,
-    v2: fmt$(o.desks * o.rent),
-    v3: o.desks === max ? tr(" That's all they have.") : "",
-  });
-}
-/** [M73] Change how someone works. Going back on-site needs a free desk. */
-export function setWorkMode(s: GameState, pid: string, mode: "onsite" | "hybrid" | "remote"): string {
-  const p = s.people.find((x) => x.id === pid);
-  if (!p) return "";
-  const cur = p.mode ?? "onsite";
-  if (cur === mode) return "";
-  if (p.founder) s.meAutoRemote = false; // your own choice from now on
-  // [M77] you can only come in if you live in a city with one of your offices
-  if (p.founder && mode !== "remote" && s.offices.length) {
-    const near = officeNearHome(s);
-    if (!near)
-      return tr(
-        "You live in {{l}} and none of your offices is there. Move to a city with an office (Personal → Home) to work on-site or hybrid.",
-        { l: cityById(homeCity(s)).l },
-      );
-    p.office = near.id;
-  }
-  const o = s.offices.find((x) => x.id === p.office) ?? hq(s);
-  const extra = deskNeed(mode) - deskNeed(cur);
-  if (extra > 0 && (!o || officeCap(s, o) - desksUsed(s, o) < extra - 1e-9)) {
-    const alt = s.offices.find((x) => officeCap(s, x) - desksUsed(s, x) >= deskNeed(mode));
-    if (!alt) return tr("No free desk for {{v0}}. Rent more space first.", { v0: p.founder ? "you" : p.name.split(" ")[0] });
-    p.office = alt.id;
-  }
-  p.mode = mode === "onsite" ? undefined : mode;
-  const who = p.founder ? "You" : p.name.split(" ")[0];
-  return mode === "remote"
-    ? tr("{{who}} now work{{v1}} from home: no desk needed.", { who, v1: p.founder ? "" : "s" })
-    : mode === "hybrid"
-      ? tr("{{who}} now come{{v1}} in part of the week and share a desk.", { who, v1: p.founder ? "" : "s" })
-      : tr("{{who}} now work{{v1}} at {{v2}} every day.", {
-          who,
-          v1: p.founder ? "" : "s",
-          v2: s.offices.find((x) => x.id === p.office)?.name ?? tr("the office"),
-        });
 }
 export function assignOffice(s: GameState, pid: string, oid: string): string {
   const p = s.people.find((x) => x.id === pid),
@@ -997,40 +529,11 @@ export function assignOffice(s: GameState, pid: string, oid: string): string {
   });
 }
 
-/** Pay part or all of an office mortgage early, from the business account. Same 0.25% fee as homes. */
-export function payOfficeLoan(s: GameState, id: string, amt?: number, mode: "pay" | "term" = "term"): string {
-  const o = s.offices.find((x) => x.id === id),
-    L = o?.loan;
-  if (!o || !L) return tr("No mortgage.");
-  const part = Math.min(L.bal, Math.max(0, Math.round(amt ?? L.bal))),
-    fee = Math.round(part * PREPAY_FEE);
-  if (part <= 0) return "";
-  if (s.cash < part + fee)
-    return tr("You need {{v0}} in the business account (including a {{v1}} fee).", { v0: fmt$(part + fee), v1: fmt$(fee) });
-  financing(s, "Office|Mortgage repaid early", -part, `${o.name}: early repayment`);
-  if (fee) spend(s, "Finance|Early repayment fees", fee, `${o.name}: early repayment fee`);
-  const msg = prepay(L, part, fee, mode);
-  if (L.bal <= 1) o.loan = null;
-  return `${o.name}: ${msg}`;
-}
-
 /** [M94] A commercial agent's search fee: about one month's rent of a 50 m² office there (a fixed retainer; success fees are the landlord's). */
 export const agentFee = (s: GameState, cc: string, city?: string) => {
   const cs = city ? [cityById(city)] : citiesIn(cc);
   return cs.length ? Math.max(150, Math.round((50 * Math.min(...cs.map((c) => rentM2(s, c.id)))) / 50) * 50) : 0;
 };
-/** [M94] Ask an agent to search a country (or one city): three listings there within the week, offices mostly. */
-/** [M122] Free search on the listing portals for one country or city: a few public listings there (a hot deal now and then). */
-export function browseListings(s: GameState, cc: string, city: string | undefined, kind: "office" | "cowork" | undefined): string {
-  const cs = city ? [cityById(city)] : citiesIn(cc);
-  if (!cs.length) return "";
-  const here = s.officeMarket.filter((l) => cs.some((c) => c.id === l.city) && !l.agent);
-  if (here.length >= 4) return tr("Those are all the listings there right now. New ones come every week.");
-  const r = rng(s),
-    n = 4 - here.length;
-  for (let i = 0; i < n; i++) s.officeMarket.push(makeListing(s, r.pick(cs).id, kind));
-  return tr("{{n}} listings in {{v1}}.", { n, v1: city ? cityById(city).l : cs.length === 1 ? cs[0].l : `${cs.length} cities` });
-}
 export function agentSearch(s: GameState, cc: string, city: string | undefined, kind: "office" | "cowork" | undefined): string {
   if (!s.company) return tr("Register a company first.");
   if (!s.bank) return tr("Open a business bank account first.");

@@ -15,7 +15,7 @@
 //    breach must be notified within 72 hours (art. 33) and the fine is the Spanish agency's average that year (CMS
 //    Enforcement Tracker: €48,000 in 2019, €55,000 in 2022), at most 2% of turnover or €10M (art. 83(4)).
 import type { GameState, Product } from "./types";
-import { dateOf, feed, fmt$, numLoc, rng, year } from "./core";
+import { dateOf, feed, fmt$, numLoc, year } from "./core";
 import { feedMsg } from "../i18n/messages";
 import { spend } from "./ledger";
 import { fxRate } from "./countryInfo";
@@ -37,7 +37,6 @@ export const secLevel = (p: Product) => Math.min(1, (p.secAvg ?? 0) / opsNeedEff
 export const breachDays = (p: Product) => Math.round(LIFECYCLE - LIFE_CUT * secLevel(p));
 export const BREACH_24M = 0.279;
 export const monthlyBreach = 1 - Math.pow(1 - BREACH_24M, 1 / 24);
-export const AVG_RECORDS = 24615;
 const usdPerEur = (y: number) => fxRate("US", y)?.rate ?? 1.1;
 /** [#172] What a breach of so many records costs in euros in a year (Verizon DBIR 2015 log-log model). */
 export const breachCost = (records: number, y: number) =>
@@ -72,24 +71,6 @@ export function breachFine(s: GameState): number {
   if (law === "lopd2011") return 40001;
   const cap = Math.max(10e6, 0.02 * myRevenue(s).ttm);
   return Math.min(cap, Math.round(avgFine(year(s))));
-}
-
-/** Monthly: a breach may hit a product with 10,000+ users. */
-export function privacyMonth(s: GameState) {
-  if (!s.company) return;
-  const big = s.products.filter((p) => p.stage !== "dev" && p.users >= 10000);
-  if (!big.length) return;
-  const r = rng(s);
-  if (!r.chance(monthlyBreach)) return;
-  const tot = big.reduce((a, p) => a + p.users, 0);
-  let u = r.range(0, tot),
-    p: Product = big[0];
-  for (const x of big)
-    if ((u -= x.users) <= 0) {
-      p = x;
-      break;
-    }
-  breach(s, p, Math.round(Math.min(p.users, AVG_RECORDS * Math.exp(r.gauss(-0.32, 0.8)))));
 }
 
 export function breach(s: GameState, p: Product, records: number) {

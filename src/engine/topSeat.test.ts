@@ -1,10 +1,10 @@
 // Stability run on 0.72.1: two or three CTOs (via a move to management, an acquisition or a merger) and
 // "Marc now mentors Marc".
-import { act, tick } from "../testPlay";
+import { act, tick, setMentor } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame } from "./index";
 import { upgrade } from "./state";
-import { mgrTitle, oneTopSeat, setMentor } from "./people";
+import { mgrTitle, oneTopSeat } from "./people";
 import type { Person } from "./types";
 
 const company = () => {

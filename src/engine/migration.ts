@@ -1,21 +1,17 @@
 import { startLegacy } from "./oldVersion";
-import { SKILL_DEF, type SkillId, sv, TASK_SK } from "./data/skills";
 import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
-import { migrationF } from "./research";
 /** [M66] Moving a live product to new technology, one layer at a time: the strangler fig pattern (Fowler 2004),
  *  not a big-bang rewrite (Spolsky 2000, "Things You Should Never Do"). The layer is rebuilt behind the running
  *  product: effort grows with the features already shipped; feature work keeps going alongside, slower.
  *  When it switches over, code quality follows the new stack, rewritten code sheds part of the debt, and some
  *  regressions slip in (bugs not found yet), more without QA. Hosting cost follows the new stack from then on. */
-import type { GameState, Product, Task } from "./types";
+import type { GameState, Product } from "./types";
 import type { StackGroup } from "./data/tech";
-import { feed, uid, year } from "./core";
+import { feed, year } from "./core";
 import { STACKS } from "./data/tech";
 import { stackOpt, stackQuality } from "./products";
 
 const W: Record<StackGroup, number> = { backend: 1, frontend: 0.8, client: 1, db: 0.6, host: 0.4 };
-const KIND: Record<StackGroup, Task["kind"]> = { backend: "Backend", frontend: "Frontend", client: "Mobile", db: "Backend", host: "Ops" };
 
 export const shipped = (p: Product) => p.features.filter((f) => f.status === "done").length;
 /** Person-day points to move one layer. */
@@ -53,43 +49,6 @@ export function migrationOptions(s: GameState, p: Product, g: StackGroup) {
 export function qualityWith(p: Product, g: StackGroup, v: string) {
   return stackQuality({ ...p.stack, [g]: v });
 }
-
-export function startMigration(s: GameState, id: string, g: StackGroup, v: string): string {
-  const p = s.products.find((x) => x.id === id);
-  if (!p) return "";
-  if (p.mig)
-    return tr("{{name}} is already moving its {{g}} to {{short}}.", {
-      name: p.name,
-      g: p.mig.g,
-      short: stackOpt(p.mig.g, p.mig.to)?.short,
-    });
-  const o = stackOpt(g, v);
-  if (!o || !migrationOptions(s, p, g).some((x) => x.v === v)) return tr("That technology isn't available.");
-  const z0 = migrationSize(p, g),
-    mf = migrationF(s, g, v),
-    z = { main: z0.main * mf, qa: z0.qa * mf },
-    tech = o.skill; // [M121] researched target: a quarter less
-  p.mig = {
-    g,
-    to: v,
-    start: s.day,
-    tasks: [
-      { id: uid(s, "t"), kind: KIND[g], tech, total: z.main, done: 0, who: [], ...(g === "db" ? { db: true } : {}) },
-      { id: uid(s, "t"), kind: "QA", tech: null, total: z.qa, done: 0, who: [] },
-    ],
-  };
-  const pd = Math.max(1, Math.round(z.main + z.qa));
-  return pd === 1
-    ? tr("{{name}}: moving the {{g}} to {{l}}. About a person-day, alongside feature work.", { name: p.name, g, l: o.l })
-    : tr("{{name}}: moving the {{g}} to {{l}}. About {{v3}} person-days, alongside feature work.", { name: p.name, g, l: o.l, v3: pd });
-}
-export function cancelMigration(s: GameState, id: string): string {
-  const p = s.products.find((x) => x.id === id);
-  if (!p?.mig) return "";
-  const o = stackOpt(p.mig.g, p.mig.to);
-  p.mig = undefined;
-  return tr("Move to {{short}} abandoned. The work done is lost.", { short: o?.short });
-}
 /** Called after a day of work: switch over when the rebuilt layer is done. */
 export function migrationTick(s: GameState, p: Product) {
   const m = p.mig;
@@ -123,67 +82,3 @@ export function migrationTick(s: GameState, p: Product) {
  *  is flagged (at most every three months), with what is missing. */
 /** [#183] below this, a skill barely moves the work (a beginner's level) */
 export const MIN_SKILL = 15;
-export function stallMonth(s: GameState) {
-  for (const p of s.products) {
-    const m = p.mig;
-    if (m && s.day - (m.moved ?? m.start) >= 21 && s.day - (m.warned ?? -1e9) >= 90) {
-      m.warned = s.day;
-      const left = m.tasks.find((t) => t.done < t.total);
-      feed(
-        s,
-        "bad",
-        feedMsg("{{name}}'s move to {{l}} has stalled", { name: p.name, l: stackOpt(m.g, m.to)?.l ?? m.to }),
-        feedMsg(
-          "Nothing has moved on it for {{d}} days: nobody working on {{name}} can do the {{kind}} work left. Put someone who can on its team, or cancel the move in the product's Technology section.",
-          { name: p.name, d: s.day - (m.moved ?? m.start), kind: feedMsg(left?.kind ?? "QA") },
-        ),
-      );
-    }
-    if (p.closing || s.day - (p.created ?? s.day) < 30 || s.day - (p.idleWarn ?? -1e9) < 90) continue;
-    const on = s.teams.filter((t) => t.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id) && t.members.length);
-    if (!on.length && p.stage === "live") {
-      // [#180] a live product whose team emptied (someone left): bugs and tickets pile up with nobody on them
-      p.idleWarn = s.day;
-      feed(
-        s,
-        "bad",
-        feedMsg("Nobody looks after {{name}}", { name: p.name }),
-        feedMsg(
-          "No team with people in it works on {{name}}: bugs and support tickets wait. Give it a team on Team → Teams, or sell or shut it down.",
-          { name: p.name },
-        ),
-      );
-    } else if (!on.length && p.stage === "dev") {
-      p.idleWarn = s.day;
-      feed(
-        s,
-        "bad",
-        feedMsg("Nobody is building {{name}}", { name: p.name }),
-        feedMsg(
-          "{{name}} is still in development, but no team with people in it works on it. Give it a team on Team → Teams, or shelve it.",
-          { name: p.name },
-        ),
-      );
-    } else if (on.length) {
-      // [#183] its team is there, but nobody on it has the skill the work left needs (by name)
-      const open = (p.tasks ?? []).filter((t) => t.done < t.total);
-      const ppl = on.flatMap((t) => t.members.map((id) => s.people.find((x) => x.id === id)).filter((x) => !!x));
-      for (const t of open) {
-        const need = (Object.entries(TASK_SK[t.kind]) as [SkillId, number][]).sort((a, b) => b[1] - a[1])[0][0],
-          best = Math.max(0, ...ppl.map((x) => sv(x, need)));
-        if (best >= MIN_SKILL) continue;
-        p.idleWarn = s.day;
-        feed(
-          s,
-          "bad",
-          feedMsg("Nobody on {{name}} is good at {{skill}}", { name: p.name, skill: feedMsg(SKILL_DEF[need].l) }),
-          feedMsg(
-            "The {{kind}} work on {{name}} needs {{skill}}, and the best at it on its teams has {{v}}. It will go very slowly: hire someone with it, or send someone on a course.",
-            { name: p.name, kind: feedMsg(t.kind), skill: feedMsg(SKILL_DEF[need].l), v: Math.round(best) },
-          ),
-        );
-        break;
-      }
-    }
-  }
-}

@@ -123,17 +123,6 @@ export const homeCity = (s: GameState) => s.home.city ?? HOME_CITY;
 /** Cities with a housing market for you: where you live, and where you have offices. */
 export const homeCities = (s: GameState) =>
   [...new Set([homeCity(s), ...s.offices.map((o) => o.city), ...(s.homeLook ?? [])])].filter((c) => !!cityById(c));
-/** [M120] Look at homes in any city (like offices): it joins your markets (up to 6 extra cities) with fresh listings. */
-export function lookHomes(s: GameState, city: string): string {
-  if (!cityById(city)) return "";
-  const had = homeCities(s).includes(city);
-  s.homeLook = [...(s.homeLook ?? []).filter((c) => c !== city), city].slice(-6);
-  if (!had || !(s.homeMarket ?? []).some((l) => l.city === city)) {
-    s.homeMarket ??= [];
-    for (let i = 0; i < 6; i++) s.homeMarket.push(makeHomeListing(s, city));
-  }
-  return "";
-}
 
 /** [#270] Rooms/bathrooms from type and m² (realistic Spanish dwelling layout): studio 1; flat/attic
  * clamp(round((m2 - 20) / 28), 1, 6); house clamp(round((m2 - 25) / 27), 3, 7); baths 1–3 by size. */

@@ -5,9 +5,7 @@ import { tr, kept } from "../i18n/core";
 import { feedMsg, type FeedMessage } from "../i18n/messages";
 
 import { legalActivity } from "./employment";
-import { orgOf, applyOrg, focusOf } from "./orgs";
-import { COLORS } from "./products";
-import { feed, uid } from "./core";
+import { orgOf, focusOf } from "./orgs";
 import { employerHours } from "./people";
 import { mgmtBoost, deptBoost, outputBoost, isCLevel, clevelsOutOfTeams, syncTitles } from "./exec";
 import { researchDay, techOf, rdNext, innovTime, rdSpeed } from "./research";
@@ -125,8 +123,6 @@ export const WEINBERG = [1, 1, 0.8, 0.6, 0.4, 0.25];
 export const PER_PERSON = 2;
 /** teams that follow every product (support, marketing…) aren't capped: they take whatever you launch */
 export const maxProducts = (t: Team) => (allProducts(t) ? Infinity : Math.max(PER_PERSON, PER_PERSON * t.members.length));
-/** @deprecated kept for old callers: the smallest team's cap */
-export const MAX_PRODUCTS_PER_TEAM = PER_PERSON * 2;
 export const projectsOf = (shares: { target: TargetRef; share: number }[]) =>
   shares.filter((x) => (x.target.kind === "product" || x.target.kind === "contract") && x.share > 0.02).length;
 export function switchKeep(n: number, d: string) {
@@ -876,35 +872,12 @@ export function addAlloc(t: { alloc: { target: TargetRef; share: number }[] }, t
   if (tot <= 0) share = 1;
   t.alloc = [...others.map((a) => ({ ...a, share: tot > 0 ? (a.share / tot) * (1 - share) : 0 })), { target, share }];
 }
-/** [#220] With fixed percentages, the share you give client jobs (all of them together) is the team's setting. */
-export function rememberJobShare(t: Team) {
-  const tot = t.alloc.reduce((x, a) => x + a.share, 0),
-    jobs = t.alloc.filter((a) => a.target.kind === "contract").reduce((x, a) => x + a.share, 0);
-  if (tot > 0 && jobs > 0) t.jobShare = Math.min(1, jobs / tot);
-}
 /** [#220] The share a new client job gets on a team with fixed percentages (null: it has no setting yet). */
 export function nextJobShare(t: Team): number | null {
   if (!t.manual || t.jobShare == null) return null;
   const jobs = t.alloc.filter((a) => a.target.kind === "contract"),
     used = jobs.reduce((x, a) => x + a.share, 0);
   return t.jobShare - used >= 0.05 ? t.jobShare - used : t.jobShare / (jobs.length + 1);
-}
-/** [#220] A new client job on a team with fixed percentages: client jobs together keep the share you set; the new
- *  one takes what the others don't use, or an equal part of it, and the rest of the team's work keeps the remainder. */
-export function addJobFixed(t: Team, target: TargetRef): boolean {
-  const want = t.jobShare;
-  if (!t.manual || want == null) return false;
-  const jobs = t.alloc.filter((a) => a.target.kind === "contract"),
-    other = t.alloc.filter((a) => a.target.kind !== "contract");
-  if (!other.length) return false;
-  const used = jobs.reduce((x, a) => x + a.share, 0),
-    mine = nextJobShare(t)!,
-    jobsLeft = want - mine,
-    otherTot = other.reduce((x, a) => x + a.share, 0);
-  for (const a of jobs) a.share = used > 0 ? (a.share / used) * jobsLeft : 0;
-  for (const a of other) a.share = otherTot > 0 ? (a.share / otherTot) * (1 - want) : (1 - want) / other.length;
-  t.alloc = [...jobs, ...other, { target, share: mine }];
-  return true;
 }
 /** Work left at 0% by older versions gets an equal share back. */
 export function repairAlloc(t: { alloc: { target: TargetRef; share: number }[] }): TargetRef[] {
@@ -1132,18 +1105,6 @@ export function releaseFrozen(s: GameState, p: Product): FeedMessage | "" {
   }
   return out.length ? feedMsg(" {{all}}.", { all: out.reduce((a, b) => feedMsg("{{a}}; {{b}}", { a, b })) }) : "";
 }
-/** [M118] Resuming development: the teams that dropped it pick it up again (if they still exist). */
-export function thawFrozen(s: GameState, p: Product): FeedMessage | "" {
-  const back: string[] = [];
-  for (const id of p.thawTeams ?? []) {
-    const t = s.teams.find((x) => x.id === id);
-    if (!t || t.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id)) continue;
-    addProductAlloc(t, { kind: "product", id: p.id });
-    back.push(t.name);
-  }
-  p.thawTeams = undefined;
-  return back.length ? feedMsg(" {{v0}} pick{{v1}} it up again.", { v0: back.join(", "), v1: back.length === 1 ? "s" : "" }) : "";
-}
 
 const isProj = (t: TargetRef) => t.kind === "product" || t.kind === "contract";
 /** [M119] Who in a team works on which of its projects, when it has more than 2: an assignment problem solved with
@@ -1269,90 +1230,6 @@ export function spreadThin(s: GameState, t: Team): string | null {
   if (n > 9 && prods >= 2) return tr("{{n}} people: past the 5–9 a team can coordinate. Split it by product.", { n });
   return null;
 }
-/** [M119] Split a team in two along its products: the new squad takes half the products (balanced by share) and the
- * people mostly assigned to them. */
-export function splitTeam(s: GameState, id: string): string {
-  const t = s.teams.find((x) => x.id === id);
-  if (!t) return "";
-  const proj = t.alloc.filter((a) => isProj(a.target) && targetValid(s, a.target)).sort((a, b) => b.share - a.share);
-  if (proj.length < 2 || t.members.length < 2) return tr("A team needs at least 2 projects and 2 people to split.");
-  // greedy balance (largest first into the lighter half)
-  const A: typeof proj = [],
-    B: typeof proj = [];
-  let wa = 0,
-    wb = 0;
-  for (const a of proj) {
-    if (wa <= wb) {
-      A.push(a);
-      wa += a.share;
-    } else {
-      B.push(a);
-      wb += a.share;
-    }
-  }
-  const bKeys = new Set(B.map((a) => targetKey(a.target)));
-  const map = t.assign?.map ?? {};
-  let movers = t.members.filter((m) => {
-    const ks = map[m];
-    if (!ks?.length) return false;
-    const inB = ks.filter((k) => bKeys.has(k)).length;
-    return inB * 2 > ks.length;
-  });
-  const keepers = () => t.members.filter((m) => !movers.includes(m));
-  if (!movers.length || !keepers().length) {
-    // no assignment yet: split people by count, founders stay
-    const pool = t.members.filter((m) => !s.people.find((p) => p.id === m)?.founder);
-    movers = pool.slice(0, Math.max(1, Math.round((t.members.length * wb) / (wa + wb))));
-    if (!keepers().length) movers = movers.slice(1);
-    if (!movers.length) return tr("Nobody can move: everyone would leave the team empty.");
-  }
-  const base = t.name.replace(/ squad \d+$/, ""),
-    k = s.teams.filter((x) => x.name.startsWith(base)).length + 1;
-  const nt: Team = {
-    id: uid(s, "tm"),
-    name: `${base} squad ${k}`,
-    color: COLORS[s.teams.length % COLORS.length],
-    members: movers,
-    duties: t.duties ? [...t.duties] : undefined,
-    alloc: B.map((a) => ({ ...a, share: a.share / (wb || 1) })),
-    mobileOnly: t.mobileOnly,
-    manual: t.manual,
-    scope: t.scope,
-    sub: t.sub,
-  } as Team;
-  t.members = keepers();
-  t.alloc = [...t.alloc.filter((a) => !isProj(a.target)), ...A.map((a) => ({ ...a, share: a.share / (wa || 1) }))];
-  t.assign = undefined;
-  s.teams.push(nt);
-  {
-    const og = orgOf(s, t);
-    if (og) {
-      og.teams.push(nt.id);
-      applyOrg(s, og);
-    }
-  } // [M120] same organization; it re-splits
-
-  feed(
-    s,
-    "good",
-    feedMsg("Team split into squads"),
-    feedMsg("{{name}} takes {{v1}} with {{length}} {{v3}}; {{v4}} keeps {{v5}}.", {
-      name: nt.name,
-      v1: B.map((a) => targetNameOf(s, a.target)).join(", "),
-      length: movers.length,
-      v3: movers.length === 1 ? feedMsg("person") : feedMsg("people"),
-      v4: t.name,
-      v5: A.map((a) => targetNameOf(s, a.target)).join(", "),
-    }),
-  );
-  return "";
-}
-const targetNameOf = (s: GameState, t: TargetRef) =>
-  t.kind === "product"
-    ? (s.products.find((p) => p.id === t.id)?.name ?? "?")
-    : t.kind === "contract"
-      ? `Client: ${s.contracts.find((c) => c.id === t.id)?.client ?? "?"}`
-      : t.kind;
 
 /** [M120] What leading a department practises: the department's own skills, at 60% of doing the work by hand
  * (deliberate practice, Ericsson et al. 1993: leaders practise judgement, not the craft itself). A CEO practises

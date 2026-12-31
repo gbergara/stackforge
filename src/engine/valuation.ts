@@ -9,7 +9,7 @@ import { tr } from "../i18n/core";
 //  - every property drifts on its own around the index: an AR(1) in logs, ρ 0.9 a month, σ 1.2% (≈3% stationary),
 //    the idiosyncratic part of repeat-sales indices (Case & Shiller 1987).
 import type { GameState, Office } from "./types";
-import { feed, fmt$, rng, year } from "./core";
+import { feed, fmt$ } from "./core";
 import { deptCap } from "./hr";
 import { label, propMonth } from "./property";
 import { mortRate } from "./life";
@@ -93,18 +93,6 @@ export function officeValue(s: GameState, o: Office & { idio?: number }): Val {
       why: tr("its own ups and downs around the city index (Case & Shiller 1987)"),
     });
   return { base, parts, value: round(parts.reduce((a, p) => a * p.f, base)) };
-}
-
-/** Monthly: each property's own drift moves (AR(1) in logs). */
-export function valuationMonth(s: GameState) {
-  const r = rng(s);
-  const step = (x: { idio?: number }) => {
-    x.idio = 0.9 * (x.idio ?? 0) + r.gauss(0, 0.012);
-  };
-  for (const o of s.offices) if (o.own) step(o as { idio?: number });
-  for (const p of s.props ?? []) step(p);
-  if (s.home.own) step(s.home);
-  void year;
 }
 
 /** [M99] Monthly tips: your accountant flags an office worth much more than you paid that nobody uses (or that's

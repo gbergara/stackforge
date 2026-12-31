@@ -1,5 +1,5 @@
-// [#321] Turns a normal game into an unusual but valid one, the same way for the same seed, so the comparison of both
-// engines (scripts/dzygarParity.ts) reaches rules an ordinary company rarely does.
+// [#321] Turns a normal game into an unusual but valid one, the same way for the same seed, so the fuzz test
+// (scripts/dzygarFuzz.ts) reaches rules an ordinary company rarely does.
 import type { GameState } from "../src/engine";
 import { AGENCIES } from "../src/engine/agents";
 import { dateOf } from "../src/engine/core";

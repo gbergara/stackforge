@@ -66,8 +66,6 @@ export function setLang(l: Lang) {
   if (typeof document !== "undefined") document.documentElement.lang = l;
 }
 export const lang = () => i18next.language as Lang;
-/** The raw locale file for a language, sent to the simulation worker with init/lang messages. */
-export const localeBundle = (l: Lang) => LOCALE_DATA[l];
 /** [#146] Show a text kept in English by the engine (a table's label or note) in the player's language; nothing stays nothing. */
 export const tx = <T extends string | null | undefined>(v: T): T => (v ? (figures(phrase(v)) as T) : v);
 /** [#365] Marks a text the game keeps in English, so it gets a translation; it's shown with tx(). */

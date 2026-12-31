@@ -1,17 +1,14 @@
 // [#355] Staff cuts: a plan with its real price. Who goes, what the law asks for, how much longer the money lasts, and
 // what it does to the people who stay. Nobody in the company can do this for you: the CFO proposes, you decide.
 import type { GameState, Person } from "./types";
-import { dateOf, expireDecisions, feed, fmt$ } from "./core";
+import { dateOf } from "./core";
 import { clamp } from "./models";
-import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
-import { employerSS, isContractor, spend, workCountry } from "./ledger";
+import { employerSS, isContractor, workCountry } from "./ledger";
 import { severance } from "./labour";
-import { cashPace, EASY_MONTHS, SAFE_MONTHS } from "./runway";
+import { cashPace, EASY_MONTHS } from "./runway";
 import { ceoOf, costCuts, isCLevel, seatHolder } from "./exec";
 import { keepValue } from "./leadership";
-import { dropRefs, localMarket, onProbation, quitHazard } from "./people";
-import { recordExit } from "./exits";
+import { onProbation, quitHazard } from "./people";
 import { hrRetention } from "./hr";
 import { EEA_FROM } from "./data/permits";
 
@@ -239,98 +236,3 @@ export const cutsOnTable = (s: GameState) => {
   const pace = cashPace(s);
   return !!s.company && pace.net < 0 && pace.months < EASY_MONTHS && layoffPool(s).length > 1;
 };
-
-// ── doing it ──
-export function announceLayoff(s: GameState, ids: string[], care = false): string {
-  if (s.layoffNotice) return tr("Job cuts are already announced.");
-  const plan = layoffPlan(s, ids, care);
-  if (!plan.people.length) return tr("Choose who goes first.");
-  if (s.cash < plan.cost) return tr("Severance would cost {{v0}}. Your business has {{v1}}.", { v0: fmt$(plan.cost), v1: fmt$(s.cash) });
-  s.jobs = []; // nobody hires and lets go at the same time
-  const list = plan.people.map((p) => p.id);
-  if (!plan.rule) return carryOut(s, list, care);
-  s.layoffNotice = { ids: list, care: care || undefined, day: s.day, due: s.day + plan.rule.days };
-  feed(
-    s,
-    "bad",
-    feedMsg("Job cuts announced: {{n}} people", { n: list.length }),
-    feedMsg("The law asks for {{days}} days of consultation first. Everyone is waiting to hear who goes, and morale falls meanwhile.", {
-      days: plan.rule.days,
-    }),
-  );
-  return tr("Announced. They leave in {{days}} days, unless you call it off.", { days: plan.rule.days });
-}
-export function cancelLayoff(s: GameState): string {
-  if (!s.layoffNotice) return "";
-  s.layoffNotice = undefined;
-  feed(s, "good", feedMsg("Job cuts called off"), feedMsg("Everyone keeps their job. It will take a while before they stop worrying."));
-  return tr("Called off.");
-}
-function carryOut(s: GameState, ids: string[], care: boolean): string {
-  const people = layoffPool(s).filter((p) => ids.includes(p.id)),
-    of = s.people.filter((p) => !p.founder).length;
-  s.layoffNotice = undefined;
-  if (!people.length) return "";
-  const prevCuts = layoffMorale(s);
-  const by: Record<string, number> = {},
-    mates = new Set<string>(),
-    cost = people.map((p) => leaveCost(s, p, care)), // before anyone leaves: the law looks at today's company
-    total = cost.reduce((a, x) => a + x, 0);
-  people.forEach((p, i) => {
-    for (const t of s.teams) if (t.members.includes(p.id)) for (const id of t.members) mates.add(id);
-    if (!isContractor(s, p)) by[workCountry(s, p)] = (by[workCountry(s, p)] ?? 0) + 1;
-    if (cost[i]) spend(s, "Salaries|Severance", cost[i], `Severance for ${p.name}`);
-    recordExit(s, p, "let go", { pay: p.salary / Math.max(1, localMarket(s, p)) });
-    s.exits!.at(-1)!.replaced = true; // the job is gone: nothing to replace
-  });
-  const gone = new Set(people);
-  s.people = s.people.filter((p) => !gone.has(p));
-  for (const p of people) dropRefs(s, p);
-  expireDecisions(s);
-  const hit = layoffHit(people.length / Math.max(1, of), care);
-  for (const p of s.people)
-    if (!p.founder) {
-      const mate = mates.has(p.id) ? 5 : 0;
-      p.morale = clamp(p.morale - hit * 0.6 - mate, 1, 100);
-      p.cut = (p.cut ?? prevCuts) - hit * 0.6 - mate;
-    }
-  (s.layoffs ??= []).push({ d: s.day, n: people.length, of, care: care || undefined, by });
-  if (s.layoffs.length > 12) s.layoffs.shift();
-  feed(
-    s,
-    "bad",
-    feedMsg("{{n}} people let go", { n: people.length }),
-    feedMsg("{{names}}. Severance: {{v0}}. The people who stay are shaken: expect slower work and some to leave for good.", {
-      names: people.map((p) => p.name).join(", "),
-      v0: fmt$(total),
-    }),
-  );
-  return tr("{{n}} people have left.", { n: people.length });
-}
-
-/** Daily: announced cuts take effect when the consultation ends; every quarter in trouble, the CFO brings the plan. */
-export function layoffTick(s: GameState) {
-  if (s.layoffNotice && s.day >= s.layoffNotice.due) carryOut(s, s.layoffNotice.ids, !!s.layoffNotice.care);
-  if (s.day % 30 !== 20 || s.layoffNotice || s.day - (s.layoffAsk ?? -999) < 90 || hiringFreeze(s)) return;
-  const by = cutsBy(s);
-  if (!by || !cutsOnTable(s) || cashPace(s).months >= SAFE_MONTHS) return;
-  const ids = suggestLayoff(s);
-  if (!ids.length) return;
-  s.layoffAsk = s.day;
-  const plan = layoffPlan(s, ids);
-  feed(
-    s,
-    "decision",
-    feedMsg("{{v0}}: we need to talk about staff cuts", { v0: by.name.split(" ")[0] }),
-    feedMsg(
-      "The money lasts {{now}} months. Letting {{n}} people go saves {{save}} a month and costs {{cost}} once. It would hit morale hard: about {{hit}} points for everyone who stays. More income or a funding round would avoid it. Nothing happens unless you decide it (Company → Leadership).",
-      { now: plan.now.toFixed(1), n: plan.people.length, save: fmt$(plan.saves), cost: fmt$(plan.cost), hit: plan.hit },
-    ),
-    [
-      ...(s.jobs.length
-        ? [{ label: feedMsg("Close the open posts first"), action: { t: "closeJobs", ids: s.jobs.map((j) => j.id) } as never }]
-        : []),
-      { label: feedMsg("Not now"), action: { t: "noop" } as never },
-    ],
-  );
-}

@@ -4640,29 +4640,6 @@ details.stmtmonth > summary > b {
     padding: 1px 5px;
   }
 }
-/* [#321] Experimental worker dashboard: a single full-width panel, not the three-column game shell. */
-.app.worker-pilot {
-  grid-template-columns: minmax(0, 1fr) !important;
-  grid-template-rows: auto minmax(0, 1fr);
-}
-.worker-pilot .main {
-  grid-column: 1;
-  width: 100%;
-}
-.worker-pilot .top {
-  grid-column: 1 / -1;
-  height: auto;
-  min-height: 60px;
-  padding-block: 8px;
-  flex-wrap: wrap;
-}
-.worker-pilot .topactions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-left: auto;
-}
 /* [#335] [#350] An outsourcing company's own screens. --arm is its brand colour. */
 .subworkspace {
   max-width: 1180px;

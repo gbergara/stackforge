@@ -12,7 +12,7 @@ const found = new Map(); // rule id → { help, impact, where: Set }
 const MAX = Number(new URLSearchParams(location.search).get("max") || 8), TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 f.onload = async () => {
   if (!f.contentWindow.__sf) await new Promise((ok) => f.contentWindow.addEventListener("sf", ok)); // the rules start first
-  if (f.contentWindow.__sf.rules() !== "Dzygar") throw new Error("Dzygar didn't start");
+  if (!f.contentWindow.__sf.rules()) throw new Error("Dzygar didn't start");
   const W = f.contentWindow, sf = W.__sf;
   await new Promise((ok, no) => { const sc = W.document.createElement("script"); sc.src = "../node_modules/axe-core/axe.min.js"; sc.onload = ok; sc.onerror = () => no(new Error("axe-core not found")); W.document.head.appendChild(sc); });
   // measure the settled page: a fade-in caught half-way is not what anyone reads (and reduced motion turns it off)

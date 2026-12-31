@@ -1,44 +1,29 @@
 import { hiringFreeze } from "./layoffs";
 import { canAfford } from "./runway";
 import { teamMsg } from "./teamNames";
-import { feedMsg, renderMessage, type FeedMessage, type FeedText } from "../i18n/messages";
-import { numLoc } from "./core";
-import { tr, kept } from "../i18n/core";
+import { feedMsg, type FeedMessage, type FeedText } from "../i18n/messages";
+import { tr } from "../i18n/core";
 import type { ProbationReview } from "./exits";
 import { craftOf } from "./people";
-import { orgOf, applyOrg, placeTeam } from "./orgs";
 import { opsNeedMsg } from "./reliability";
 import { logCareer } from "./people";
 import { deptCap, hrCov, recruitingAdvice } from "./hr";
 import { teamHeadroom } from "./budget";
-import { autoHirePlacement, hiringPrefs } from "./offices";
 import { clientPolicy, gigPayFor, teamFreeIn, teamMeetsBar } from "./contracts";
 // Leads, managers and directors run part of the company for you. Every month each lead looks at
 // what their team works on and asks for the people it lacks, with a reason; directors propose
 // new teams when a team gets too big to manage or mixes unrelated jobs.
 import type { Duty, GameState, JobPost, Person, Product, RoleId, Team } from "./types";
-import { covers, allProducts, sharesOf, supportQ, TICKETS_PER_DAY, addProductAlloc } from "./work";
-import { feed, fmt$, person, uid, year } from "./core";
+import { covers, allProducts, sharesOf, supportQ, TICKETS_PER_DAY } from "./work";
+import { feed, fmt$, person } from "./core";
 import { CATS } from "./data/categories";
-import { LV, TOP_MGR, marketPay, roleOf } from "./data/people";
+import { roleOf } from "./data/people";
 import { productMarket, ticketRate } from "./products";
 import { hireBlock, postJob, jobMarket } from "./hiring";
 import { localMarket } from "./people";
-import {
-  leadShare,
-  titleOf,
-  perfOf,
-  probationPerf,
-  promote,
-  refusePromo,
-  nextTitle,
-  retain,
-  depart,
-  eligible as eligibleFor,
-} from "./people";
+import { leadShare, perfOf, probationPerf } from "./people";
 import { vacationAnswer } from "./vacation";
 import { rng } from "./core";
-import { COLORS } from "./products";
 
 /** [M34] Graicunas (1933): relationships a manager handles with n direct reports. */
 export const graicunas = (n: number) => n * (Math.pow(2, n - 1) + n - 1);
@@ -379,20 +364,6 @@ export function rebalanceTeams(s: GameState) {
     }
   }
 }
-/** [M120] A lead's open "we need a X" request closes itself once posts or hires cover it. */
-export function closeCoveredAsks(s: GameState) {
-  const asks = teamAsks(s);
-  for (const f of s.feed) {
-    if (f.done || !f.choices?.length) continue;
-    const a = f.choices.find((c) => c.action.t === "approveHeadcount")?.action as { role: RoleId; team: string } | undefined;
-    if (!a || asks.some((x) => x.team.id === a.team && x.role === a.role)) continue;
-    f.done = true;
-    f.expired = true;
-    f.read = true;
-    f.textMsg = feedMsg("{{message}}\n\nNo longer needed: open posts or new hires cover it.", { message: f.textMsg ?? f.text });
-    f.text = renderMessage(f.textMsg);
-  }
-}
 /** [M120] A team's own lead (a manager in the team), if any. */
 export const teamLead = (s: GameState, t: Team) =>
   t.members
@@ -451,186 +422,6 @@ export function delegatedAsks(s: GameState): string[] {
     );
   return out;
 }
-export function leadershipTick(s: GameState) {
-  rehomeJobs(s);
-  if (s.day % 7 === 3) {
-    closeCoveredAsks(s);
-    delegatedAsks(s);
-  }
-  if (s.day % 30 !== 15) return;
-  rebalanceTeams(s);
-  for (const t of s.teams) {
-    const leads = t.members.map((id) => person(s, id)).filter((p): p is Person => !!p && !p.founder && leadShare(p) > 0);
-    const lead = leads.sort((a, b) => b.lead - a.lead)[0];
-    if (!lead || s.day - (lead.lastAsk ?? -99) < 45) continue;
-    const need = teamAsks(s).find((x) => x.team.id === t.id); // [M120] only what open posts don't already cover
-    if (need) {
-      lead.lastAsk = s.day;
-      if (delegatedHeadcount(s, lead, need.role, t.id, lead.lead > 60 ? 2 : 1)) continue;
-      const lvl = lead.lead > 60 ? 2 : 1; // better leaders know when to ask for seniority
-      feed(
-        s,
-        "decision",
-        feedMsg("{{name}} asks for a {{l}}", { name: lead.name, l: roleOf(need.role).l }),
-        feedMsg("{{v0}} of {{name}}: “We need a {{v2}} {{v3}}: {{why}}.” About {{v5}}/month.{{v6}}", {
-          v0: titleOf(lead),
-          name: teamMsg(t),
-          v2: LV[lvl].toLowerCase(),
-          v3: roleOf(need.role).l.toLowerCase(),
-          why: need.why,
-          v5: fmt$(marketPay(lvl, year(s))),
-          v6:
-            teamHeadroom(s, t.id) < marketPay(lvl, year(s)) * 1.25
-              ? feedMsg(" It doesn't fit {{name}}'s salary budget ({{v1}} a month left).", {
-                  name: teamMsg(t),
-                  v1: fmt$(Math.max(0, teamHeadroom(s, t.id))),
-                })
-              : "",
-        }),
-        [
-          { label: feedMsg("Approve: post the job"), action: { t: "approveHeadcount", role: need.role, team: t.id, lvl } },
-          { label: feedMsg("Not now"), action: { t: "noop" } },
-        ],
-      );
-    }
-    // directors: span of control and team shape
-    if (lead.level >= TOP_MGR - 1 || (lead.level >= 4 && lead.lead >= 65)) {
-      const n = t.members.length;
-      const gtm = t.members
-        .map((id) => person(s, id))
-        .filter((p): p is Person => !!p && ["sales", "marketing", "support"].includes(roleOf(p.role).d));
-      if (gtm.length >= 2 && gtm.length < n - 1) {
-        const d = roleOf(gtm[0].role).d,
-          nm = d === "support" ? "Customer Support" : d === "sales" ? "Sales" : "Growth";
-        const same = gtm.filter((p) => roleOf(p.role).d === d).map((p) => p.id);
-        if (same.length >= 2)
-          feed(
-            s,
-            "decision",
-            feedMsg("{{name}} suggests a {{nm}} team", { name: lead.name, nm }),
-            feedMsg("“{{length}} of our people do {{d}}, not engineering. A team of their own would focus them and cut our overhead.”", {
-              length: same.length,
-              d,
-            }),
-            [
-              {
-                label: feedMsg("Create {{nm}}", { nm }),
-                action: { t: "createTeamFor", name: nm, people: same, from: t.id, duty: d === "support" ? "support" : "growth" },
-              },
-              { label: feedMsg("Keep as is"), action: { t: "noop" } },
-            ],
-          );
-      } else if (n >= 8)
-        feed(
-          s,
-          "decision",
-          feedMsg("{{name}} wants to split {{v1}}", { name: lead.name, v1: teamMsg(t) }),
-          feedMsg("“With {{n}} people a lead juggles {{v1}} relationships (Graicunas). Two teams would move faster.”", {
-            n,
-            v1: graicunas(Math.min(n, 12)).toLocaleString(numLoc()),
-          }),
-          [
-            {
-              label: feedMsg("Split the team"),
-              action: { t: "createTeamFor", name: `${t.name} 2`, people: t.members.slice(Math.ceil(n / 2)), from: t.id },
-            },
-            { label: feedMsg("Keep as is"), action: { t: "noop" } },
-          ],
-        );
-    }
-  }
-}
-
-export function approveHeadcount(s: GameState, role: RoleId, team: string, lvl: number): string {
-  const why = hireBlock(s);
-  if (why) return why;
-  // [M120] posts or hires since the ask may already cover it: don't over-hire
-  if (!teamAsks(s).some((x) => x.team.id === team && x.role === role)) {
-    closeCoveredAsks(s);
-    return tr("Already covered: open {{l}} posts or new hires fill what {{v1}} asked for.", {
-      l: roleOf(role).l,
-      v1: s.teams.find((t) => t.id === team)?.name ?? tr("the team"),
-    });
-  }
-  // hire where most of the team sits (a branch team hires locally), unless country hiring preferences decide
-  const t = s.teams.find((x) => x.id === team),
-    prefs = hiringPrefs(s);
-  if (prefs.prefer.length || prefs.avoid.length) {
-    const place = autoHirePlacement(s, "hybrid");
-    return (
-      postJob(s, {
-        role,
-        lvl,
-        sal: jobMarket(s, { lvl, remote: place.remote, role, office: place.office, from: place.from }),
-        remote: place.remote,
-        from: place.from,
-        lang: "",
-        chan: "community",
-        team,
-        office: place.office,
-        auto: true,
-      }) || tr("Job posted: {{v0}} {{l}}.", { v0: LV[lvl], l: roleOf(role).l })
-    );
-  }
-  const seats = new Map<string, number>();
-  for (const id of t?.members ?? []) {
-    const p = s.people.find((x) => x.id === id);
-    if (p?.office && p.mode !== "remote") seats.set(p.office, (seats.get(p.office) ?? 0) + 1);
-  }
-  const office = [...seats.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? s.hq;
-  return (
-    postJob(s, {
-      role,
-      lvl,
-      sal: jobMarket(s, { lvl, remote: "hybrid", role, office }),
-      remote: "hybrid",
-      lang: "",
-      chan: "community",
-      team,
-      office,
-      auto: true,
-    }) || tr("Job posted: {{v0}} {{l}}.", { v0: LV[lvl], l: roleOf(role).l })
-  );
-}
-export function createTeamFor(s: GameState, name: string, people0: string[], from: string, duty?: Duty): string {
-  // [#139] a proposal names its people when it's made: whoever has left since doesn't join
-  const people = (people0 ?? []).filter((id) => s.people.some((p) => p.id === id));
-  if (!people.length) return tr("Everyone that team was for has left: no team created.");
-  const src = s.teams.find((t) => t.id === from);
-  const t: Team = {
-    id: uid(s, "tm"),
-    name,
-    color: COLORS[s.teams.length % COLORS.length],
-    members: [],
-    alloc: src ? src.alloc.filter((a) => a.target.kind === "product").map((a) => ({ ...a })) : [],
-    sub: src?.sub,
-  };
-  // [#148] only the product work is copied: rescale it so the split still adds up to 100%
-  const tot = t.alloc.reduce((a, x) => a + x.share, 0);
-  if (tot > 0) for (const x of t.alloc) x.share /= tot;
-  // [M120] a split does the same work as its source; a duty team does its duty
-  if (duty) {
-    t.duties = [duty];
-    if (duty === "clients") t.focus = "clients"; // [#219]
-  } else if (src) {
-    if (src.duties) t.duties = [...src.duties];
-    if (src.focus) t.focus = src.focus;
-    t.scope = src.scope;
-  }
-  for (const x of s.teams) x.members = x.members.filter((m) => !people.includes(m));
-  t.members = people.slice();
-  for (const id of people) {
-    const p = person(s, id);
-    if (p) p.teamDay = s.day;
-  }
-  s.teams.push(t);
-  const o = placeTeam(s, t, src);
-  return tr("{{name}} created with {{length}} people. {{v2}}", {
-    name,
-    length: people.length,
-    v2: o ? tr("It joins {{name}}, which shares out the work.", { name: o.name }) : tr("It works on the same products."),
-  });
-}
 
 /** Who decides for this person: the best lead on their team, or for a lead, a more senior manager. */
 export function managerOf(s: GameState, p: Person): Person | null {
@@ -675,33 +466,6 @@ export function delegatedVacation(s: GameState, p: Person): boolean {
   );
   return true;
 }
-export function delegatedPromotion(s: GameState, p: Person): boolean {
-  const m = s.delegate.promotions ? managerOf(s, p) : null;
-  if (!m) return false;
-  const pf = perfOf(s, p);
-  const title = nextTitle(p);
-  if ((pf?.pct ?? 0.55) + judgment(s, m) > 0.5) {
-    promote(s, p.id);
-    feed(
-      s,
-      "",
-      feedMsg("{{f}} promoted {{n}}", { f: m.name.split(" ")[0], n: p.name.split(" ")[0] }),
-      feedMsg("To {{title}}{{v1}}.", {
-        title,
-        v1: pf ? feedMsg(", output in the top {{v0}}% of peers", { v0: Math.max(1, Math.round((1 - pf.pct) * 100)) }) : "",
-      }),
-    );
-  } else {
-    refusePromo(s, p.id);
-    feed(
-      s,
-      "",
-      feedMsg("{{v0}} turned down {{v1}}'s promotion", { v0: m.name.split(" ")[0], v1: p.name.split(" ")[0] }),
-      feedMsg("“Not yet: their output is below the team's.” They'll ask again in 120 days."),
-    );
-  }
-  return true;
-}
 /** [M120] Who answers resignations and outside offers when you delegate them: the person's manager, else the People lead. */
 export function retentionDecider(s: GameState, p: Person): Person | null {
   if (!s.delegate.retention || p.founder) return null;
@@ -713,53 +477,6 @@ export function retentionDecider(s: GameState, p: Person): Person | null {
 export function keepValue(s: GameState, p: Person): number {
   const pct = perfOf(s, p)?.pct ?? 0.5;
   return p.salary * 12 * 0.21 * (pct >= 0.8 ? 2 : pct >= 0.5 ? 1.2 : pct < 0.25 ? 0.3 : 0.8);
-}
-/** [M120] A resignation, delegated: promote if they earned it; else counter-offer +15% when the expected saving
- * P(stay)·(replacement cost − a year of the raise) is positive; else accept it. Judgment noise as for promotions. */
-export function delegatedNotice(s: GameState, p: Person, pStay: number): boolean {
-  const m = retentionDecider(s, p);
-  if (!m) return false;
-  const pf = perfOf(s, p),
-    f = m.name.split(" ")[0],
-    n = p.name.split(" ")[0],
-    keep = keepValue(s, p),
-    j = judgment(s, m) * keep;
-  if (eligibleFor(p) && (pf?.pct ?? 0.5) + judgment(s, m) > 0.5) {
-    promote(s, p.id);
-    feed(
-      s,
-      "",
-      feedMsg("{{f}} kept {{n}} with a promotion", { f, n }),
-      feedMsg("{{n}} had handed in their notice; {{f}} promoted them to {{v2}} instead. Delegated: resignations and offers.", {
-        n,
-        f,
-        v2: titleOf(p),
-      }),
-    );
-    return true;
-  }
-  const ev = pStay * (keep - p.salary * 0.15 * 12) + j;
-  if (ev > 0) {
-    const r = retain(s, p.id, 15);
-    feed(
-      s,
-      p.notice == null ? "good" : "bad", // they took back their notice
-      feedMsg("{{f}} made {{n}} a counter-offer", { f, n }),
-      feedMsg("{{r}} Worth trying: replacing them costs about {{v1}}. Delegated: resignations and offers.", { r, v1: fmt$(keep) }),
-    );
-    return true;
-  }
-  const r = depart(s, p.id, "resigned");
-  feed(
-    s,
-    "",
-    feedMsg("{{f}} accepted {{n}}'s resignation", { f, n }),
-    feedMsg(
-      "{{r}} A counter-offer wasn't worth it: replacing them costs about {{v1}}, the raise more. Delegated: resignations and offers.",
-      { r, v1: fmt$(keep) },
-    ),
-  );
-  return true;
 }
 /** [M120] An outside offer, delegated: match, meet halfway or let go, whichever has the best expected value
  * P(stay | counter)·(replacement cost − a year of the raise). */
@@ -873,22 +590,6 @@ export function delegatedProbation(s: GameState, p: Person, letGo: () => string)
     );
   return true;
 }
-/** Headcount: auto-approve when six months of runway survive the extra salary. */
-export function delegatedHeadcount(s: GameState, lead: Person, role: RoleId, team: string, lvl: number): boolean {
-  if (!s.delegate.headcount) return false;
-  // [M93] leads stay inside their team's salary budget
-  const ok = !hiringFreeze(s) && canAfford(s, marketPay(lvl, year(s))) && teamHeadroom(s, team) >= marketPay(lvl, year(s)) * 1.25;
-  if (ok) {
-    const m = approveHeadcount(s, role, team, lvl);
-    feed(
-      s,
-      "",
-      feedMsg("{{v0}} opened a {{l}} position", { v0: lead.name.split(" ")[0], l: roleOf(role).l }),
-      feedMsg("{{message}} Within the budget you delegated.", { message: m }),
-    );
-  }
-  return ok;
-}
 
 /** [M118] The team a new hire for this role should join: one whose duties fit the role (support → support duty,
  * marketer/sales → growth, ops → ops, security → security, SRE → SRE, finance, people, legal; engineers, QA,
@@ -989,51 +690,6 @@ export function newTeamNeed(
   }
   return null;
 }
-/** [M118] Create a team with these duties (and a product to work on). */
-export function newDutyTeam(s: GameState, name: string, duties: Duty[], pid?: string): string {
-  const t: Team = {
-    id: uid(s, "tm"),
-    name,
-    color: COLORS[s.teams.length % COLORS.length],
-    members: [],
-    alloc: pid ? [{ target: { kind: "product", id: pid }, share: 1 }] : [],
-    duties,
-  } as Team;
-  if (duties.includes("clients")) t.focus = "clients";
-  else if (!duties.includes("build")) t.scope = "all";
-  s.teams.push(t);
-  const og = (s.orgs ?? []).find((o) => duties.includes(o.duty));
-  if (og) {
-    og.teams.push(t.id);
-    applyOrg(s, og);
-  } // [M120]
-  const moved = rehomeJobs(s);
-  feed(
-    s,
-    "",
-    feedMsg("New team: {{name}}", { name: teamMsg({ name }) }),
-    feedMsg("It's empty: new hires for its work go there, or move people in (Team → Teams).{{v0}}", {
-      v0: moved ? feedMsg(" {{moved}} open position{{v1}} moved to it.", { moved, v1: moved === 1 ? "" : "s" }) : "",
-    }),
-  );
-  return "";
-}
-
-/** [M118] A team hiring for a product works on it: add the product to its work split (unless it covers all products). */
-export function ensureWorksOn(s: GameState, teamId: string, pid?: string) {
-  const t = s.teams.find((x) => x.id === teamId),
-    p = s.products.find((x) => x.id === pid);
-  if (
-    !t ||
-    !p ||
-    allProducts(t) ||
-    orgOf(s, t) ||
-    t.focus === "clients" ||
-    t.alloc.some((a) => a.target.kind === "product" && a.target.id === pid)
-  )
-    return;
-  addProductAlloc(t, { kind: "product", id: p.id }, kept("hiring for it"));
-}
 /** [M118] Open positions sitting in a team that doesn't do that kind of work move to one that does (your choices
  * that fit are kept). Returns how many moved. */
 export function rehomeJobs(s: GameState): number {
@@ -1070,15 +726,6 @@ export function duplicateJobs(s: GameState): string[] {
   }
   for (const j of s.jobs) if (best.get(key(j)) !== j) out.push(j.id);
   return out;
-}
-export function closeDuplicateJobs(s: GameState): string {
-  const ids = new Set(duplicateJobs(s));
-  if (!ids.size) return tr("No duplicate posts.");
-  s.jobs = s.jobs.filter((j) => !ids.has(j.id));
-  return tr("Closed {{size}} duplicate post{{v1}}; kept the one with the most applicants for each role and team.", {
-    size: ids.size,
-    v1: ids.size === 1 ? "" : "s",
-  });
 }
 
 /** [M120] The company's needs, once each: a product's need is shared by every team on it (the most urgent asker

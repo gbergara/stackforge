@@ -1,12 +1,10 @@
 // [#96] Rules for foreigners buying a home: shown on Countries, enforced when you buy.
-import { act } from "../testPlay";
+import { act, lookHomes, permitTick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
 
-import { lookHomes } from "../engine/homes";
-import { permitTick } from "../engine/permitTick";
 import { buyCheck } from "../engine/buyRules";
 import { BuyThere } from "./screens/Countries";
 

@@ -1,4 +1,4 @@
-import { feedMsg, renderMessage, type FeedMessage } from "../i18n/messages";
+import { feedMsg, type FeedMessage } from "../i18n/messages";
 import { tr, kept } from "../i18n/core";
 // [M123] Employing people legally, country by country.
 //  - You can employ people yourself only where you have a legal entity: your company's own country (the headquarters)
@@ -14,10 +14,10 @@ import { tr, kept } from "../i18n/core";
 //  - EOR providers are invented, modelled on how the industry grew: payroll-partner networks in the 1990s and 2000s,
 //    global platforms from the 2010s, and a 2019–2021 boom with cheaper entrants (Staffing Industry Analysts EOR reports).
 import type { GameState, Person } from "./types";
-import { dateStr, feed, fmt$, firstName, rng, year } from "./core";
+import { fmt$, year } from "./core";
 import { at, countryOf, ssRate } from "./data/countries";
 import { CNAME, POOL } from "./data/people";
-import { CITIES, citiesIn, cityById } from "./data/offices";
+import { CITIES, citiesIn } from "./data/offices";
 import { baseEntities, engOf, hasEntity, hqCountry, spend, workCountry } from "./ledger";
 import { managerOf } from "./leadership";
 import { deptCap } from "./hr";
@@ -31,8 +31,6 @@ export const ENG_L: Record<Eng, string> = {
   freelance: "Freelancer",
   eor: "Through an EOR",
 };
-/** in the middle of a sentence: "through an EOR" */
-const engLower = (e: Eng) => ENG_L[e][0].toLowerCase() + ENG_L[e].slice(1);
 /** [#146] The labels above, for the language files (shown through tx()). */
 export const engLabels = () => [tr("Employee"), tr("Contractor"), tr("Freelancer"), tr("Through an EOR"), tr("EOR")];
 
@@ -390,18 +388,6 @@ export function exposureOf(s: GameState, p: Person) {
     months = Math.min(48, Math.max(1, (s.day - p.hired) / 30.4));
   return Math.round(p.salary * ssRate(cc, year(s)) * months * (1.3 - 0.25 * legalCov(s))); // counsel negotiates the fine down
 }
-
-// ---------- actions ----------
-export function openEntity(s: GameState, cc: string): string {
-  if (!s.company) return tr("Register your company first.");
-  if (!hasCities(cc)) return "";
-  s.entities ??= baseEntities(s).map((e) => ({ ...e }));
-  if (s.entities.some((e) => e.cc === cc)) return tr("You already have an entity in {{v0}}.", { v0: CNAME[cc] ?? cc });
-  const cost = entitySetupCost(cc, s);
-  if (s.cash < cost) return tr("Setting up in {{v0}} costs {{v1}}.", { v0: CNAME[cc] ?? cc, v1: fmt$(cost) });
-  if (SANCTIONED(cc, year(s))) return tr("Sanctions: you can't set up a company in {{v0}}.", { v0: CNAME[cc] ?? cc });
-  return renderMessage(registerEntity(s, cc, cost));
-}
 const hasCities = (cc: string) => CITIES.some((c) => c.cc === cc);
 const canOpen = (s: GameState, cc: string) => hasCities(cc) && !SANCTIONED(cc, year(s));
 /** pays for the paperwork and starts it */
@@ -415,19 +401,6 @@ function registerEntity(s: GameState, cc: string, cost: number): FeedMessage {
     v2: fmt$(entityMonthly(cc)),
   });
 }
-export function closeEntity(s: GameState, cc: string): string {
-  s.entities ??= baseEntities(s).map((e) => ({ ...e }));
-  const e = s.entities.find((x) => x.cc === cc);
-  if (!e || e.kind === "hq") return "";
-  const staff = s.people.filter((p) => !p.founder && engOf(s, p) === "employee" && workCountry(s, p) === cc).length;
-  if (staff)
-    return tr("{{staff}} {{v1}} employed there: move them first.", { staff, v1: staff === 1 ? tr("person is") : tr("people are") });
-  if (s.offices.some((o) => cityById(o.city)?.cc === cc)) return tr("You still have an office there.");
-  const cost = Math.round(entitySetupCost(cc, s) * 0.6);
-  spend(s, "Admin|Entity set-up", cost, `Winding up the ${CNAME[cc] ?? cc} subsidiary`);
-  s.entities = s.entities.filter((x) => x !== e);
-  return tr("{{v0}} subsidiary wound up ({{v1}}).", { v0: CNAME[cc] ?? cc, v1: fmt$(cost) });
-}
 /** Make sure there's an entity in a country you're opening an office in (registered on the spot, if you can afford it). */
 export function ensureEntity(s: GameState, cc: string): FeedMessage | null {
   if (!s.company || hasEntity(s, cc, false)) return null;
@@ -437,110 +410,6 @@ export function ensureEntity(s: GameState, cc: string): FeedMessage | null {
   if (!canOpen(s, cc)) return null;
   const cost = entitySetupCost(cc, s);
   return s.cash < cost ? null : registerEntity(s, cc, cost);
-}
-export function eorPlan(s: GameState, id: string, plan: "monthly" | "annual" | "close"): string {
-  const pv = providerById(id);
-  if (!pv || pv.from > year(s)) return "";
-  s.eorAcc ??= {};
-  if (plan === "close") {
-    if (eorHeads(s, id))
-      return eorHeads(s, id) === 1
-        ? tr("One person is employed through {{name}}.", { name: pv.name })
-        : tr("{{v0}} people are employed through {{name}}.", { v0: eorHeads(s, id), name: pv.name });
-    delete s.eorAcc[id];
-    return tr("{{name}} account closed.", { name: pv.name });
-  }
-  const seats = Math.max(3, eorHeads(s, id));
-  s.eorAcc[id] = {
-    since: s.eorAcc[id]?.since ?? s.day,
-    plan,
-    seats: plan === "annual" ? seats : undefined,
-    until: plan === "annual" ? s.day + 365 : undefined,
-  };
-  return plan === "annual"
-    ? tr("{{name}}: annual plan for {{seats}} seats at {{v2}} each a month (−15%), for a year.", {
-        name: pv.name,
-        seats,
-        v2: fmt$(feeOf(s, pv, seats)),
-      })
-    : tr("{{name}}: pay as you go, {{v1}} a person a month.", { name: pv.name, v1: fmt$(feeOf(s, pv)) });
-}
-/** Change how someone is engaged (a new contract). */
-export function setEng(s: GameState, pid: string, eng: Eng, provider?: string): string {
-  const p = s.people.find((x) => x.id === pid);
-  if (!p || p.founder) return "";
-  const cc = p.mode === "remote" ? p.cc : workCountry(s, { office: p.office });
-  const was = engOf(s, p);
-  if (eng === "employee" && !hasEntity(s, cc))
-    return tr("You need an entity in {{v0}} to employ {{v1}} directly.", { v0: CNAME[cc] ?? cc, v1: firstName(p) });
-  if (eng === "eor") {
-    const pv =
-      providerById(provider) ??
-      providersNow(s)
-        .filter((x) => covers(s, x, cc))
-        .sort((a, b) => feeOf(s, a) - feeOf(s, b))[0];
-    if (!pv || !covers(s, pv, cc)) return tr("No provider covers {{v0}}.", { v0: CNAME[cc] ?? cc });
-    s.eorAcc ??= {};
-    s.eorAcc[pv.id] ??= { since: s.day, plan: "monthly" };
-    p.eor = pv.id;
-  } else p.eor = undefined;
-  // B2B rates include their own social security: moving to a payroll contract converts it back (and the reverse)
-  const y = year(s);
-  if (["contractor", "freelance"].includes(was) && (eng === "employee" || eng === "eor"))
-    p.salary = Math.round(p.salary / b2bPremium(cc, y, was as Eng) / 50) * 50;
-  if ((was === "employee" || was === "eor") && (eng === "contractor" || eng === "freelance"))
-    p.salary = Math.round((p.salary * b2bPremium(cc, y, eng)) / 50) * 50;
-  p.eng = eng;
-  p.until = eng === "freelance" ? s.day + 182 : undefined;
-  if (eng !== "contractor" && eng !== "freelance") p.cman = undefined;
-  return tr("{{v0}}: now {{v1}}{{v2}}, {{v3}} a month.", {
-    v0: firstName(p),
-    v1: engLower(eng),
-    v2: eng === "eor" ? ` (${providerById(p.eor)!.name})` : "",
-    v3: fmt$(p.salary),
-  });
-}
-export function setCman(s: GameState, pid: string, provider?: string): string {
-  const p = s.people.find((x) => x.id === pid),
-    pv = providerById(provider);
-  if (!p) return "";
-  if (provider && (!pv?.cm || pv.from > year(s))) return "";
-  p.cman = pv?.id;
-  return pv
-    ? tr("{{v0}}'s contract now runs through {{name}} ({{v2}}/month): compliant paperwork, lower risk.", {
-        v0: firstName(p),
-        name: pv.name,
-        v2: fmt$(pv.cm),
-      })
-    : tr("{{v0}}: back to your own contract.", { v0: firstName(p) });
-}
-export function renewFreelance(s: GameState, pid: string): string {
-  const p = s.people.find((x) => x.id === pid);
-  if (!p || engOf(s, p) !== "freelance") return "";
-  p.until = Math.max(p.until ?? s.day, s.day) + 182;
-  return tr("{{v0}}'s contract renewed for six months.", { v0: firstName(p) });
-}
-
-/** [#221] Daily: a freelance contract that ends in a month, and again in a week, asks you in the mail: renew or let it end. */
-export function freelanceNotices(s: GameState) {
-  for (const p of s.people) {
-    if (p.founder || p.until == null || engOf(s, p) !== "freelance") continue;
-    if (s.delegate.employment && hrCan(s)) continue; // HR renews them
-    if (p.until - s.day !== 30 && p.until - s.day !== 7) continue;
-    feed(
-      s,
-      "decision",
-      feedMsg("{{v0}}'s contract ends in {{v1}} days", { v0: firstName(p), v1: p.until - s.day }),
-      feedMsg("{{name}}'s freelance contract ends on {{date}}. Renew it for six months, or let it end and they leave.", {
-        name: p.name,
-        date: dateStr(s, p.until),
-      }),
-      [
-        { label: feedMsg("Renew for six months"), action: { t: "renewFreelance", id: p.id } },
-        { label: feedMsg("Let it end"), action: { t: "noop" } },
-      ],
-    );
-  }
 }
 
 /** [M124] Legal coverage, 0–1: about one in-house lawyer per 150 staff (ACC benchmarks: ≈0.5–1 per 100 at tech firms).
@@ -560,167 +429,6 @@ export function legalActivity(s: GameState) {
   const b2b = s.people.filter((p) => isB2B(s, p)).length,
     pend = (s.entities ?? []).filter((e) => e.ready > s.day).length;
   return { kind: "legal", pending: pend, contractors: b2b } as const;
-}
-
-// ---------- monthly ----------
-/** On the 1st: annual plans renew, inspections, payroll hiccups at weaker providers, freelance contracts ending, and HR's own fixes. */
-export function employmentMonth(s: GameState, leave: (p: Person, why: string) => void) {
-  const r = rng(s),
-    y = year(s);
-  for (const [id, acc] of Object.entries(s.eorAcc ?? {}))
-    if (acc.plan === "annual" && acc.until != null && s.day >= acc.until) {
-      acc.until = s.day + 365;
-      acc.seats = Math.max(3, eorHeads(s, id));
-    }
-  // a move (office closed, relocation, merger) can leave an employee working where you have no entity: put it right
-  if (s.entities)
-    for (const p of s.people) {
-      if (p.founder || engOf(s, p) !== "employee") continue;
-      const cc = workCountry(s, p);
-      if (hasEntity(s, cc, false)) continue;
-      const reg = ensureEntity(s, cc);
-      if (reg) {
-        feed(
-          s,
-          "",
-          feedMsg("Registered a {{v0}} subsidiary", { v0: CNAME[cc] ?? cc }),
-          feedMsg("{{name}} works there now and needs a local employer. {{reg}}", { name: p.name, reg }),
-        );
-        continue;
-      }
-      const pv = providersNow(s)
-        .filter((x) => covers(s, x, cc))
-        .sort((a, b) => feeOf(s, a) - feeOf(s, b))[0];
-      if (pv) {
-        p.eng = "eor";
-        p.eor = pv.id;
-        s.eorAcc ??= {};
-        s.eorAcc[pv.id] ??= { since: s.day, plan: "monthly" };
-      } else p.eng = "contractor";
-      feed(
-        s,
-        "bad",
-        feedMsg("{{name}} now works in {{v1}}, where you have no entity", { name: p.name, v1: CNAME[cc] ?? cc }),
-        pv
-          ? feedMsg("Employed through {{name}} from now on ({{v1}} a month). Register a subsidiary there to employ them directly.", {
-              name: pv.name,
-              v1: fmt$(feeOf(s, pv)),
-            })
-          : feedMsg("Moved to a contractor agreement: no EOR provider covers that country yet."),
-      );
-    }
-  for (const p of [...s.people]) {
-    if (p.founder) continue;
-    const e = engOf(s, p);
-    if (e === "eor") {
-      const pv = providerById(p.eor);
-      if (pv && !r.chance(Math.pow(pv.q, 1 / 3))) {
-        p.morale = Math.max(1, p.morale - 6);
-        feed(
-          s,
-          "bad",
-          feedMsg("{{name}} got {{v1}}'s pay wrong", { name: pv.name, v1: firstName(p) }),
-          feedMsg("A payroll mistake: {{v0}} was paid late or short this month. {{name}} is fixing it, but it hurt (morale −6).", {
-            v0: firstName(p),
-            name: pv.name,
-          }),
-        );
-      }
-    }
-    if (e === "contractor" || e === "freelance") {
-      if (r.chance(riskOf(s, p) / 12)) {
-        const cost = exposureOf(s, p),
-          cc = workCountry(s, p);
-        spend(s, "Taxes|Labour inspection", cost, `Disguised employment: ${p.name}`);
-        const to: Eng | null = hasEntity(s, cc) ? "employee" : providersNow(s).some((x) => covers(s, x, cc)) ? "eor" : null;
-        if (to) setEng(s, p.id, to);
-        feed(
-          s,
-          "bad",
-          feedMsg("Labour inspection: {{v0}} was a disguised employee", { v0: firstName(p) }),
-          feedMsg(
-            "{{v0}}'s inspectors ruled that {{name}} works for you like an employee. You pay {{v2}}: back social security and a fine. {{v3}}",
-            {
-              v0: CNAME[cc] ?? cc,
-              name: p.name,
-              v2: fmt$(cost),
-              v3: to
-                ? feedMsg("They're now {{v0}}.", { v0: engLower(to) })
-                : feedMsg("With no way to employ them there, the contract ends."),
-            },
-          ),
-        );
-        if (!to) leave(p, "contract ended");
-        continue;
-      }
-    }
-    if (e === "freelance" && p.until != null) {
-      if (s.delegate.employment && hrCan(s) && p.until - s.day < 31) {
-        p.until += 182;
-        continue;
-      }
-      if (s.day >= p.until) {
-        feed(
-          s,
-          "",
-          feedMsg("{{v0}}'s freelance contract ended", { v0: firstName(p) }),
-          feedMsg("{{name}} has moved on. Renew contracts before they end (Company → Employment).", { name: p.name }),
-        );
-        leave(p, "contract ended");
-      }
-    }
-  }
-  // HR runs it: risky contractors get a proper contract; EOR staff move to your own entity once you have one
-  if (s.delegate.employment && hrCan(s)) {
-    const fixed: FeedMessage[] = [];
-    for (const p of s.people) {
-      if (p.founder) continue;
-      const e = engOf(s, p),
-        cc = p.mode === "remote" ? p.cc : workCountry(s, { office: p.office });
-      if (e === "contractor" && riskOf(s, p) >= 0.08) {
-        const to: Eng | null = hasEntity(s, cc) ? "employee" : providersNow(s).some((x) => covers(s, x, cc)) ? "eor" : null;
-        if (to) {
-          setEng(s, p.id, to);
-          fixed.push(feedMsg("{{name}} → {{to}}", { name: firstName(p), to: engLower(to) }));
-        }
-      } else if (e === "eor" && hasEntity(s, cc)) {
-        setEng(s, p.id, "employee");
-        fixed.push(feedMsg("{{name}} → your {{cc}} entity", { name: firstName(p), cc: CNAME[cc] ?? cc }));
-      }
-    }
-    // an annual plan pays off from 3 heads at one provider
-    for (const pv of PROVIDERS) {
-      const n = eorHeads(s, pv.id);
-      if (n >= 3 && s.eorAcc?.[pv.id]?.plan === "monthly") {
-        eorPlan(s, pv.id, "annual");
-        fixed.push(feedMsg("{{name}}: annual plan", { name: pv.name }));
-      }
-    }
-    // [M124] Legal registers a subsidiary where EOR fees clearly outweigh running your own company
-    if (legalCov(s) > 0)
-      for (const cc of [...new Set(s.people.filter((p) => engOf(s, p) === "eor").map((p) => p.cc))]) {
-        const ppl = s.people.filter((p) => engOf(s, p) === "eor" && p.cc === cc),
-          fees = ppl.reduce((a, p) => a + feeOf(s, providerById(p.eor)!), 0);
-        if (
-          canOpen(s, cc) &&
-          ppl.length >= 4 &&
-          fees > 1.5 * entityMonthly(cc) &&
-          s.cash > 3 * entitySetupCost(cc, s) &&
-          !hasEntity(s, cc, false)
-        ) {
-          openEntity(s, cc);
-          fixed.push(feedMsg("a {{cc}} subsidiary for {{n}} people", { cc: CNAME[cc] ?? cc, n: ppl.length }));
-        }
-      }
-    if (fixed.length)
-      feed(
-        s,
-        "",
-        feedMsg("{{v0}} sorted out employment contracts", { v0: legalCov(s) > 0 ? feedMsg("Legal") : feedMsg("HR") }),
-        feedMsg("{{list}}.", { list: fixed.reduce((a, b) => feedMsg("{{a}}; {{b}}", { a, b })) }),
-      );
-  }
-  void y;
 }
 
 /** Contractors at real risk, for alerts. */

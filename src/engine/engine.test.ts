@@ -1,4 +1,4 @@
-import { act, tick } from "../testPlay";
+import { act, tick, contractsTick, stallMonth, startMigration, receivablesTick } from "../testPlay";
 import { myBank } from "./banks";
 import { allocateDay } from "./work";
 import { registerNow } from "./incorporation";
@@ -9,11 +9,10 @@ const newGame = (seed?: number, city?: string, name?: string, y?: number) => vet
 import { hungarian, hungarianSlots, annuity, bisect } from "./models";
 import { makePerson } from "./hiring";
 import { createProduct, launch } from "./products";
-import { contractsTick, makeOffer } from "./contracts";
+import { makeOffer } from "./contracts";
 import { windUp } from "./insolvency";
 import { breachCost } from "./privacy";
-import { stallMonth, startMigration } from "./migration";
-import { receivablesTick } from "./contracts";
+
 import { roleOf } from "./data/people";
 import type { RoleId } from "./types";
 /** These tests are written for a 1998 start: their day offsets count from it. The 1996 start has its own test. */
@@ -356,7 +355,10 @@ describe("bot findings, seed 5", () => {
   it("[#174, #178] a client's paid total is the cash received: an invoice counts when paid, never when written off", () => {
     const s = newGame98(11);
     company(s);
-    s.clients.Acme = { gigs: 1, paid: 1000, days: 5, onTime: 1, late: 0, latePay: 0, sat: 80 } as never;
+    s.clients.Acme = {
+      ...{ name: "Acme", type: "corp", big: false, since: 0, last: 0, lastOffer: 0, asked: 0, courted: 0 },
+      ...{ gigs: 1, paid: 1000, days: 5, onTime: 1, late: 0, latePay: 0, sat: 80 },
+    };
     s.receivables.push({ id: "i1", client: "Acme", title: "Site", amt: 400, issued: 0, due: 10, pays: 9999, bad: true, note: "" });
     s.receivables.push({ id: "i2", client: "Acme", title: "App", amt: 250, issued: 0, due: 150, pays: 190, bad: false, note: "" });
     s.day = 180;

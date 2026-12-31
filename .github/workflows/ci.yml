@@ -61,8 +61,8 @@ jobs:
           npx vite-node scripts/monkey.ts 1,2,3 4 | tee monkey.log
           # clean = the line right after "ISSUES:" is "cash mismatches: 0"
           grep -A1 '^ISSUES:' monkey.log | tail -1 | grep -qx 'cash mismatches: 0' || { echo "::error::the bot found issues or cash mismatches"; exit 1; }
-      # [#321] every action and day of a bot's games in both engines: the same answers and the same game
-      - name: The rules on Dzygar play the same game as in TypeScript
-        run: STRICT=1 DZYGAR=1 npx vite-node scripts/monkey.ts 4,5 4
+      # [#400] every action, and days after it, on companies in unusual states: no crash, no broken number or save, every text translated
+      - name: The rules hold on unusual companies
+        run: npm run fuzz:rules -- 3 12,60
       - name: e2e (bot play + UI sweep)
         run: npm run e2e

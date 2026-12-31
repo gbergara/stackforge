@@ -1,6 +1,5 @@
-import { ownPct, daysBetween } from "./core";
+import { daysBetween } from "./core";
 import { feedMsg } from "../i18n/messages";
-import { numLoc } from "./core";
 import { tr, kept } from "../i18n/core";
 // [M134] Stock markets: four exchanges and their indices, your listed shares after the IPO, quarterly results,
 // and investing your own savings in index funds.
@@ -19,10 +18,9 @@ import { tr, kept } from "../i18n/core";
 //    on the gain; buybacks and new share issues change everyone's stake in proportion.
 import type { GameState } from "./types";
 import { dateOf, feed, fmt$, year } from "./core";
-import { financing, mrr, preTax } from "./ledger";
+import { mrr, preTax } from "./ledger";
 import { multiple } from "./funding";
 import { boardAtListing } from "./board";
-import { clamp } from "./models";
 import { personal } from "./life";
 
 export type ExId = "nasdaq" | "ibex" | "dax" | "ftse" | "cac";
@@ -254,39 +252,12 @@ export const EXCHANGES: Exchange[] = [
 export const exById = (id: string) => EXCHANGES.find((e) => e.id === id) ?? EXCHANGES[0];
 const LAST_KNOWN = 2024,
   LONG_RUN = 0.07;
-/** Yearly volatility by era (VIX / VSTOXX averages): calm ≈18%, the dot-com bust and 2008 ≈40%. */
-const VOL: Record<number, number> = {
-  1998: 0.25,
-  1999: 0.3,
-  2000: 0.45,
-  2001: 0.4,
-  2002: 0.4,
-  2008: 0.45,
-  2009: 0.35,
-  2011: 0.28,
-  2020: 0.35,
-  2022: 0.3,
-};
-const vol = (y: number, id: ExId) => (VOL[y] ?? 0.18) * (id === "nasdaq" ? 1.25 : 1);
 /** Where the index is aimed for the end of year y: the real close, or the long-run drift after the last known year. */
 export function closeAt(e: Exchange, y: number): number {
   if (e.close[y]) return e.close[y];
   if (y < 1995) return e.close[1995];
   return e.close[LAST_KNOWN] * Math.exp(LONG_RUN * (y - LAST_KNOWN));
 }
-/** Deterministic standard normal from (seed, key, day): FNV-1a hash → two uniforms → Box–Muller. */
-function hnorm(seed: number, key: string, day: number) {
-  let h = 2166136261 ^ seed;
-  for (const c of key + ":" + day) {
-    h ^= c.charCodeAt(0);
-    h = Math.imul(h, 16777619);
-  }
-  const u1 = (((h >>> 0) % 1e6) + 0.5) / 1e6;
-  h = Math.imul(h ^ (h >>> 15), 2246822519);
-  const u2 = (((h >>> 0) % 1e6) + 0.5) / 1e6;
-  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-}
-const yearEndDay = (s: GameState, y: number) => daysBetween(new Date(s.start), new Date(y, 11, 31));
 
 export interface StockState {
   ex: ExId;
@@ -327,34 +298,6 @@ export function ensureMarket(s: GameState): MarketState {
   }
   return (s.mkt ??= { lvl, hist, day: s.day });
 }
-/** One trading day: every index takes a bridge step toward its year-end close; your shares follow. */
-export function marketDay(s: GameState) {
-  const m = ensureMarket(s);
-  if (m.day >= s.day) return;
-  m.day = s.day;
-  const d = dateOf(s),
-    wk = d.getDay();
-  if (wk === 0 || wk === 6) return; // markets are shut at weekends
-  const y = year(s),
-    T = Math.max(1, yearEndDay(s, y) - s.day);
-  const ret: Partial<Record<ExId, number>> = {};
-  for (const e of EXCHANGES) {
-    const x = Math.log(m.lvl[e.id]),
-      target = Math.log(closeAt(e, y)),
-      dt = 1 / 252,
-      sig = vol(y, e.id),
-      n = Math.max(1, T * (252 / 365));
-    // Brownian bridge step over n trading days left: drift (target − x)/n, variance σ²·dt·(n − 1)/n
-    const nx = n <= 1 ? target : x + (target - x) / n + sig * Math.sqrt((dt * (n - 1)) / n) * hnorm(s.seed, e.id, s.day);
-    ret[e.id] = nx - x;
-    m.lvl[e.id] = Math.exp(nx);
-    if (wk === 5) {
-      m.hist[e.id].push([s.day, Math.round(m.lvl[e.id])]);
-      if (m.hist[e.id].length > 1600) m.hist[e.id].shift();
-    }
-  }
-  stockDay(s, ret[s.stock?.ex ?? "nasdaq"] ?? 0);
-}
 /** [#152] What it costs to keep losing money: the last 12 months' loss, assumed to go on through a five-year explicit
  * forecast period, discounted at 10% a year (an annuity: L × (1 − 1.1⁻⁵) ÷ 0.1 ≈ 3.79 L). Nothing when profitable. */
 export const LOSS_YEARS = 5,
@@ -370,65 +313,8 @@ export const fundamental = (s: GameState) =>
   s.stock
     ? Math.max(0.01, (mrr(s) * 12 * multiple(s) - lossDrag(s) + s.cash - s.loans.reduce((a, l) => a + l.bal, 0)) / s.stock.shares)
     : 0;
-const BETA = 1.3,
-  KAPPA = 2,
-  IDIO = 0.35,
-  ERC = 1.5;
-function stockDay(s: GameState, mret: number) {
-  const k = s.stock;
-  if (!k) return;
-  const dt = 1 / 252,
-    x = Math.log(k.price),
-    f = Math.log(fundamental(s));
-  let nx = x + KAPPA * (f - x) * dt + BETA * mret + IDIO * Math.sqrt(dt) * hnorm(s.seed, "own", s.day);
-  if (s.day >= k.nextEarn) nx += earnings(s);
-  k.price = Math.max(0.01, Math.exp(nx));
-  if (dateOf(s).getDay() === 5) {
-    k.hist.push([s.day, +k.price.toFixed(2)]);
-    if (k.hist.length > 1600) k.hist.shift();
-  }
-}
 /** Revenue of the last full quarter (three closed months). */
 const qRev = (s: GameState) => s.monthly.slice(-3).reduce((a, x) => a + (x.rev ?? 0), 0);
-const qProfit = (s: GameState) => s.monthly.slice(-3).reduce((a, x) => a + preTax(x), 0);
-/** Results day: revenue against what analysts expected, and the dividend if you pay one. Returns the price jump (log). */
-function earnings(s: GameState): number {
-  const k = s.stock!;
-  k.nextEarn = nextEarnDay(s, s.day + 30);
-  const rev = qRev(s),
-    prev = k.prevQRev ?? rev,
-    prev2 = k.lastQ ? k.lastQ.rev : prev;
-  const g = prev2 > 0 ? clamp(prev / prev2 - 1, -0.3, 0.5) : 0;
-  const cons = Math.max(1, prev * (1 + g)),
-    surprise = (rev - cons) / Math.max(cons, 1000); // under €1k a quarter nobody is surprised
-  const jump = clamp(ERC * surprise, -0.29, 0.22); // ln(0.75) … ln(1.25)
-  const profit = qProfit(s);
-  k.lastQ = { day: s.day, rev, cons, move: Math.exp(jump) - 1, profit };
-  k.prevQRev = rev;
-  feed(
-    s,
-    jump >= 0 ? "good" : "bad",
-    feedMsg("Results: revenue {{v0}} expectations", { v0: surprise >= 0 ? "beat" : "missed" }),
-    feedMsg("{{v0}} for the quarter against {{v1}} expected ({{v2}}{{v3}}%). The shares {{v4}} {{v5}}% on the day.", {
-      v0: fmt$(rev),
-      v1: fmt$(Math.round(cons)),
-      v2: surprise >= 0 ? "+" : "",
-      v3: Math.round(surprise * 100),
-      v4: jump >= 0 ? "rose" : "fell",
-      v5: Math.abs(Math.round((Math.exp(jump) - 1) * 100)),
-    }),
-  );
-  if (k.div > 0 && profit > 0) {
-    const pay = Math.round(profit * k.div);
-    if (pay > 0 && s.cash > pay) {
-      financing(s, "Financing|Dividends", -pay, `Dividend: ${Math.round(k.div * 100)}% of the quarter's profit`);
-      const mine = (pay * (s.cap?.[0]?.pct ?? 0)) / 100,
-        net = Math.round(mine * (1 - DIV_TAX));
-      if (net > 0) personal(s, net, `Dividend from ${s.company?.name ?? "your company"} (after ${Math.round(DIV_TAX * 100)}% tax)`);
-    }
-  }
-  return jump;
-}
 /** Results come out on about the 25th of the month after a quarter ends (Jan, Apr, Jul, Oct). */
 export function nextEarnDay(s: GameState, from: number) {
   const t0 = +new Date(s.start),
@@ -491,62 +377,6 @@ export function listCompany(s: GameState, post: number, cc: string) {
 }
 export const marketCap = (s: GameState) => (s.stock ? s.stock.price * s.stock.shares : 0);
 export const myStakeValue = (s: GameState) => (marketCap(s) * (s.cap?.[0]?.pct ?? 0)) / 100;
-/** Change every holder's stake when the number of shares changes; `who` gains or loses the difference. */
-function reshare(s: GameState, newShares: number, who: "you" | "public") {
-  const k = s.stock!,
-    cap = s.cap!,
-    old = k.shares;
-  const held = cap.map((x) => (x.pct / 100) * old);
-  const i =
-    who === "you"
-      ? 0
-      : Math.max(
-          1,
-          cap.findIndex((x) => x.n === "Public shareholders"),
-        );
-  held[i] += newShares - old;
-  k.shares = newShares;
-  s.cap = cap.map((x, j) => ({ ...x, pct: +((100 * Math.max(0, held[j])) / newShares).toFixed(3) }));
-}
-/** Sell part of your own stake on the market (after the lock-up): a block sells at 3% under the price. */
-export function sellMyShares(s: GameState, pct: number): string {
-  const k = s.stock;
-  if (!k) return tr("Your company isn't listed.");
-  if (s.day < k.lockUntil)
-    return tr("Your shares are locked up until day {{lockUntil}} ({{v1}} days).", { lockUntil: k.lockUntil, v1: k.lockUntil - s.day });
-  const mine = (s.cap![0].pct / 100) * k.shares,
-    n = Math.floor(mine * clamp(pct, 0, 1));
-  if (n < 1) return tr("Nothing to sell.");
-  const gross = n * k.price * 0.97,
-    tax = gross * GAIN_TAX,
-    net = Math.round(gross - tax);
-  const cap = s.cap!,
-    pub = cap.findIndex((x) => x.n === "Public shareholders");
-  const pi = pub >= 0 ? pub : cap.push({ n: "Public shareholders", pct: 0, color: "#5ad49a" }) - 1;
-  cap[0] = { ...cap[0], pct: +((100 * (mine - n)) / k.shares).toFixed(3) };
-  cap[pi] = { ...cap[pi], pct: +(cap[pi].pct + (100 * n) / k.shares).toFixed(3) };
-  k.price *= 1 - 0.02 * clamp((n / k.shares) * 20, 0, 1); // a big sale weighs on the price
-  personal(s, net, `Sold ${n.toLocaleString(numLoc())} ${k.ticker} shares (after ${Math.round(GAIN_TAX * 100)}% tax)`);
-  feed(
-    s,
-    "good",
-    feedMsg("You sold {{v0}} of your shares", { v0: n.toLocaleString(numLoc()) }),
-    feedMsg("{{v0}} after tax into your personal account. You now own {{v1}}%.", { v0: fmt$(net), v1: ownPct(s.cap![0].pct) }),
-  );
-  return tr("Sold for {{v0}} after tax.", { v0: fmt$(net) });
-}
-/** The company buys back its own shares with cash: fewer shares, so everyone else's stake grows. */
-export function buyback(s: GameState, amt: number): string {
-  const k = s.stock;
-  if (!k) return tr("Your company isn't listed.");
-  if (amt <= 0 || amt > s.cash) return tr("The company has {{v0}}.", { v0: fmt$(s.cash) });
-  const n = Math.floor(amt / (k.price * 1.01));
-  if (n < 1) return tr("Too little to buy a share.");
-  financing(s, "Financing|Buyback", -n * k.price * 1.01, `Bought back ${n.toLocaleString(numLoc())} shares`);
-  reshare(s, k.shares - n, "public");
-  k.price *= 1.01;
-  return tr("Bought back {{v0}} shares. You now own {{v1}}%.", { v0: n.toLocaleString(numLoc()), v1: ownPct(s.cap![0].pct) });
-}
 /** [#152] New shares a listed company can still issue this year without a full prospectus: under 20% of the shares
  * already listed over 12 months (Prospectus Regulation (EU) 2017/1129, art. 1(5)(a)). */
 export function offerRoom(s: GameState) {
@@ -555,32 +385,6 @@ export function offerRoom(s: GameState) {
   const used = (k.issued ?? []).filter(([d]) => d > s.day - 365).reduce((a, [, n]) => a + n, 0),
     shares = Math.max(0, Math.floor(0.2 * (k.shares - used) - used));
   return { shares, cash: Math.round(Math.min(shares * k.price * 0.95, marketCap(s) * 0.25)) };
-}
-/** A secondary offering: new shares sold at a 5% discount, cash in, everyone diluted. Then the price falls with the
- * size of the issue: seasoned offerings fall about 3% on announcement, more the larger they are (Asquith & Mullins 1986,
- * for issues averaging about a tenth of the company), here 0.3 × the new shares as a share of those before. */
-export const ISSUE_DROP = 0.3;
-export function offering(s: GameState, amt: number): string {
-  const k = s.stock;
-  if (!k) return tr("Your company isn't listed.");
-  const room = offerRoom(s);
-  if (room.cash < 1) return tr("You've issued 20% more shares in the last 12 months: more would need a full prospectus. Wait a while.");
-  if (amt <= 0 || amt > room.cash) return tr("You can raise up to {{v0}} now.", { v0: fmt$(room.cash) });
-  const px = k.price * 0.95,
-    n = Math.floor(amt / px);
-  k.issued = [...(k.issued ?? []).filter(([d]) => d > s.day - 365), [s.day, n]];
-  financing(s, "Financing|Share offering", n * px, `Sold ${n.toLocaleString(numLoc())} new shares at ${fmt$(px)}`);
-  const frac = n / k.shares;
-  reshare(s, k.shares + n, "public");
-  k.price = Math.max(0.01, px * (1 - ISSUE_DROP * frac));
-  return tr("Raised {{v0}}. You now own {{v1}}%.", { v0: fmt$(Math.round(n * px)), v1: ownPct(s.cap![0].pct) });
-}
-export function setDividend(s: GameState, share: number): string {
-  if (!s.stock) return tr("Your company isn't listed.");
-  s.stock.div = clamp(share, 0, 0.8);
-  return s.stock.div
-    ? tr("From the next results, {{v0}}% of each profitable quarter goes to shareholders.", { v0: Math.round(s.stock.div * 100) })
-    : tr("No more dividends.");
 }
 /** [M134] Your own money in index funds: units bought and sold at the day's index level (a 0.5% fee each way). */
 export function investIndex(s: GameState, ex: ExId, amt: number): string {

@@ -1,9 +1,9 @@
-import { act, tick } from "../testPlay";
+import { act, tick, learnTick } from "../testPlay";
 import { afterEach, expect, it } from "vitest";
 import { setLang } from "../i18n/core";
 import { deserialize, newGame, serialize } from "./index";
 import { activity, activityLabel } from "./activity";
-import { activityW, learnTick } from "./people";
+import { activityW } from "./people";
 import { recKey } from "./work";
 import { DOCS } from "./docs";
 import type { Activity } from "./types";

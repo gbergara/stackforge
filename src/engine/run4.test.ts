@@ -1,19 +1,18 @@
 // Findings from Stability run 4, seed 1: same-name teams shared a payroll line, the bank opened again and again,
 // a tiny stake showed 0.00%, and the mentoring message glued English pieces.
-import { act, tick } from "../testPlay";
+import { act, tick, setMentor, inboundTick, employmentMonth } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame } from "./index";
 import { upgrade } from "./state";
 import { uniqueTeamNames } from "./teamNames";
 import { ownPct } from "./core";
-import { setMentor } from "./people";
-import { execTaken, genApp, inboundTick } from "./hiring";
+
+import { execTaken, genApp } from "./hiring";
 import { topRole } from "./data/people";
 import { CITIES } from "./data/offices";
 import { localBank } from "./banks";
 import { proposeBudget } from "./budget";
 import { BANKS } from "./data/banks";
-import { employmentMonth } from "./employment";
 
 const company = (city = "mad") => {
   const s = newGame(1, city);
@@ -115,12 +114,15 @@ describe("Stability run 4 findings", () => {
       office: "oR",
       eng: "employee",
     } as never);
-    s.offices.push({ id: "oR", name: "Moscow office", kind: "office", city: CITIES.find((c) => c.cc === "RU")!.id } as never);
+    s.offices.push({
+      ...{ id: "oR", name: "Moscow office", kind: "office", city: CITIES.find((c) => c.cc === "RU")!.id },
+      ...{ m2: 60, desks: 6, cond: 80, own: false, rent: 500, value: 0, deposit: 0, since: 0, loan: null },
+    });
     s.entities = [{ cc: "ES", kind: "hq", opened: 1, ready: 1 }];
     s.feed = [];
     for (let m = 0; m < 3; m++) {
       s.day += 30;
-      employmentMonth(s, () => {});
+      employmentMonth(s);
     }
     expect(s.feed.filter((f) => f.titleMsg?.key === "Registered a {{v0}} subsidiary")).toEqual([]);
     expect(s.entities?.some((e) => e.cc === "RU")).toBe(false);

@@ -176,24 +176,6 @@ export const Kpi = ({ l, v, sub, c, onClick }: { l: string; v: ReactNode; sub?: 
     )}
   </div>
 );
-export function SkillBars({ sk }: { sk: number[] }) {
-  const c = ["var(--info)", "var(--violet)", "var(--good)", "var(--warn)"];
-  return (
-    <span
-      className="mbars"
-      title={tr("Code {{v0}} · Design {{v1}} · Ops {{v2}} · Sales {{v3}}", {
-        v0: sk[0].toFixed(0),
-        v1: sk[1].toFixed(0),
-        v2: sk[2].toFixed(0),
-        v3: sk[3].toFixed(0),
-      })}
-    >
-      {sk.map((v, i) => (
-        <i key={i} style={{ ["--w" as string]: `${v}%`, ["--c" as string]: c[i] }} />
-      ))}
-    </span>
-  );
-}
 export function Stars({ r }: { r: number }) {
   if (!r) return <span className="dim">{tr("no ratings")}</span>;
   return (
@@ -439,13 +421,6 @@ export function Chart({
     </div>
   );
 }
-
-/** +x / −x, and no sign when it rounds to zero (never "−€0"). */
-export const signed = (n: number, f: (n: number) => string) => {
-  const t = f(Math.abs(n)).replace(/^−/, "");
-  return (t === f(0).replace(/^−/, "") ? "" : n >= 0 ? "+" : "−") + t;
-};
-export const pct = (x: number) => `${Math.round(x * 100)}%`;
 export type Go = (screen: string) => void;
 export type Props = { s: GameState; go: Go };
 

@@ -1,5 +1,5 @@
 // [#252] [#253] Lawsuits report, Finance links, and the Legal department/page.
-import { act } from "../testPlay";
+import { act, foundersMonth } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,7 +7,7 @@ import { newGame } from "../engine";
 
 import { registerNow } from "../engine/incorporation";
 import { seedRivals, rivalsIn } from "../engine/rivals";
-import { foundersMonth, suitBreakdown } from "../engine/founders";
+import { suitBreakdown } from "../engine/founders";
 import { legalCov } from "../engine/employment";
 import { courtCost } from "../engine/collections";
 import { fmt$ } from "../engine/core";

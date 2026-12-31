@@ -1,4 +1,24 @@
-import { act, tick } from "../testPlay";
+import {
+  act,
+  tick,
+  leadershipTick,
+  payOffMortgage,
+  listForRent,
+  askBack,
+  execMeet,
+  execWeek,
+  latchSteps,
+  runStep,
+  replan,
+  autoOrgs,
+  createTeamFor,
+  setBudget,
+  setBudgetLine,
+  pitch,
+  allHandsTick,
+  insolvencyMonth,
+  insolvencyDay,
+} from "../testPlay";
 import { plain } from "../i18n/messages";
 import { recommended } from "./planning";
 import { registerNow } from "./incorporation";
@@ -23,7 +43,7 @@ import { makeOffer, gigPayFor, teamMeetsBar } from "./contracts";
 import { sumO } from "./ledger";
 import { eligible, leadShare, perfOf, quitHazard } from "./people";
 import { teamOverhead } from "./work";
-import { leadershipTick, managerOf, teamNeeds } from "./leadership";
+import { managerOf, teamNeeds } from "./leadership";
 import { financeTier, monthEnd, projection, advice, unitEconomics } from "./forecast";
 import { vacLambda, VAC_DAYS } from "./vacation";
 import { dateOf, year } from "./core";
@@ -1117,7 +1137,6 @@ describe("acknowledging alerts", () => {
   });
 });
 
-import { payOffMortgage } from "./life";
 describe("mortgages end", () => {
   it("a 10-year mortgage is paid off after 120 payments, and the payment stops", () => {
     const s = newGame98(120);
@@ -1321,7 +1340,7 @@ describe("asking clients for more time", () => {
 });
 
 import { trackOdds, levelIn } from "./career";
-import { tick as step } from "./index";
+import { tick as step } from "../testPlay";
 describe("starting from nothing: internships, job families and your CV", () => {
   it("a new game starts with no skills and the job board offers internships", () => {
     const s = freshGame(300, undefined, undefined, 1998);
@@ -3194,7 +3213,7 @@ describe("raise planner", () => {
 });
 describe("renting out an office you own", () => {
   it("needs it empty and not HQ; a tenant offer turns into a lease with monthly income; breaking it costs 3 months", async () => {
-    const { whyCantLet, listForRent, letOffice, marketLetRent, endSublet, subletIncome } = await import("./offices");
+    const { whyCantLet, letOffice, marketLetRent, endSublet, subletIncome } = await import("./offices");
     const s = newGame98(2800);
     company(s, 4e5);
     s.offices.push({
@@ -3208,6 +3227,8 @@ describe("renting out an office you own", () => {
       own: true,
       rent: 0,
       value: 200000,
+      deposit: 0,
+      since: 0,
       loan: null,
     } as never);
     const o = s.offices.find((x) => x.id === "o9")!;
@@ -4583,7 +4604,7 @@ describe("boomerang employees", () => {
     let ok = false;
     for (let i = 0; i < 40 && !ok; i++) {
       e.asked = undefined;
-      B.askBack(s, x.id);
+      askBack(s, x.id);
       ok = s.inbound.some((a) => a.back);
     }
     expect(ok).toBe(true);
@@ -4666,7 +4687,7 @@ describe("desks month to month while an office is listed", () => {
     act(s, { t: "leaseOffice", id: l2.id } as never);
     const o = s.offices.find((x) => x.id !== s.hq)!;
     for (const p of s.people) if (p.office === o.id) p.office = s.hq;
-    O.listForRent(s, o.id, O.marketLetRent(s, o));
+    listForRent(s, o.id, O.marketLetRent(s, o));
     expect(o.letting).toBeTruthy();
     expect(O.sublet(s, o.id, "Moss Films", 2, 300, 36, "a video production crew", true)).toMatch(/month to month/i);
     expect(O.whyCantLet(s, o)).toBe("");
@@ -4954,7 +4975,7 @@ describe("executive meetings", () => {
     p.launchDay = s.day - 60;
     p.users = 4000;
     p.bugs = 30;
-    expect(X.execMeet(s)).toMatch(/C-level/);
+    expect(execMeet(s)).toMatch(/C-level/);
     // strong leaders: a weak one can miss an issue they should raise ([#35])
     const cto = hire(s, "backend", "t0", [100, 40, 40, 60], { lead: 100 });
     cto.track = "mgr";
@@ -5352,7 +5373,7 @@ describe("plans for goals approved before plans existed", () => {
       .filter((st) => st.act && X.stepDone(s, st)).length;
     for (let i = 1; i <= 21; i++) {
       s.day++;
-      X.execWeek(s); // [#357] leaders work weekly
+      execWeek(s); // [#357] leaders work weekly
     }
     const after = e.props
       .filter((o) => e.picked.includes(o.id))
@@ -5715,7 +5736,7 @@ describe("quarter plans are fixed", () => {
     E.refreshPlans(s);
     expect(o.steps!.length).toBe(1);
     act(s, { t: "postJob", role: "marketer", lvl: 3, sal: 4000, remote: "hybrid", lang: "", chan: "board", team: s.teams[0].id } as never);
-    E.latchSteps(s);
+    latchSteps(s);
     s.jobs = [];
     expect(E.stepDone(s, o.steps![0])).toBe(true);
   });
@@ -5800,7 +5821,6 @@ describe("quarter plans are fixed", () => {
 
 describe("job posts remember what asked for them", () => {
   it("a plan step tags the post it creates", async () => {
-    const E = await import("./exec");
     const s = newGame98(380);
     company(s, 500_000);
     const o = {
@@ -5824,7 +5844,7 @@ describe("job posts remember what asked for them", () => {
       ],
     } as never as import("./exec").Okr;
     s.exec = { q: "Q1 2001", day: s.day, hist: [], ...(s.exec ?? {}), props: [o], picked: ["o1"], held: true } as never;
-    E.runStep(s, "o1", "a");
+    runStep(s, "o1", "a");
     expect(plain(s.jobs.find((j) => j.role === "marketer")?.src)).toBe("Grow X → Another marketer on X");
   });
 });
@@ -6047,7 +6067,7 @@ describe("headcount goals plan the whole gap (M119)", () => {
     expect(counted.reduce((a: number, x) => a + +x.key.split(":")[2], 0)).toBe(10);
     s.exec = { q: "Q1 2001", day: s.day, props: [o], picked: ["h1"], held: true, hist: [] } as never;
     const st = counted[0];
-    E.runStep(s, "h1", st.id);
+    runStep(s, "h1", st.id);
     // one post for the whole count
     const n = +st.key.split(":")[2],
       role = st.key.split(":")[1];
@@ -6406,15 +6426,18 @@ describe("re-plan drops a headcount goal the work doesn't ask for (M120)", () =>
     s.jobs.unshift({
       id: "jx",
       role: "designer",
+      lvl: 2,
       sal: 5000,
-      mode: "remote",
+      remote: "remote",
+      lang: "",
+      chan: "board",
       team: "t0",
-      day: s.day,
+      posted: s.day,
       apps: [],
       src: "Grow the team to 70 people → Hire 3 designers",
     } as never);
     if (E.headDemand(s).n === 0) {
-      E.replan(s);
+      replan(s);
       expect((s.exec as unknown as { props: { id: string }[] }).props.some((x) => x.id === "hx")).toBe(false);
       expect(s.jobs.some((j) => plain(j.src).startsWith("Grow the team to 70"))).toBe(false);
     }
@@ -6503,7 +6526,7 @@ describe("Finance and People Ops organizations (M120)", () => {
       hr = s.teams.find((t) => t.name === "HR")!;
     fin.members.push((hire(s, "accountant") as unknown as { id: string }).id);
     hr.members.push((hire(s, "recruiter") as unknown as { id: string }).id);
-    O.autoOrgs(s);
+    autoOrgs(s);
     expect(s.orgs!.find((o) => o.duty === "finance")?.teams).toContain(fin.id);
     expect(s.orgs!.find((o) => o.duty === "people")?.teams).toContain(hr.id);
     expect(fin.name).toBe("Money");
@@ -6660,15 +6683,14 @@ describe("delegated retention and new teams in orgs (M120)", () => {
     expect(L.retentionDecider(s, p)).toBeNull();
   });
   it("a split suggested by a lead joins the source team's organization", async () => {
-    const O = await import("./orgs"),
-      L = await import("./leadership");
+    const O = await import("./orgs");
     const s = newGame98(415);
     company(s, 900_000);
     for (let i = 0; i < 10; i++) hire(s, "backend");
     act(s, { t: "autoOrgs" } as never);
     const o = s.orgs!.find((x) => x.teams.includes(s.teams[0].id))!;
     expect(o).toBeTruthy();
-    L.createTeamFor(s, "Split 2", s.teams[0].members.slice(-4), s.teams[0].id);
+    createTeamFor(s, "Split 2", s.teams[0].members.slice(-4), s.teams[0].id);
     const nt = s.teams.find((t) => t.name === "Split 2")!;
     expect(O.orgOf(s, nt)?.id).toBe(o.id);
   });
@@ -6852,8 +6874,8 @@ describe("budget log and delegated revisions (M120)", () => {
     company(s, 5_000_000);
     hire(s, "accountant", "t0", [30, 30, 60, 30]);
     for (let i = 0; i < 3; i++) hire(s, "backend");
-    B.setBudget(s, { ["team:" + s.teams[0].id]: 100 });
-    B.setBudgetLine(s, "team:" + s.teams[0].id, 200);
+    setBudget(s, { ["team:" + s.teams[0].id]: 100 });
+    setBudgetLine(s, "team:" + s.teams[0].id, 200);
     expect(s.budget!.log!.map((x) => x.by)).toEqual(["You", "You"]);
     s.jobs.unshift({
       id: "jq",
@@ -6970,7 +6992,7 @@ describe("Series C pitch odds (M120)", () => {
     for (let i = 0; i < N; i++) {
       s.pitchAfter = 0;
       s.termSheet = undefined;
-      if (!/No term sheet/.test(F.pitch(s))) ok++;
+      if (!/No term sheet/.test(pitch(s))) ok++;
       s.termSheet = undefined;
     }
     expect(Math.abs(ok / N - od.p)).toBeLessThan(0.08);
@@ -7050,7 +7072,6 @@ describe("events and all-hands (M120)", () => {
 
 describe("quarter medals in the career log (M120)", () => {
   it("each top performer at a quarter's close gets a star entry", async () => {
-    const A = await import("./allhands");
     const H = await import("./hr");
     const s = newGame98(430);
     company(s, 900_000);
@@ -7068,7 +7089,7 @@ describe("quarter medals in the career log (M120)", () => {
       )
     )
       s.day++;
-    A.allHandsTick(s);
+    allHandsTick(s);
     const logged = s.people.filter((p) => p.log?.some((e) => e.k === "star"));
     expect(stars.length).toBeGreaterThan(0);
     expect(logged.length).toBe(3); // the best 3 of the department, whatever their percentile
@@ -7241,15 +7262,15 @@ describe("insolvency (M120)", () => {
       b = hire(s, "support");
     const before = P.moraleTarget(s, a);
     s.cash = -50_000;
-    I.insolvencyMonth(s);
+    insolvencyMonth(s);
     expect(s.insolv?.late).toBe(1);
     expect(P.moraleTarget(s, a)).toBeLessThan(before - 10);
-    I.insolvencyMonth(s);
+    insolvencyMonth(s);
     expect(s.insolv?.deadline).toBe(s.day + I.FILE_DAYS);
     const savings = s.savings;
     s.day = s.insolv!.deadline!;
     s.cash = -50_000;
-    I.insolvencyDay(s);
+    insolvencyDay(s);
     expect(s.company).toBeNull();
     expect(s.people.length).toBe(1);
     expect(s.cash).toBe(0);
@@ -7259,15 +7280,14 @@ describe("insolvency (M120)", () => {
     expect(Number.isFinite(s.savings)).toBe(true);
   });
   it("getting back above zero clears it", async () => {
-    const I = await import("./insolvency");
     const s = newGame98(438);
     company(s, 10_000);
     hire(s, "backend");
     s.cash = -1000;
-    I.insolvencyMonth(s);
-    I.insolvencyMonth(s);
+    insolvencyMonth(s);
+    insolvencyMonth(s);
     s.cash = 5000;
-    I.insolvencyMonth(s);
+    insolvencyMonth(s);
     expect(s.insolv).toBeUndefined();
     expect(s.company).not.toBeNull();
   });

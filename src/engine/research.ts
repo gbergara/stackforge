@@ -111,8 +111,6 @@ export function rdSpeed(s: GameState, p: Product) {
   }
   return 1 + 0.04 * n;
 }
-/** [M121] Moving a product to a researched technology is a quarter less work (you know the target already). */
-export const migrationF = (s: GameState, g: StackGroup, v: string) => (isDone(s, `${g}:${v}`) ? 0.75 : 1);
 
 /** [M121] How much a technology matters to you now: products use it (most), it's bleeding edge under them, a product
  *  type needs it, work already started; cheaper and newer first among the rest. Higher = sooner. */
@@ -214,35 +212,6 @@ export function setResearch(s: GameState, id?: string): string {
   return researchers(s).length || s.research.time
     ? tr("Researching {{l}}.", { l: t.o.l })
     : tr("Researching {{l}}. Put an engineer on R&D to make progress.", { l: t.o.l });
-}
-/** [M121] The queue: add to the end, move to the front, or take out. */
-export function rdQueue(s: GameState, id: string, op: "add" | "top" | "remove"): string {
-  const R = (s.research ??= { prog: {}, done: [] }),
-    t = techOf(id);
-  if (!t) return "";
-  let q = (R.queue ?? []).filter((x) => x !== id);
-  if (op === "remove") {
-    R.queue = q;
-    return tr("{{l}} taken off the queue.", { l: t.o.l });
-  }
-  if (isDone(s, id)) return tr("{{l}} is already researched.", { l: t.o.l });
-  q = op === "top" ? [id, ...q] : [...q, id];
-  R.queue = q;
-  if (!R.cur) rdNext(s);
-  return op === "top" ? tr("{{l}} is next.", { l: t.o.l }) : tr("{{l}} queued ({{length}} waiting).", { l: t.o.l, length: q.length });
-}
-export function rdSettings(s: GameState, auto?: boolean, time?: number): string {
-  const R = (s.research ??= { prog: {}, done: [] });
-  if (auto !== undefined) R.auto = auto;
-  if (time !== undefined) R.time = Math.max(0, Math.min(0.2, time));
-  rdNext(s);
-  return time !== undefined
-    ? time
-      ? tr("Engineers now spend {{v0}}% of their time on research.", { v0: Math.round(time * 100) })
-      : tr("Innovation time off: engineers work on products full-time.")
-    : auto
-      ? tr("Research picks the next technology by itself.")
-      : tr("Research waits for you to pick.");
 }
 export function setRd(s: GameState, pid: string, on: boolean): string {
   const p = s.people.find((x) => x.id === pid);

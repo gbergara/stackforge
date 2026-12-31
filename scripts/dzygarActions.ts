@@ -1,4 +1,4 @@
-// [#321] One action of each kind for an unusual game, so the comparison of both engines (scripts/dzygarParity.ts) tries
+// [#321] One action of each kind for an unusual game, so the fuzz test (scripts/dzygarFuzz.ts) tries
 // everything the player and the leaders can do, valid or not. Makers may prepare the game for it.
 import { AGENCIES } from "../src/engine/agents";
 import { BANKS } from "../src/engine/data/banks";

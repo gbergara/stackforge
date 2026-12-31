@@ -78,8 +78,91 @@ function send(s: GameState, what: Uint8Array) {
 
 /** Does something in the game, and says how it went. */
 export function act(s: GameState, a: Action): string {
-  const said = send(s, new Uint8Array([255, ...bytes.encode(JSON.stringify(a))]));
+  const said = answer(s, a);
   return said ? renderMessage(said) : "";
 }
+/** The same, with the answer as the rules give it: a text to translate and its values. */
+export const answer = (s: GameState, a: Action) => send(s, new Uint8Array([255, ...bytes.encode(JSON.stringify(a))]));
 /** A day goes by. */
 export const tick = (s: GameState): void => void send(s, new Uint8Array([DAY]));
+
+/** One part of the day on its own, by its number in `STEPS` (dzygar/game/src/host.rs). */
+const part =
+  (n: number) =>
+  (s: GameState): void =>
+    void send(s, new Uint8Array([n]));
+export const learnTick = part(1);
+/** the day of every product */
+export const productDays = part(4);
+export const sunsetTick = part(6);
+export const suitsTick = part(7);
+export const familyTick = part(8);
+export const discoveryTick = part(9);
+export const moraleAndCareers = part(12);
+export const endingTick = part(13);
+export const freelanceNotices = part(16);
+export const internTick = part(19);
+export const contractsTick = part(22);
+export const receivablesTick = part(23);
+export const autoClientsTick = part(24);
+export const autoOutsourcingTick = part(25);
+export const warRussia = part(28);
+export const staffingTick = part(30);
+export const inboundTick = part(32);
+export const warMonth = part(34);
+export const stallMonth = part(37);
+export const privacyMonth = part(39);
+export const peopleOpsTick = part(40);
+export const officeAdviceTick = part(44);
+export const insolvencyMonth = part(45);
+export const foundersMonth = part(46);
+export const insolvencyDay = part(47);
+export const marketDay = part(52);
+export const pulseTick = part(54);
+export const propHistTick = part(55);
+export const employmentMonth = part(57);
+export const accrueDay = part(58);
+export const loanPayments = part(61);
+export const careerTick = part(62);
+export const officeTick = part(64);
+export const orgsTick = part(66);
+export const worldMonth = part(67);
+/** your own day: health, home, money */
+export const personalTick = part(68);
+export const latchSteps = part(70);
+export const execWeek = part(71);
+export const leadershipTick = part(74);
+export const permitTick = part(75);
+export const boardMonth = part(76);
+export const allHandsTick = part(77);
+
+/** Actions, by the name of what they do. */
+const does =
+  (t: Action["t"], ...fields: string[]) =>
+  (s: GameState, ...v: unknown[]): string =>
+    act(s, { t, ...Object.fromEntries(fields.map((f, i) => [f, v[i]])) } as unknown as Action);
+export const runStep = does("okrStep", "okr", "step");
+export const execMeet = does("execMeet");
+export const execPick = does("execPick", "ids");
+export const replan = does("execReplan");
+export const setFocus = does("execFocus", "focus");
+export const adoptAdvisorGoal = does("advisorAdopt");
+export const autoOrgs = does("autoOrgs");
+export const mergeSub = does("mergeSub", "id");
+export const trimSub = does("trimSub", "id", "n");
+export const sellSub = does("sellSub", "id");
+export const askBack = does("askBack", "id");
+export const setMentor = does("mentor", "id", "mentor");
+export const lookHomes = does("lookHomes", "city");
+export const remindInvoice = does("remindInvoice", "id");
+export const setCollectionsPolicy = does("collectionsPolicy", "v");
+export const pitch = does("pitch");
+export const startMigration = does("migrate", "id", "g", "to");
+export const chase = does("chase", "id", "stage");
+export const payOffMortgage = does("payMortgage", "amt", "mode");
+export const approveHeadcount = does("approveHeadcount", "role", "team", "lvl");
+export const createTeamFor = does("createTeamFor", "name", "people", "from", "duty");
+export const setBudget = does("setBudget", "lines", "by");
+export const setBudgetLine = does("budgetLine", "k", "v");
+export const listForRent = does("listForRent", "id", "ask");
+export const promote = does("promote", "id", "track", "salary");

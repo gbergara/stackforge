@@ -1,11 +1,12 @@
 // [#183] One stored skill set: engine (toSkills, familyOf, syncSkills) → state (Person.skills, on load and each day)
 // → UI (the CV and the person card's skill list).
-import { tick } from "../testPlay";
+import { tick, stallMonth } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { deserialize, newGame, serialize } from "../engine/index";
 import { DUTY_SK, familyOf, ROLE_OCC, SKILL_IDS, syncSkills, TASK_SK, toSkills, train } from "../engine/data/skills";
+import { createProduct } from "../engine/products";
 import { taskFit } from "../engine/work";
 import { salesLead } from "../engine/contracts";
 import { ROLES } from "../engine/data/people";
@@ -143,12 +144,18 @@ describe("[#183] step 4: hiring, teams and mentoring use the named skills", () =
     expect(sx.test).toBeGreaterThan(0);
   });
   it("a product whose team has nobody with the skill its work needs gets a warning naming the skill", async () => {
-    const { stallMonth, MIN_SKILL } = await import("../engine/migration");
+    const { MIN_SKILL } = await import("../engine/migration");
     const s = newGame(4, "mad"),
       me = s.people[0];
-    const p = { id: "px", name: "Widget", stage: "dev", created: s.day - 100, tasks: [{ kind: "Design", done: 0, total: 10 }] };
-    s.products.push(p as never);
-    s.teams[0].alloc = [{ target: { kind: "product", id: "px" }, share: 1 }] as never;
+    const p = createProduct(s, {
+      name: "Widget",
+      cat: "saas",
+      model: "sub",
+      stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+      features: ["Invoicing"],
+    });
+    Object.assign(p, { created: s.day - 100, tasks: [{ id: "k", kind: "Design", tech: null, who: [], done: 0, total: 10 }] });
+    s.teams[0].alloc = [{ target: { kind: "product", id: p.id }, share: 1 }] as never;
     if (!s.teams[0].members.includes(me.id)) s.teams[0].members.push(me.id);
     me.sk[1] = MIN_SKILL - 10;
     stallMonth(s);

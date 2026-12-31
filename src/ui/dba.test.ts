@@ -1,5 +1,5 @@
 // [#131] A database skill, DBAs and SREs, and job offers for you in reliability, security and databases.
-import { tick } from "../testPlay";
+import { tick, startMigration } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -8,7 +8,7 @@ import { registerNow } from "../engine/incorporation";
 import { makePerson, ROLE_OPTIONS } from "../engine/hiring";
 import { createProduct, productDay } from "../engine/products";
 import { dbStart, relStart } from "../engine/people";
-import { startMigration } from "../engine/migration";
+
 import { dbFix } from "../engine/reliability";
 import { trackOdds } from "../engine/career";
 import { jobTitle, rolesIn } from "../engine/data/people";

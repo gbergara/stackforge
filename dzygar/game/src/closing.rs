@@ -1,5 +1,5 @@
 //! The end of a day and of a month: the books, corporate tax, and what happens in the world
-//! (`src/engine/ledger.ts`, `src/engine/macro.ts`, the end of `src/engine/tick.ts`).
+//! (`src/engine/ledger.ts`, `src/engine/macro.ts`).
 use crate::crew::is_founder;
 use crate::feed::{feed, msg};
 use crate::js::{MONTHS, euros, fixed, round, text};
@@ -53,7 +53,7 @@ pub fn close_month(s: &mut GameState) -> bool {
     let books = std::mem::take(&mut s.books);
     let note = || format!("Monthly total · {label}");
     for (k, v) in &books.rev {
-        let steady = ["Subscriptions|", "Employment|", "Office|Sublet"];
+        let steady = ["Subscriptions|", "Employment|", "Office|Sublet income"];
         if steady.iter().any(|x| k.starts_with(x)) {
             log(s, k, **v, note(), "recurring");
         }

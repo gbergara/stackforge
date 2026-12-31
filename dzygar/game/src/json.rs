@@ -1,4 +1,4 @@
-//! How the game's state is read and written: the same JSON the TypeScript engine uses.
+//! How the game's state is read and written: the same JSON the screens and the saves use.
 use core::ops::{Deref, DerefMut};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};

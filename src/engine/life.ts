@@ -1,25 +1,23 @@
 import { acctFlow, acctTx, routed } from "./accounts";
 import { kidsCost, partnerShare } from "./family";
-import { netMonthly, personalTax } from "./pit";
+import { netMonthly } from "./pit";
 import { feedMsg } from "../i18n/messages";
-import { lenderFor, lenderOf, odRate } from "./banks";
+import { lenderOf, odRate } from "./banks";
 import { propRules } from "./data/propRules";
 import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M56] Your private finances: a personal account, a home to rent or buy, a car.
 import { dateOf } from "./core";
 import type { GameState } from "./types";
-import { feed, fmt$, uid, year } from "./core";
+import { feed, fmt$, year } from "./core";
 import { jobHolidays } from "./vacation";
 import { letSale, lets, propertyTick, sellLet } from "./property";
 import { investIndex, type ExId } from "./market";
-import { afterMove, homeMarketTick } from "./homes";
+import { homeMarketTick } from "./homes";
 import { homeValue } from "./valuation";
 import { cycle } from "./offices";
-import { HOME_CITY, cityById, homeCc, priceLevel } from "./data/offices";
-import { moveBlock } from "./residence";
+import { HOME_CITY, homeCc, priceLevel } from "./data/offices";
 import { pushPtx, stmtAdd } from "./statement";
-import { buyBlock, buyTax } from "./buyRules";
 import { HOMES, CARS, RENT_M2, PRICE_M2, MORT_RATE, interp, carById } from "./data/life";
 
 const yf = (s: GameState) => year(s) + (s.day % 365) / 365;
@@ -190,12 +188,6 @@ export const personalBan = (s: GameState) =>
 /** [M129] Yearly interest on a negative personal balance. */
 export const OVERDRAFT = 0.2;
 export const baseLiving = (s: GameState) => dailyLiving(s) + utilities(s);
-/** [M62][#23] Take-home pay from a monthly gross salary where you live, that year (pit.ts: each country's income tax and
- * employee social security). Without a game: Spain, 2024. */
-export function incomeTax(annualGross: number, s?: GameState): number {
-  const t = personalTax(s ? homeCc(s) : "ES", s ? year(s) : 2024, annualGross);
-  return t.tax + t.levy;
-}
 export function netPay(gross: number, s?: GameState): number {
   return netMonthly(s ? homeCc(s) : "ES", s ? year(s) : 2024, gross);
 }
@@ -229,12 +221,6 @@ export function nextPayday(s: GameState) {
     next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
   const days = Math.round((next.getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 864e5);
   return { days, label: next.toLocaleDateString(dateLoc(), { day: "numeric", month: "short", year: "numeric" }) };
-}
-/** No business, no business account: whatever work money there is lives in your personal account. */
-export function foldWork(s: GameState) {
-  if (s.company || !s.cash) return;
-  s.savings += s.cash;
-  s.cash = 0;
 }
 /** How Spanish job offers are stated: gross a year, with roughly what lands in your account each month. */
 export const salaryStr = (monthly: number, s?: GameState) =>
@@ -394,341 +380,12 @@ export function keepTest(s: GameState, newPay: number) {
     }),
   };
 }
-function keepAsLet(s: GameState, empty = false) {
-  const h = s.home;
-  s.props = s.props ?? [];
-  s.props.push({
-    ...(empty ? { use: "empty" as const } : {}),
-    id: uid(s, "pr"),
-    osmId: h.osmId,
-    rooms: h.rooms,
-    baths: h.baths,
-    type: h.id,
-    area: h.area ?? "your old street",
-    f: h.f,
-    fr: h.fr,
-    city: h.city,
-    m2: h.m2,
-    value: h.value,
-    paid: h.value,
-    since: h.since,
-    loan: h.loan,
-    tenant: null,
-    vacantSince: s.day,
-  });
-}
-function sellCurrent(s: GameState): number {
-  const h = s.home;
-  if (!h.own) return 0;
-  const net = Math.round(h.value * 0.97 - (h.loan?.bal ?? 0)); // agency and notary ≈3%
-  s.savings += net;
-  return net;
-}
-
-export function moveHome(
-  s: GameState,
-  id: string,
-  buy: boolean,
-  years = 30,
-  down = 1 - LTV,
-  keep = false,
-  lid?: string,
-  empty = false,
-): string {
-  const li = lid ? (s.homeMarket ?? []).find((x) => x.id === lid) : undefined;
-  if (lid && !li) return tr("That listing is gone.");
-  if (li) {
-    id = li.type;
-    if (buy !== li.sale) return li.sale ? tr("That one is for sale, not to rent.") : tr("That one is to rent, not for sale.");
-  }
-  const home = HOMES.find((h) => h.id === id);
-  if (!home) return "";
-  if (!li && id === s.home.id && buy === s.home.own) return tr("You already live there.");
-  const block = li ? moveBlock(s, cityById(li.city).cc) : ""; // [#90] abroad: free movement or a residence permit
-  if (block) return block;
-  // [#159] an on-site job means the office every day: a home in another city (another metro area) is out of reach
-  const job = s.employment,
-    jobCity = job && !job.remote ? (job.city ?? s.home.city ?? HOME_CITY) : null;
-  if (li && jobCity && li.city !== jobCity)
-    return tr(
-      "Your job at {{client}} is on site in {{city}}: you'd have to get there from {{to}} every day. Leave the job first (Career → Jobs for you), or take a remote one, then move.",
-      { client: job!.client, city: tr(cityById(jobCity).l), to: tr(cityById(li.city).l) },
-    );
-  // [parents] your parents live in your hometown: an on-site job elsewhere means you can't go back to them
-  const town = s.hometown ?? HOME_CITY;
-  if (home.parents && s.employment && !s.employment.remote) {
-    const jc = s.employment.city ?? s.home.city ?? HOME_CITY;
-    if (jc !== town)
-      return tr(
-        "Your parents live in {{town}}, and your job at {{client}} is on site in {{city}}. Leave the job first, or take a remote one, then move back.",
-        { town: tr(cityById(town).l), client: s.employment.client, city: tr(cityById(jc).l) },
-      );
-  }
-  const where = li
-    ? { city: li.city, area: li.area, m2: li.m2, rooms: li.rooms, baths: li.baths, cond: li.cond, f: li.f, fr: li.fr }
-    : home.parents
-      ? town === HOME_CITY
-        ? {}
-        : { city: town }
-      : id === s.home.id
-        ? {
-            city: s.home.city,
-            area: s.home.area,
-            m2: s.home.m2,
-            rooms: s.home.rooms,
-            baths: s.home.baths,
-            cond: s.home.cond,
-            f: s.home.f,
-            fr: s.home.fr,
-          }
-        : s.home.city
-          ? { city: s.home.city } // [#211] a home found without a listing is in the city you live in
-          : {};
-  const f = where.f ?? 1;
-  const done = (msg: string) => {
-    if (li) s.homeMarket = (s.homeMarket ?? []).filter((x) => x !== li);
-    return msg + afterMove(s);
-  };
-  if (buy && !home.buy) return tr("You can't buy a room.");
-  const stay = !li && id === s.home.id; // buying the place you rent: no move, no agency
-  const movers = stay ? 0 : moversCost(s);
-  if (buy) {
-    const m = mortgageFor(s, id, years, down, f);
-    // [#96] rules for foreign buyers there: a ban, a permit, or a surcharge
-    const city0 = li?.city ?? s.home.city ?? HOME_CITY,
-      blk = buyBlock(s, city0, id, true);
-    if (blk) return blk;
-    const ftax = buyTax(s, city0, id, m.price, true);
-    if (m.loan > 0 && personalBan(s)) return personalBan(s);
-    keep = keep && s.home.own && !stay;
-    const sale = s.home.own && !keep ? Math.round(s.home.value * 0.97 - (s.home.loan?.bal ?? 0)) : 0;
-    if (!m.ok) return m.why;
-    if (keep) {
-      const k = keepTest(s, m.pay);
-      if (!k.ok) return k.why;
-    }
-    if (s.savings + sale < m.upfront + movers + ftax)
-      return tr("You need {{v0}}: {{v1}}% down plus ≈10% taxes and notary, and the move. You have {{v2}}{{v3}}.", {
-        v0: fmt$(m.upfront + movers + ftax),
-        v1: Math.round(m.down * 100),
-        v2: fmt$(s.savings),
-        v3: sale ? tr(" plus {{v0}} from selling your home", { v0: fmt$(sale) }) : "",
-      });
-    if (keep) keepAsLet(s);
-    else sellCurrent(s);
-    s.savings -= m.upfront + movers;
-    if (ftax) personal(s, -ftax, "Foreign buyer tax");
-    s.home = {
-      id,
-      own: true,
-      value: m.price,
-      since: s.day,
-      loan:
-        m.loan > 0
-          ? {
-              bal: m.loan,
-              rate: m.rate,
-              pay: m.pay,
-              left: years * 12,
-              months: years * 12,
-              bank: lenderFor(s, cityById((where as { city?: string }).city ?? HOME_CITY).cc),
-            }
-          : null,
-      ...where,
-    };
-    feed(
-      s,
-      "good",
-      feedMsg("You bought a {{v0}}", { v0: home.l.toLowerCase() }),
-      m.loan
-        ? feedMsg("{{v0}}: {{v1}}% down, and a {{v2}} mortgage at {{v3}}% over {{years}} years: {{v5}} a month.", {
-            v0: fmt$(m.price),
-            v1: Math.round(m.down * 100),
-            v2: fmt$(m.loan),
-            v3: (m.rate * 100).toFixed(1),
-            years,
-            v5: fmt$(m.pay),
-          })
-        : feedMsg("{{v0}}, paid in cash. No mortgage.", { v0: fmt$(m.price) }),
-    );
-    if (stay)
-      return tr("You bought the place you were renting.{{v0}}", {
-        v0: m.loan ? tr(" Mortgage {{v0}}/month.", { v0: fmt$(m.pay) }) : tr(" Paid in full."),
-      });
-    return done(m.loan ? tr("Welcome home. Mortgage {{v0}}/month.", { v0: fmt$(m.pay) }) : tr("Welcome home. Paid in full."));
-  }
-  const rentNew = Math.round((rentOf(s, id) * (where.fr ?? 1)) / 5) * 5,
-    fee = rentNew,
-    mv = home.parents ? 0 : movers; // agency fee: one month
-  if (keep && s.home.own) {
-    // moving out (to rent, or back to your parents), keeping your flat and letting it
-    if (fee + mv > 0 && s.savings < fee + mv)
-      return tr("Moving costs {{v0}} (agency fee and movers). Your account has {{v1}}.", { v0: fmt$(fee + mv), v1: fmt$(s.savings) });
-    keepAsLet(s, empty);
-    s.savings -= fee + mv;
-    s.home = { id, own: false, value: 0, since: s.day, loan: null, ...where };
-    // [owners] back to your parents, letting your home (the rent pays its mortgage) or keeping it empty (you pay its costs)
-    if (home.parents)
-      return done(
-        empty
-          ? tr("Back to your old room. Your home stays empty on Properties: you keep paying its mortgage and costs.")
-          : tr("Back to your old room. Your home is now on Properties, looking for a tenant."),
-      );
-    return done(
-      tr("You moved into a {{v0}}{{v1}}. Rent {{v2}}/month. Your old home is now on Properties, looking for a tenant.", {
-        v0: tr(home.l).toLowerCase(),
-        v1: li ? tr(" in {{area}}", { area: tr(li.area) }) : "",
-        v2: fmt$(rentNew),
-      }),
-    );
-  }
-  const sale = sellCurrent(s);
-  // [Run 0.72.3] a free move (back to your parents) needs no money: an overdrawn account mustn't trap you in rent
-  if (fee + mv > 0 && s.savings < fee + mv) {
-    s.savings -= sale;
-    return tr("Moving costs {{v0}} (agency fee and movers). Your account has {{v1}}.", { v0: fmt$(fee + mv), v1: fmt$(s.savings) });
-  }
-  s.savings -= fee + mv;
-  s.home = { id, own: false, value: 0, since: s.day, loan: null, ...where };
-  if (home.parents)
-    return done(
-      sale
-        ? tr("Back to your old room. Your home sold for {{v0}} after the mortgage.", { v0: fmt$(sale) })
-        : tr("Back to your old room. Your parents are delighted. Mostly."),
-    );
-  return done(
-    tr("You moved into a {{v0}}{{v1}}. Rent {{v2}}/month.{{v3}}", {
-      v0: tr(home.l).toLowerCase(),
-      v1: li ? tr(" in {{area}}", { area: tr(li.area) }) : "",
-      v2: fmt$(rentNew),
-      v3: sale ? tr(" Your old home sold for {{v0}} after the mortgage.", { v0: fmt$(sale) }) : "",
-    }),
-  );
-}
 
 /** [M120] Move into a home you own. Your current home: if you own it, it joins your properties (empty, for you to let or
  * sell); if you rent, the lease ends. Movers paid; no agency, no notary. A tenant must be gone first. */
 /** The removal van: €400 in 1998, +2.5% a year (inflation) */
 export const moversCost = (s: GameState) => Math.round(400 * Math.pow(1.025, yf(s) - 1998));
-export function moveIntoProp(s: GameState, id: string): string {
-  const p = (s.props ?? []).find((x) => x.id === id);
-  if (!p) return "";
-  if (p.tenant)
-    return tr("There's a tenant until {{v0}}. Stop letting it and move in once they've left.", {
-      v0: dateOf(s, p.tenant.out ?? p.tenant.until).toLocaleDateString(dateLoc(), { month: "short", year: "numeric" }),
-    });
-  const block = p.city ? moveBlock(s, cityById(p.city).cc) : "";
-  if (block) return block;
-  // [#120] one move a day: a second click doesn't move you back and pay the movers again
-  if (s.movedDay === s.day) return tr("You moved today. Give it a day before moving again.");
-  const movers = moversCost(s);
-  if (s.savings < movers) return tr("The move costs {{v0}}. Your account has {{v1}}.", { v0: fmt$(movers), v1: fmt$(s.savings) });
-  if (s.home.own) {
-    keepAsLet(s);
-    const k = s.props![s.props!.length - 1];
-    k.use = "empty";
-  }
-  s.props = (s.props ?? []).filter((x) => x !== p);
-  s.savings -= movers;
-  s.movedDay = s.day;
-  s.home = {
-    id: p.type,
-    osmId: p.osmId,
-    rooms: p.rooms,
-    baths: p.baths,
-    own: true,
-    value: p.value,
-    since: s.day,
-    loan: p.loan,
-    city: p.city,
-    area: p.area,
-    m2: p.m2,
-    cond: p.cond,
-    f: p.f,
-    fr: p.fr,
-    idio: p.idio,
-    cyc0: p.cyc0,
-  };
-  const home = HOMES.find((h) => h.id === p.type);
-  return tr("You moved into your {{home}} in {{area}}.{{notice}}", {
-    home: home ? tr(home.l).split(",")[0].toLowerCase() : tr("home"),
-    area: p.area,
-    notice: afterMove(s),
-  });
-}
-/** Pay off the rest of the mortgage from your account. Early-repayment fee capped at 0.25% (Ley 5/2019, variable rate). */
-export const PREPAY_FEE = 0.0025;
 /** [#111] the early-repayment fee, as a share of what you repay: under the law of the lender's country (#115) */
 export const prepayFee = (s: GameState, L: { left: number; months: number; rate?: number; bank?: string }, cc: string) =>
-  propRules(lenderOf(s, L, cc).cc).prepay(yf(s), L.months - L.left, L.rate); // the loan's law: the lender's country
-export function payOffMortgage(s: GameState, amt?: number, mode: "pay" | "term" = "pay"): string {
-  const L = s.home.loan;
-  if (!L) return tr("No mortgage.");
-  const part = Math.min(L.bal, Math.max(0, Math.round(amt ?? L.bal))),
-    fee = Math.round(part * prepayFee(s, L, cityById(s.home.city ?? HOME_CITY).cc));
-  if (part <= 0) return "";
-  if (s.savings < part + fee)
-    return tr("You need {{v0}} in your account (including a {{v1}} fee).", { v0: fmt$(part + fee), v1: fmt$(fee) });
-  s.savings -= part + fee;
-  const msg = prepay(L, part, fee, mode);
-  if (L.bal <= 1) s.home.loan = null;
-  return msg;
-}
-/** Pay part of a mortgage early: lower the payment (same end date) or shorten the term (same payment). */
-export function prepay(
-  L: { bal: number; rate: number; pay: number; left: number },
-  part: number,
-  fee: number,
-  mode: "pay" | "term",
-): string {
-  L.bal -= part;
-  if (L.bal <= 1) return tr("Mortgage paid off early. {{v0}} fee.", { v0: fmt$(fee) });
-  if (mode === "term") {
-    // same payment, fewer payments: n = −ln(1 − r·B/P) / ln(1 + r)
-    const r = L.rate / 12,
-      n = r ? -Math.log(1 - (r * L.bal) / L.pay) / Math.log(1 + r) : L.bal / L.pay;
-    const was = L.left;
-    L.left = Math.max(1, Math.ceil(n));
-    return tr("Paid {{v0}} off{{v1}}. Same {{v2}}/month, {{v3}} payments fewer: done {{v4}}.", {
-      v0: fmt$(part),
-      v1: fee ? tr(" ({{v0}} fee)", { v0: fmt$(fee) }) : "",
-      v2: fmt$(L.pay),
-      v3: was - L.left,
-      v4: L.left > 12 ? tr("in {{v0}} years", { v0: (L.left / 12).toFixed(1) }) : tr("in {{left}} months", { left: L.left }),
-    });
-  }
-  L.pay = Math.round(annuity(L.bal, L.rate, L.left)); // same end date, lower payment
-  return tr("Paid {{v0}} off{{v1}}. New payment {{v2}}/month until the same end date.", {
-    v0: fmt$(part),
-    v1: fee ? tr(" ({{v0}} fee)", { v0: fmt$(fee) }) : "",
-    v2: fmt$(L.pay),
-  });
-}
+  propRules(lenderOf(s, L, cc).cc).prepay(yf(s), L.months - L.left, L.rate);
 export const carsNow = (s: GameState) => CARS.filter((c) => year(s) >= c.from && year(s) <= c.to);
-export function buyCar(s: GameState, id: string): string {
-  const c = carById(id);
-  if (!c || year(s) < c.from || year(s) > c.to) return tr("Not on sale this year.");
-  const trade = carValue(s);
-  if (s.savings + trade < c.price)
-    return tr("{{brand}} {{name}} costs {{v2}}. You have {{v3}}{{v4}}.", {
-      brand: c.brand,
-      name: c.name,
-      v2: fmt$(c.price),
-      v3: fmt$(s.savings),
-      v4: trade ? tr(" plus {{v0}} for your car", { v0: fmt$(trade) }) : "",
-    });
-  s.savings += trade - c.price;
-  s.car = { id, price: c.price, day: s.day };
-  return tr("You drive a {{brand}} {{name}} now.{{v2}}", {
-    brand: c.brand,
-    name: c.name,
-    v2: trade ? tr(" Your old car went for {{v0}}.", { v0: fmt$(trade) }) : "",
-  });
-}
-export function sellCar(s: GameState): string {
-  if (!s.car) return "";
-  const v = carValue(s);
-  s.savings += v;
-  s.car = null;
-  return tr("Sold for {{v0}}. Back to the metro.", { v0: fmt$(v) });
-}

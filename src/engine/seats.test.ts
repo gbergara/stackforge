@@ -1,5 +1,5 @@
 // [#272] Audit every C-level seat: real effects, reachable goals, visible facts. [#269] CPO and product org.
-import { act, tick } from "../testPlay";
+import { act, tick, discoveryTick, execWeek } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { deserialize, newGame, serialize, type GameState, type Person, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
@@ -9,7 +9,7 @@ import * as X from "./exec";
 import * as O from "./orgs";
 import * as W from "./work";
 import { dutyOfRole, newTeamNeed, teamForRole } from "./leadership";
-import { discoveryTick } from "./discovery";
+
 import { seatStatus } from "./seatStatus";
 import { legalCov, riskOf } from "./employment";
 import { financeTier, advice } from "./forecast";
@@ -443,7 +443,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     for (let i = 0; i < 10 && !st.done; i++) {
       s.day++;
       s.exec!.day = s.day - 7;
-      X.execWeek(s);
+      execWeek(s);
     }
     expect(st.done).toBe(true);
     expect(st.by).toContain("(COO)");

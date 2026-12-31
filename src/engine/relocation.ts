@@ -10,7 +10,7 @@ import type { GameState, Person, RelocHold } from "./types";
 import { cityById } from "./data/offices";
 import { CNAME, isManagement } from "./data/people";
 import { hasEntity } from "./ledger";
-import { feed, firstName, fmt$, rng, shortDate, uid } from "./core";
+import { feed, firstName, fmt$, rng, uid } from "./core";
 import { logistic } from "./models";
 import { fnv } from "./rng";
 import { marketRole, payLevel, payWhere } from "./wages";
@@ -137,15 +137,6 @@ export function moveFits(s: GameState, p: Person, o: GameState["offices"][number
   return !o.sublet?.whole && officeCap(s, o) - desksUsed(s, o) >= need - 1e-9;
 }
 
-function closeHoldFeed(s: GameState, h: RelocHold) {
-  if (!h.feedId) return;
-  const f = s.feed.find((x) => x.id === h.feedId);
-  if (f && !f.done) {
-    f.done = true;
-    f.read = true;
-  }
-}
-
 /** A move was accepted (immediately or when its permit came through) but the office is full: hold it and
  * let the player choose another office, arrange space in the city, or cancel. */
 function parkMove(s: GameState, p: Person, o: GameState["offices"][number], salary: number, permit: boolean): RelocHold {
@@ -231,82 +222,6 @@ export function completeMove(s: GameState, p: Person, oid: string, salary: numbe
     feedMsg("{{name}} moves to {{city}}", { name: p.name, city }),
     feedMsg("New salary {{v0}}/month (was {{v1}}). Relocation package: {{v2}}.", { v0: fmt$(p.salary), v1: fmt$(was), v2: fmt$(cost) }),
   );
-}
-
-/** Resolve a held relocation from a notice or Team → Hiring. */
-export function resolveRelocHold(s: GameState, id: string, op: "office" | "wait" | "cancel", office?: string): string {
-  const h = s.relocHolds?.find((x) => x.id === id);
-  if (!h) return "";
-  const p = s.people.find((x) => x.id === h.pid),
-    o = s.offices.find((x) => x.id === h.office);
-  if (!p || !o) {
-    s.relocHolds = s.relocHolds!.filter((x) => x !== h);
-    closeHoldFeed(s, h);
-    return "";
-  }
-  if (op === "office") {
-    const alt = s.offices.find((x) => x.id === office);
-    if (!alt) return tr("That office is gone.");
-    if (!moveFits(s, p, alt)) return tr("{{name}} is full.", { name: officeName(alt) });
-    completeMove(s, p, alt.id, h.salary);
-    s.relocHolds = s.relocHolds!.filter((x) => x !== h);
-    closeHoldFeed(s, h);
-    return tr("{{name}} moves to {{city}}.", { name: firstName(p), city: cityById(alt.city).l });
-  }
-  if (op === "wait") {
-    h.until = Math.max(h.until, s.day + 14);
-    closeHoldFeed(s, h);
-    return tr("{{name}} keeps waiting for a desk in {{office}} until {{date}}.", {
-      name: firstName(p),
-      office: officeName(o),
-      date: shortDate(s, h.until),
-    });
-  }
-  s.relocHolds = s.relocHolds!.filter((x) => x !== h);
-  closeHoldFeed(s, h);
-  logCareer(s, p, "office", `Relocation to ${cityById(o.city).l} cancelled: no desk free`);
-  return tr("Relocation to {{city}} cancelled: {{name}} stays where they are.", { city: cityById(o.city).l, name: firstName(p) });
-}
-
-export function relocTick(s: GameState) {
-  if (!s.relocHolds?.length) return;
-  const keep: RelocHold[] = [];
-  for (const h of s.relocHolds) {
-    const p = s.people.find((x) => x.id === h.pid),
-      o = s.offices.find((x) => x.id === h.office);
-    if (!p || !o) {
-      closeHoldFeed(s, h);
-      continue;
-    }
-    if (moveFits(s, p, o)) {
-      completeMove(s, p, o.id, h.salary);
-      closeHoldFeed(s, h);
-      continue;
-    }
-    // Renting/buying another office in the same city after the hold frees a desk: use it.
-    const fresh = s.offices.find((x) => x.id !== o.id && x.city === o.city && x.since >= h.since && moveFits(s, p, x));
-    if (fresh) {
-      completeMove(s, p, fresh.id, h.salary);
-      closeHoldFeed(s, h);
-      continue;
-    }
-    if (s.day >= h.until) {
-      closeHoldFeed(s, h);
-      logCareer(s, p, "office", `Relocation to ${cityById(o.city).l} cancelled: no desk free`);
-      feed(
-        s,
-        "bad",
-        feedMsg("Relocation to {{city}} cancelled", { city: cityById(o.city).l }),
-        feedMsg("{{name}} stays in {{from}}: no desk became free in time. You can try again from their card.", {
-          name: p.name,
-          from: livesIn(s, p) ? cityById(livesIn(s, p)!).l : (CNAME[p.cc] ?? p.cc),
-        }),
-      );
-      continue;
-    }
-    keep.push(h);
-  }
-  s.relocHolds = keep.length ? keep : undefined;
 }
 
 /** You live where your home is: you can only sit in an office in that city. Fix it if offices or homes changed. */

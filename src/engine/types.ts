@@ -798,10 +798,18 @@ export interface GameState {
   permits?: Permit[];
   /** relocations accepted but waiting for a free desk */
   relocHolds?: RelocHold[];
-  /** [#280] periodic C-level relocation review: last review day, dismissal cooldown */
-  relocReview?: import("./relocationReview").RelocReviewState;
-  /** [#279] CFO/Finance footprint and integration review: last review, acquisition trigger, dismissals */
-  footprintReview?: import("./footprintReview").FootprintReviewState;
+  /** [#280] [#279] two reviews that were never switched on (dropped in #400): what an old save may keep of them */
+  relocReview?: { last?: number; hiddenUntil?: number; dismissed?: Record<string, number> };
+  footprintReview?: {
+    last?: number;
+    afterAcq?: number;
+    acquired?: string;
+    acqDay?: number;
+    acqOffice?: string;
+    acqTarget?: string;
+    hiddenUntil?: number;
+    dismissed?: Record<string, number>;
+  };
   /** [#264] persisted company stage transitions with from/to stage and milestones at the moment */
   stageHistory?: {
     day: number;

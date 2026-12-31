@@ -40,7 +40,6 @@ import { Cuts, CutsCard } from "../Layoffs";
 import { openDeep } from "../kit";
 import { Av, Pill } from "../kit";
 import { openPerson } from "../face";
-import { RelocReview } from "../RelocReview";
 
 function seatFactLabel(f: SeatFact): string {
   switch (f.k) {
@@ -799,7 +798,6 @@ export function Leadership({ s }: { s: GameState }) {
 
       <CutsCard s={s} open={() => setCuts(true)} />
       {cuts && <Cuts s={s} close={() => setCuts(false)} />}
-      <RelocReview s={s} />
 
       <div className="card stack" style={{ gap: 10 }}>
         <div className="row between wrap">

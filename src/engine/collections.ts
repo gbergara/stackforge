@@ -1,4 +1,3 @@
-import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 /** [M65] Collecting unpaid invoices in Spain, and payment clauses for new jobs.
  *  Escalation ladder (dunning): reminder → formal demand by burofax → court claim or collections agency.
@@ -9,8 +8,8 @@ import { tr } from "../i18n/core";
  *  - Collections agency: works on success, keeping ≈20%.
  *  Rates are rough industry figures; outcomes are drawn once when the step starts and settle on a date. */
 import type { CollectionEvent, GameState, Receivable } from "./types";
-import { feed, fmt$, rng, uid, year } from "./core";
-import { earn, spend } from "./ledger";
+import { fmt$, rng, uid, year } from "./core";
+import { spend } from "./ledger";
 import { baseRate } from "./data/finance";
 import { legalCov } from "./employment";
 
@@ -147,83 +146,6 @@ export function chase(s: GameState, id: string, st: Stage, actor?: CollectionAct
   return tr("Claim filed against {{client}}. The court gives them 20 days to pay or object.", { client: inv.client });
 }
 
-/** Settle any collection step that has reached its date. Returns the invoices still open. */
-export function collectionsTick(s: GameState) {
-  s.receivables = s.receivables.filter((inv) => {
-    if (inv.resolve == null || s.day < inv.resolve) return true;
-    const st = inv.stage!,
-      extra = inv.extra ?? 0,
-      total = inv.amt + extra,
-      c = s.clients[inv.client];
-    inv.resolve = undefined;
-    const prior = c?.dunning
-      ?.slice()
-      .reverse()
-      .find((e) => e.invId === inv.id && e.kind === st);
-    const logActor: CollectionActor = prior
-      ? { by: prior.by, byName: prior.byName, byRole: prior.byRole, auto: prior.auto }
-      : { auto: true, byRole: "rule" };
-    if (inv.win) {
-      earn(
-        s,
-        "Client work|Invoices",
-        total,
-        `${inv.note || inv.title} · recovered${st === "court" ? " through the court" : st === "agency" ? " by the agency" : " after a burofax"}`,
-        inv.sub,
-        inv.client,
-      );
-      if (st === "agency") spend(s, "Legal & admin|Collections", Math.round(total * AGENCY_FEE), `Agency fee (${AGENCY_FEE * 100}%)`);
-      logCollection(s, inv, st, {
-        ...logActor,
-        result: "recovered",
-        amount: total,
-        extra,
-        cost: st === "agency" ? Math.round(total * AGENCY_FEE) : 0,
-      });
-      feed(
-        s,
-        "good",
-        feedMsg("{{client}} paid", { client: inv.client }),
-        feedMsg("{{v0}}{{v1}}{{v2}}.", {
-          v0: fmt$(total),
-          v1: extra ? feedMsg(" including {{v0}} of late interest", { v0: fmt$(extra) }) : "",
-          v2: st === "agency" ? feedMsg(", minus the agency's {{v0}}", { v0: fmt$(Math.round(total * AGENCY_FEE)) }) : "",
-        }),
-      );
-      if (c) {
-        c.latePay++;
-        c.paid += total; // [#178] cash received, with any late interest
-      }
-      return false;
-    }
-    if (st === "letter") {
-      logCollection(s, inv, "letter", { ...logActor, result: "failed" });
-      feed(
-        s,
-        "bad",
-        feedMsg("{{client}} ignored your burofax", { client: inv.client }),
-        feedMsg("Next step: a court claim or a collections agency."),
-      );
-      return true;
-    }
-    if (st === "court" && year(s) >= 2001 && inv.amt >= 2000) {
-      const fee = Math.round(400 * (1 - 0.4 * legalCov(s)));
-      if (fee) spend(s, "Legal & admin|Collections", fee, "Lawyer for the trial");
-    }
-    logCollection(s, inv, st, { ...logActor, result: "failed", amount: inv.amt });
-    feed(
-      s,
-      "bad",
-      feedMsg("{{client}} never paid", { client: inv.client }),
-      st === "court"
-        ? feedMsg("The court couldn't recover {{v0}}: the client has nothing to seize.", { v0: fmt$(inv.amt) })
-        : feedMsg("The agency gave up on {{v0}}.", { v0: fmt$(inv.amt) }),
-    );
-    if (c) c.unpaid = (c.unpaid ?? 0) + 1;
-    return false;
-  });
-}
-
 /** [M64] Dunning: a reminder on an overdue invoice. Late payers usually pay within a week (≈60%, less for slow payers);
  * a client heading for default pays after all ≈15% of the time. Each reminder costs a little goodwill; one a fortnight. */
 export function remindInvoice(s: GameState, id: string, actor?: CollectionActor): string {
@@ -260,38 +182,4 @@ export function remindInvoice(s: GameState, id: string, actor?: CollectionActor)
  * money accepts more readily, and can be asked to settle the old invoice first. */
 export function owedBy(s: GameState, client: string) {
   return s.receivables.filter((i) => i.client === client && s.day > i.due && i.stage !== "court" && i.stage !== "agency");
-}
-export function askClause(s: GameState, offerId: string, kind: "late" | "keep" | "settle"): string {
-  const g = s.offers.find((x) => x.id === offerId);
-  if (!g) return "";
-  g.cl ??= {};
-  g.neg.c ??= {};
-  if (g.neg.c[kind]) return "";
-  g.neg.c[kind] = true;
-  const r = rng(s),
-    owes = owedBy(s, g.client),
-    c = s.clients[g.client],
-    weak = owes.length > 0 || (c?.unpaid ?? 0) > 0;
-  const say = (m: string) => {
-    g.replies.push(m);
-    return m;
-  };
-  if (kind === "settle") {
-    if (!owes.length) return "";
-    const p = owes.some((i) => i.bad) ? 0.4 : 0.75;
-    if (!r.chance(p)) return say("“We'll sort that out, but separately.”");
-    for (const inv of owes) {
-      earn(s, "Client work|Invoices", inv.amt, `${inv.note || inv.title} · paid before the new job`, inv.sub, inv.client);
-      if (s.clients[inv.client]) s.clients[inv.client].paid += inv.amt; // [#178]
-    }
-    s.receivables = s.receivables.filter((i) => !owes.includes(i));
-    return say(`“Fair enough. We've just paid the ${fmt$(owes.reduce((a, i) => a + i.amt, 0))} we owed you.”`);
-  }
-  const p = kind === "late" ? (weak ? 0.9 : 0.65) : (weak ? 0.75 : 0.4) - (g.big ? 0.2 : 0);
-  if (!r.chance(p)) {
-    g.patience = Math.max(0, g.patience - 0.1);
-    return say(kind === "late" ? "“We don't sign that kind of clause.”" : "“We need the code when it's delivered, not later.”");
-  }
-  g.cl[kind] = true;
-  return say(kind === "late" ? "“OK, late fees in the contract.”" : "“Fine: you hand over the code once we've paid.”");
 }

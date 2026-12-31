@@ -322,7 +322,6 @@ export const GENERIC: Reg = {
     [2008, "ISIC Rev.4 6201 · Computer programming activities"],
   ],
 };
-export const hasRegistry = (cc: string) => cc in REG;
 
 export interface CompanyRecord {
   name: string;

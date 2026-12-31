@@ -1,9 +1,9 @@
-import { act } from "../testPlay";
+import { act, accrueDay } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { newGame } from "../engine";
-import { accrueDay } from "../engine/ledger";
+
 import { Career } from "./person";
 
 it("shows pay amounts without a percentage from zero, then shows later raises", () => {

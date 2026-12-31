@@ -1,9 +1,9 @@
-import { act, tick } from "../testPlay";
+import { act, tick, loanPayments, internTick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { BANK_COLOR, BANKS, bankById } from "./data/banks";
 import { knownBy, myBank, pickBank, resolveBank } from "./banks";
-import { credit, isGuaranteed, lenderById, lendersNow, loanLender, loanPayments, maxLoan, reqs } from "./finance";
-import { INTERN_DAYS, internTick, makePerson } from "./hiring";
+import { credit, isGuaranteed, lenderById, lendersNow, loanLender, maxLoan, reqs } from "./finance";
+import { INTERN_DAYS, makePerson } from "./hiring";
 import { internDays, internLaw, internMaxDays, internMonths } from "./data/internLaw";
 import { registerNow } from "./incorporation";
 import { feed } from "./core";

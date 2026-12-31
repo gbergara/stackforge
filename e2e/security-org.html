@@ -6,7 +6,7 @@ const game = document.querySelector("iframe"), out = document.querySelector("pre
 const wait = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
 game.onload = async () => {
   if (!game.contentWindow.__sf) await new Promise((ok) => game.contentWindow.addEventListener("sf", ok)); // the rules start first
-  if (game.contentWindow.__sf.rules() !== "Dzygar") throw new Error("Dzygar didn't start");
+  if (!game.contentWindow.__sf.rules()) throw new Error("Dzygar didn't start");
   const w = game.contentWindow, d = w.document, sf = w.__sf;
   const check = (v, why) => { if (!v) throw Error(why); };
   const button = text => [...d.querySelectorAll("button")].find(b => b.textContent.trim() === text);

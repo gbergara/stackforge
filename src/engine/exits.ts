@@ -189,16 +189,6 @@ export function toReplace(s: GameState): (ExitRec & { soon?: boolean })[] {
       .reverse(),
   ];
 }
-/** Mark a replacement as posted: a leaver's record, or someone still serving their notice. */
-export function markReplaced(s: GameState, key: string) {
-  const e = (s.exits ?? []).find((x) => `${x.id}@${x.d}` === key);
-  if (e) {
-    e.replaced = true;
-    return;
-  }
-  const p = s.people.find((x) => `${x.id}@${x.notice}` === key);
-  if (p) p.replacing = true;
-}
 /** The job-form profile to replace someone: same role, level, team, work mode, office and main technology. */
 export function replacementOf(e: ExitRec) {
   const rid = e.rid ?? ROLES.find((r) => r.l === e.role)?.id ?? "backend",

@@ -9,14 +9,9 @@ import { changedByHand, pass, play, rulesOn, startRules } from "./rules";
 import { dow } from "../engine/core";
 import { SCHED_DAYS } from "../engine/people";
 import { downloadFile, desktop, fileAutosave, fileLatest, filesOn } from "./savefile";
-import { createBrowserEngineClient } from "./engineWorker";
-import type { EngineClient } from "../engine/workerClient";
 import { isNewerVersion, setStoredChannel, switchChannelUrl } from "./versions";
 import { createIdbChunkBackend } from "./chunkIdb";
 import { exportChunkArchive, importChunkArchive, readChunkSnapshot, writeChunkSnapshot } from "../engine/chunkSave";
-import type { DashboardProjection, ProjectionEnvelope, ProjectionRequest } from "../engine/projection";
-import i18next from "i18next";
-import { lang as currentLang } from "../i18n/core";
 
 const AUTO = "stackforge.v2.autosave",
   SAVE = "stackforge.v2.save";
@@ -36,44 +31,6 @@ declare global {
 
 let S: GameState = null as unknown as GameState;
 let version = 0;
-export type EngineMode = "sync" | "worker";
-const MODE_KEY = "sf.engine";
-let engineMode: EngineMode = "sync";
-let workerClient: EngineClient | null = null;
-let workerProjection: DashboardProjection | null = null;
-let workerCheckpoint: { revision: number; data: string; meta: SaveMeta; reason: string } | null = null;
-let workerCheckpointRevision = -1;
-let workerError: string | null = null;
-let workerQueue: Promise<unknown> = Promise.resolve();
-let workerLoopTimer: ReturnType<typeof setTimeout> | undefined;
-let workerSaveTimer: ReturnType<typeof setTimeout> | undefined;
-const savedEngineMode = (): EngineMode => {
-  try {
-    return localStorage.getItem(MODE_KEY) === "worker" ? "worker" : "sync";
-  } catch {
-    return "sync";
-  }
-};
-export function engineModeSaved(): EngineMode {
-  return savedEngineMode();
-}
-export const getEngineMode = () => engineMode;
-export function useEngineMode(): EngineMode {
-  useSyncExternalStore(subscribe, () => version);
-  return engineMode;
-}
-export function useWorkerProjection(): DashboardProjection | null {
-  useSyncExternalStore(subscribe, () => version);
-  return workerProjection;
-}
-export function useWorkerError(): string | null {
-  useSyncExternalStore(subscribe, () => version);
-  return workerError;
-}
-export function useWorkerCheckpointDay(): number | null {
-  useSyncExternalStore(subscribe, () => version);
-  return workerCheckpoint?.meta.day ?? null;
-}
 let toastMsg: { text: string; id: number } | null = null;
 const subs = new Set<() => void>();
 const emit = () => {
@@ -208,7 +165,7 @@ let last = performance.now(),
 function loop(now: number) {
   const dt = Math.min(1000, now - last);
   last = now;
-  if (S && S.speed > 0 && !onLanding() && engineMode !== "worker") {
+  if (S && S.speed > 0 && !onLanding()) {
     const ff = S.sched.ffw && !inWorkHours(S) ? 4 : 1;
     S.acc += (dt * S.speed * ff) / DAY_MS;
     let n = 0;
@@ -217,8 +174,15 @@ function loop(now: number) {
       n++;
     }
     if (S.acc > 1) S.acc = 0.99;
-    if (n) pass(S, n);
-    if (n) {
+    if (n && !pass(S, n)) {
+      S.speed = S.acc = 0; // the same day would fail again and again
+      toast(
+        tr(
+          "This day couldn't be played, so the game is paused. Nothing is lost. If it happens again, export your save (Game menu) and report it.",
+        ),
+      );
+      emit();
+    } else if (n) {
       if (S.day % 30 === 0) save(AUTO);
       emit(); // a full day changed the game state
     } else if (now - lastClock >= 150) {
@@ -264,7 +228,7 @@ const metaOf = (g: GameState): SaveMeta => ({
   yr: year(g),
   app: g.app,
 });
-const activeGameId = () => (engineMode === "worker" ? (workerProjection?.gameId ?? workerCheckpoint?.meta.gameId ?? S.gameId) : S.gameId);
+const activeGameId = () => S.gameId;
 const metas = (): Record<string, Meta> => {
   try {
     return JSON.parse(localStorage.getItem(META) ?? "{}");
@@ -384,8 +348,7 @@ void dbOk().then((v) => {
 onDbReady(() => {
   dbUp = true;
 });
-/** Write a serialised game snapshot through the existing save protections. Worker checkpoints and the main-thread
- *  save path share this one adapter, so a late compression result can never overwrite a newer save of another game. */
+/** Write a serialised game snapshot through the existing save protections: a late compression result can never overwrite a newer save of another game. */
 export function saveBytes(key: string, data: string, metaIn: SaveMeta): boolean {
   if (newerSave) return false; // [#187] no writes until the newer-save prompt is resolved
   const meta: SaveMeta = { ...metaIn, app: __APP_VERSION__ };
@@ -453,370 +416,12 @@ export function save(key = SAVE): boolean {
   stamp();
   return saveBytes(key, serialize(S), metaOf(S));
 }
-let langWired = false;
 let q: ReturnType<typeof setTimeout> | undefined;
 function queueSave() {
   clearTimeout(q);
   q = setTimeout(() => save(AUTO), 500);
 }
 
-// [#321] Experimental worker mode: the worker owns the authoritative GameState and the main thread receives only
-// compact dashboard/people/jobs projections plus explicit serialized checkpoints for the existing save adapter.
-function workerJob<T>(job: () => Promise<T>): Promise<T> {
-  const next = workerQueue.then(job, job);
-  workerQueue = next.then(
-    () => undefined,
-    () => undefined,
-  );
-  return next;
-}
-function clearWorkerTimers() {
-  clearTimeout(workerLoopTimer);
-  clearTimeout(workerSaveTimer);
-}
-function recordWorkerCheckpoint(revision: number, data: string, meta: SaveMeta, reason: string): boolean {
-  if (revision < workerCheckpointRevision) return false;
-  if (workerCheckpoint && workerCheckpoint.meta.gameId !== meta.gameId) workerCheckpoint = null;
-  workerCheckpointRevision = revision;
-  if (!workerCheckpoint || revision >= workerCheckpoint.revision) workerCheckpoint = { revision, data, meta, reason };
-  return true;
-}
-function persistWorkerCheckpoint(revision: number, data: string, meta: SaveMeta, reason: string, key = AUTO): boolean {
-  if (!recordWorkerCheckpoint(revision, data, meta, reason)) return false;
-  return saveBytes(key, data, meta);
-}
-async function loadWorkerProjection(
-  client: EngineClient,
-  screenRequest: ProjectionRequest = { screen: "dashboard" },
-): Promise<ProjectionEnvelope | null> {
-  const r = await client.project(screenRequest);
-  if (workerClient !== client) return null;
-  if (r.projection.screen === "dashboard") workerProjection = r.projection.projection as DashboardProjection;
-  return r.projection;
-}
-async function bootWorker(game: string): Promise<boolean> {
-  const client = createBrowserEngineClient(handleWorkerCrash);
-  if (!client) return false;
-  workerClient = client;
-  workerProjection = null;
-  workerCheckpoint = null;
-  workerCheckpointRevision = -1;
-  workerError = null;
-  workerQueue = Promise.resolve();
-  const initLang = currentLang();
-  const ready = await client.init({ game, lang: initLang, app: __APP_VERSION__ });
-  if (workerClient !== client) {
-    client.dispose?.();
-    return false;
-  }
-  if (currentLang() !== initLang) await client.lang(currentLang());
-  persistWorkerCheckpoint(ready.revision, ready.checkpoint, ready.meta, "autosave", AUTO);
-  await loadWorkerProjection(client);
-  return workerClient === client;
-}
-function scheduleWorkerLoop() {
-  clearTimeout(workerLoopTimer);
-  if (engineMode !== "worker" || !workerClient || !workerProjection) return;
-  const { speed, ff } = workerProjection;
-  if (speed <= 0) return;
-  const wait = Math.max(50, DAY_MS / (speed * Math.max(1, ff)));
-  workerLoopTimer = setTimeout(() => {
-    void workerTickDay();
-  }, wait);
-}
-function queueWorkerSave() {
-  if (engineMode !== "worker" || !workerClient) return;
-  clearTimeout(workerSaveTimer);
-  workerSaveTimer = setTimeout(() => {
-    void workerSnapshot("autosave");
-  }, 500);
-}
-function failWorkerToSync(message: string, ck: { data: string; meta: SaveMeta } | null) {
-  clearWorkerTimers();
-  try {
-    if (ck) {
-      S = deserialize(ck.data);
-      saveBytes(AUTO, ck.data, ck.meta);
-      hadSave = true;
-    }
-    workerCheckpoint = null;
-    workerCheckpointRevision = -1;
-    workerClient = null;
-    workerProjection = null;
-    workerError = null;
-    engineMode = "sync";
-    try {
-      localStorage.setItem(MODE_KEY, "sync");
-    } catch {}
-    emit();
-    toast(tr("The simulation worker stopped ({{v0}}). Continuing on the main thread from day {{day}}.", { v0: message, day: S.day }));
-  } catch (e) {
-    toast(tr("The simulation worker stopped and the checkpoint didn't load: {{v0}}", { v0: String((e as Error)?.message ?? e) }));
-  }
-}
-function handleWorkerCrash(message: string) {
-  if (engineMode !== "worker") return;
-  const lastSeen = workerProjection?.day ?? null;
-  const previous = workerCheckpoint;
-  const old = workerClient;
-  const lastRevision = old?.revision() ?? previous?.revision ?? 0;
-  workerClient = null;
-  workerProjection = null;
-  workerError = message;
-  clearWorkerTimers();
-  old?.dispose?.();
-  emit();
-  if (!previous) {
-    failWorkerToSync(message, null);
-    return;
-  }
-  const client = createBrowserEngineClient(handleWorkerCrash);
-  if (!client) {
-    failWorkerToSync(message, previous);
-    return;
-  }
-  workerClient = client;
-  workerQueue = Promise.resolve();
-  emit();
-  void (async () => {
-    try {
-      await client.recover(previous.data);
-      if (workerClient !== client) return;
-      workerCheckpoint = { revision: 0, data: previous.data, meta: previous.meta, reason: "recovered" };
-      workerCheckpointRevision = 0;
-      await loadWorkerProjection(client);
-      if (workerClient !== client) return;
-      workerError = null;
-      const lost = lastSeen != null ? Math.max(0, lastSeen - previous.meta.day) : 0,
-        lostRevs = Math.max(0, lastRevision - previous.revision);
-      if (lost > 0)
-        toast(
-          lost === 1
-            ? tr("The worker restarted from day {{day}}: 1 unsaved day was lost.", { day: previous.meta.day })
-            : tr("The worker restarted from day {{day}}: {{n}} unsaved days were lost.", { day: previous.meta.day, n: lost }),
-        );
-      else if (lostRevs > 0)
-        toast(
-          lostRevs === 1
-            ? tr("The worker restarted from day {{day}}: 1 unsaved change was lost.", { day: previous.meta.day })
-            : tr("The worker restarted from day {{day}}: {{n}} unsaved changes were lost.", { day: previous.meta.day, n: lostRevs }),
-        );
-      else toast(tr("The worker restarted from the latest saved checkpoint."));
-      emit();
-      scheduleWorkerLoop();
-    } catch {
-      if (workerClient !== client) return;
-      client.dispose?.();
-      failWorkerToSync(message, previous);
-    }
-  })();
-}
-export async function setEngineMode(mode: EngineMode): Promise<void> {
-  if (mode === engineMode && (mode === "sync" || workerClient)) return;
-  if (mode === "worker") {
-    const snapshot = serialize(S);
-    const prev = engineMode;
-    engineMode = "worker";
-    workerError = null;
-    workerProjection = null;
-    clearWorkerTimers();
-    emit();
-    try {
-      const ok = await bootWorker(snapshot);
-      if (!ok || engineMode !== "worker") throw new Error("worker init failed");
-      try {
-        localStorage.setItem(MODE_KEY, "worker");
-      } catch {}
-      emit();
-      scheduleWorkerLoop();
-      if (prev !== "worker") toast(tr("Worker mode: the simulation now runs off the main thread (dashboard pilot)."));
-    } catch (e) {
-      if (engineMode !== "worker") return;
-      workerClient?.dispose?.();
-      workerClient = null;
-      workerProjection = null;
-      workerCheckpoint = null;
-      workerCheckpointRevision = -1;
-      workerError = null;
-      engineMode = prev === "worker" ? "sync" : prev;
-      try {
-        localStorage.setItem(MODE_KEY, engineMode);
-      } catch {}
-      emit();
-      toast(
-        tr("The simulation worker couldn't start ({{v0}}). Continuing on the main thread.", { v0: String((e as Error)?.message ?? e) }),
-      );
-    }
-    return;
-  }
-  if (engineMode !== "worker") return;
-  clearWorkerTimers();
-  const client = workerClient;
-  let data = workerCheckpoint?.data ?? null;
-  if (client) {
-    try {
-      const snap = await client.snapshot("manual");
-      data = snap.data;
-      persistWorkerCheckpoint(snap.revision, snap.data, snap.meta, "manual", AUTO);
-    } catch {
-      /* fall back to the latest acknowledged checkpoint */
-    }
-    client.dispose?.();
-  }
-  if (!data) {
-    toast(tr("Couldn't leave worker mode: there is no checkpoint to restore."));
-    return;
-  }
-  try {
-    S = deserialize(data);
-  } catch (e) {
-    toast(tr("Couldn't leave worker mode: the checkpoint didn't load ({{v0}}).", { v0: String((e as Error)?.message ?? e) }));
-    return;
-  }
-  hadSave = true;
-  workerClient = null;
-  workerProjection = null;
-  workerCheckpoint = null;
-  workerCheckpointRevision = -1;
-  workerError = null;
-  workerQueue = Promise.resolve();
-  engineMode = "sync";
-  try {
-    localStorage.setItem(MODE_KEY, "sync");
-  } catch {}
-  emit();
-  toast(tr("Back on the main thread."));
-}
-export async function workerCommand(action: Action): Promise<string> {
-  const client = workerClient;
-  if (!client || engineMode !== "worker") return "";
-  return workerJob(async () => {
-    if (workerClient !== client) return "";
-    try {
-      const r = await client.command(action, { screen: "dashboard" });
-      if (workerClient !== client) return "";
-      if (r.projection?.screen === "dashboard") workerProjection = r.projection.projection as DashboardProjection;
-      if (r.outcome) toast(r.outcome);
-      emit();
-      scheduleWorkerLoop();
-      queueWorkerSave();
-      return r.outcome;
-    } catch (e) {
-      if (workerClient === client) {
-        workerError = String((e as Error)?.message ?? e);
-        emit();
-      }
-      return "";
-    }
-  });
-}
-export async function workerTickDay(): Promise<void> {
-  const client = workerClient;
-  if (!client || engineMode !== "worker") return;
-  return workerJob(async () => {
-    if (workerClient !== client) return;
-    try {
-      const nextDay = (workerProjection?.day ?? 0) + 1;
-      const r = await client.tick(1, true, { screen: "dashboard" });
-      if (workerClient !== client) return;
-      if (r.projection?.screen === "dashboard") workerProjection = r.projection.projection as DashboardProjection;
-      if (r.checkpoint && r.meta) {
-        recordWorkerCheckpoint(r.revision, r.checkpoint, r.meta, "autosave");
-        if (nextDay % 30 === 0) saveBytes(AUTO, r.checkpoint, r.meta);
-      }
-      emit();
-      scheduleWorkerLoop();
-    } catch (e) {
-      if (workerClient === client) {
-        workerError = String((e as Error)?.message ?? e);
-        emit();
-      }
-    }
-  });
-}
-export async function workerProject(request: ProjectionRequest): Promise<ProjectionEnvelope> {
-  const client = workerClient;
-  if (!client || engineMode !== "worker") throw new Error("worker mode is not active");
-  return workerJob(async () => {
-    if (workerClient !== client) throw new Error("the worker changed");
-    const r = await client.project(request);
-    if (workerClient !== client) throw new Error("the worker changed");
-    if (request.screen === "dashboard" && r.projection.screen === "dashboard") {
-      workerProjection = r.projection.projection as DashboardProjection;
-      emit();
-      scheduleWorkerLoop();
-    }
-    return r.projection;
-  });
-}
-export async function workerSnapshot(reason: "autosave" | "manual" | "exit" = "autosave"): Promise<boolean> {
-  const client = workerClient;
-  if (!client || engineMode !== "worker") return false;
-  return workerJob(async () => {
-    if (workerClient !== client) return false;
-    try {
-      const snap = await client.snapshot(reason);
-      if (workerClient !== client) return false;
-      persistWorkerCheckpoint(snap.revision, snap.data, snap.meta, reason, reason === "manual" ? SAVE : AUTO);
-      emit();
-      return true;
-    } catch (e) {
-      if (workerClient === client) {
-        workerError = String((e as Error)?.message ?? e);
-        emit();
-      }
-      return false;
-    }
-  });
-}
-/** Replace the worker's game from a serialized checkpoint (debug/perf harness and staged game loading). */
-export async function workerLoadCheckpoint(data: string): Promise<boolean> {
-  const client = workerClient;
-  if (!client || engineMode !== "worker") return false;
-  return workerJob(async () => {
-    if (workerClient !== client) return false;
-    const ready = await client.recover(data);
-    if (workerClient !== client) return false;
-    workerCheckpoint = { revision: 0, data, meta: ready.meta, reason: "manual" };
-    workerCheckpointRevision = 0;
-    await loadWorkerProjection(client);
-    if (workerClient !== client) return false;
-    emit();
-    scheduleWorkerLoop();
-    return true;
-  });
-}
-/** Advance the authoritative worker by whole days, waiting for each committed projection. */
-export async function workerAdvance(days: number): Promise<number> {
-  if (engineMode !== "worker" || !workerClient) return 0;
-  const n = Math.max(0, Math.min(100000, Math.floor(days)));
-  for (let i = 0; i < n; i++) await workerTickDay();
-  return workerProjection?.day ?? 0;
-}
-export async function setWorkerLang(next: string) {
-  const client = workerClient;
-  if (!client || engineMode !== "worker") return;
-  await workerJob(async () => {
-    if (workerClient !== client) return;
-    try {
-      await client.lang(next);
-      if (workerClient !== client) return;
-      await loadWorkerProjection(client);
-      emit();
-      scheduleWorkerLoop();
-    } catch {
-      /* the crash handler reports a dead worker */
-    }
-  });
-}
-function saveOnExit() {
-  if (engineMode === "worker" && workerClient) {
-    if (workerCheckpoint) saveBytes(AUTO, workerCheckpoint.data, workerCheckpoint.meta);
-    else if (S) save(AUTO);
-    return;
-  }
-  save(AUTO);
-}
 /** The text of a slot (uncompressed JSON), or null. */
 export async function slotText(key: string): Promise<string | null> {
   const t = localStorage.getItem(key);
@@ -1210,11 +815,11 @@ export function importSave(json: string): boolean {
   }
 }
 
-export function boot(onReady: () => void) {
+/** Loads the last game and starts the clock. `onReady` says whether this browser can play: if it can't, the game is
+ *  only there to be downloaded, and nothing is written. */
+export function boot(onReady: (canPlay: boolean) => void) {
   const start = async (data: Record<string, unknown> = {}) => {
-    // the game opens at once: until the kernel is unpacked, the TypeScript rules play the same game (?ts: only those)
-    const ready = startRules(/[?&]ts\b/.test(location.search));
-    if (/[?&]debug/.test(location.search)) await ready; // the browser tests are about the kernel
+    const canPlay = await startRules();
     let g: GameState | null = null;
     if (typeof data.game === "string")
       try {
@@ -1225,28 +830,21 @@ export function boot(onReady: () => void) {
       }
     if (!g && !/[?&]fresh/.test(location.search)) g = await latestSave();
     fresh = !g;
-    engineMode = savedEngineMode();
     S = g || newGame();
     hadSave = !fresh;
+    if (!canPlay) return onReady(false);
     // after an update reloads the page (hot snapshot), go straight back into the game
     let back = false;
     try {
       back = !fresh && sessionStorage.getItem(IN_GAME) === S.gameId;
     } catch {}
     if (typeof data.game !== "string" && !/[?&]debug/.test(location.search) && !back) landingFor = S.gameId;
-    if (!langWired) {
-      langWired = true;
-      i18next.on("languageChanged", (l) => {
-        void setWorkerLang(l);
-      });
-    }
     addEventListener("visibilitychange", () => {
       if (!document.hidden) return;
-      if (engineMode === "worker" && workerClient) void workerSnapshot("autosave");
-      else save(AUTO);
+      save(AUTO);
     });
     void persist(); // [M127] ask the browser to keep this site's storage
-    addEventListener("pagehide", () => saveOnExit());
+    addEventListener("pagehide", () => save(AUTO));
     window.claude?.hot?.snapshot?.(() => ({ game: serialize(stamp()) }));
     if (/[?&]debug/.test(location.search))
       Object.assign(window, {
@@ -1271,15 +869,7 @@ export function boot(onReady: () => void) {
           translatedKeys,
           tx,
           jobTitles,
-          worker: createBrowserEngineClient,
-          mode: () => engineMode,
           rules: rulesOn,
-          loadWorker: (json: string) => workerLoadCheckpoint(json),
-          workerDays: (n: number) => workerAdvance(n),
-          workerTick: () => workerTickDay(),
-          workerProjection: (request: ProjectionRequest) => workerProject(request),
-          workerCommand: (action: Action) => workerCommand(action),
-          workerSnapshot: (reason?: "autosave" | "manual" | "exit") => workerSnapshot(reason),
           chunks: {
             open: (name?: string) => createIdbChunkBackend(name),
             write: writeChunkSnapshot,
@@ -1291,7 +881,7 @@ export function boot(onReady: () => void) {
       });
     if (/[?&]debug/.test(location.search)) dispatchEvent(new Event("sf")); // the browser tests wait for it
     requestAnimationFrame(loop);
-    onReady();
+    onReady(true);
     if (!/[?&]fresh/.test(location.search))
       void (async () => {
         // [M120] the desktop app: files on, and the newest file wins

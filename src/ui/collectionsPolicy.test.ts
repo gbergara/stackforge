@@ -1,12 +1,12 @@
 // [#278] Automatic collections policy and the collection history are visible in Finance and Client work, translated.
-import { act } from "../testPlay";
+import { act, setCollectionsPolicy } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { newGame, type GameState, type Person, type RoleId, type Sk } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
-import { collectionsAutoTick, setCollectionsPolicy } from "../engine/collectionsPolicy";
+import { collectionsAutoTick } from "../engine/collectionsPolicy";
 import { setLang } from "../i18n";
 import { CollectionTimeline, CollectionsPolicyCard } from "./CollectionHistory";
 import { Finance, Invoices } from "./screens/Finance";

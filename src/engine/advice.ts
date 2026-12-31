@@ -30,20 +30,6 @@ export const playDone = (s: GameState, p: Product, x: Play): number | null => {
   const d = s.adviceDone?.[playKey(p, x)];
   return d != null && s.day - d < ADVICE_DAYS ? d : null;
 };
-export function advicePlay(s: GameState, key: string, run: () => string): string {
-  // some actions answer with a message on success too ("Job posted…"): it counts as done if the game changed
-  const snap = () => JSON.stringify({ ...s, feed: undefined, adviceDone: undefined });
-  const ids = new Set(s.jobs.map((j) => j.id)),
-    before = snap(),
-    r = run();
-  if (snap() === before) return r || tr("Nothing changed.");
-  for (const j of s.jobs)
-    if (!ids.has(j.id)) j.src = `Market advice on ${s.products.find((q) => q.id === key.split(":")[0])?.name ?? "a product"}`;
-  s.adviceDone ??= {};
-  s.adviceDone[key] = s.day;
-  for (const [k, d] of Object.entries(s.adviceDone)) if (s.day - d > 120) delete s.adviceDone[k];
-  return r;
-}
 export interface Advice {
   text: string;
   plays: Play[];

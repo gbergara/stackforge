@@ -1,4 +1,3 @@
-import { feedMsg } from "../i18n/messages";
 import { tr, kept } from "../i18n/core";
 // [M125] Estate agents. You pick an agency (each with its own terms) and give it a brief; after a few days it
 // brings a shortlist. Models:
@@ -11,14 +10,11 @@ import { tr, kept } from "../i18n/core";
 //    paid by the landlord, so they charge you a retainer. Exclusive agreements: if you close anything of that kind in the
 //    brief's area while it runs, the fee is due anyway (that's what exclusivity means).
 import type { GameState } from "./types";
-import { feed, fmt$, rng, uid, year } from "./core";
-import { citiesIn, cityById } from "./data/offices";
-import { CNAME } from "./data/people";
+import { year } from "./core";
+import { cityById } from "./data/offices";
 import { HOMES } from "./data/life";
-import { personal, priceOf, rentOf } from "./life";
-import { homeCity, makeHomeListing, type HomeListing } from "./homes";
-import { makeListing } from "./offices";
-import { spend } from "./ledger";
+import { priceOf, rentOf } from "./life";
+import { homeCity, type HomeListing } from "./homes";
 import { idx } from "./pit";
 import { localFirms } from "./localNames";
 import { firmLang } from "./data/localFirms";
@@ -288,161 +284,4 @@ export function maut(xs: { price: number; morale: number; cond: number; size: nu
 export function successFee(ag: Agency, deal: "buy" | "rent", v: number) {
   if (ag.flat) return ag.flat;
   return Math.round(deal === "buy" ? v * ag.buyFee : v * ag.rentFee);
-}
-
-export function placeBrief(s: GameState, b: Omit<Brief, "id" | "at" | "due" | "until">): string {
-  const ag = agencyById(b.ag, b.cc, year(s));
-  if (!ag || ag.from > year(s)) return tr("That agency isn't around yet.");
-  if (!ag.kinds.includes(b.kind)) return tr("{{name}} doesn't do {{v1}}.", { name: ag.name, v1: b.kind === "home" ? "homes" : "offices" });
-  if (b.kind === "office" && !s.company) return tr("Register a company first: offices are leased by the company.");
-  const why = canSearch(s, ag, b.cc, b.city);
-  if (why) return why;
-  s.briefs ??= [];
-  const ex = s.briefs.find((x) => !x.done && x.kind === b.kind && x.ag !== ag.id && agencyById(x.ag)!.excl && s.day < x.until);
-  if (ex)
-    return tr("You signed an exclusive search with {{name}} until {{v1}} days from now.", {
-      name: agencyById(ex.ag, ex.cc, year(s))!.name,
-      v1: ex.until - s.day,
-    });
-  if (s.briefs.some((x) => !x.done && x.kind === b.kind && x.ag === ag.id))
-    return tr("{{name}} is already searching for you.", { name: ag.name });
-  const pay = b.kind === "home" ? s.savings : s.cash;
-  if (pay < ag.retainer) return tr("{{name}} wants a {{v1}} retainer upfront.", { name: ag.name, v1: fmt$(ag.retainer) });
-  if (ag.retainer) {
-    if (b.kind === "home") personal(s, -ag.retainer, `${ag.name}: home search retainer`);
-    else spend(s, "Office|Agent fees", ag.retainer, `${ag.name}: search retainer`);
-  }
-  const r = rng(s),
-    due = s.day + r.int(ag.days[0], ag.days[1]);
-  s.briefs.push({ ...b, id: uid(s, "br"), at: s.day, due, until: s.day + Math.max(ag.excl, due - s.day + 30) });
-  const where = b.city ? cityById(b.city).l : (CNAME[b.cc] ?? b.cc);
-  return tr("{{name}} is searching {{where}} for you: a shortlist in about {{v2}} days.{{v3}}", {
-    name: ag.name,
-    where,
-    v2: due - s.day,
-    v3: ag.excl ? tr(" Exclusive for {{excl}} days.", { excl: ag.excl }) : "",
-  });
-}
-export function cancelBrief(s: GameState, id: string): string {
-  const b = (s.briefs ?? []).find((x) => x.id === id);
-  if (!b) return "";
-  b.done = true;
-  b.until = Math.min(b.until, s.day + (agencyById(b.ag)?.excl ? 14 : 0)); // the exclusive period runs out two weeks after you cancel
-  return tr("Search with {{name}} cancelled.", { name: agencyById(b.ag, b.cc, year(s))?.name });
-}
-
-/** Run one search: screen the pool, keep what meets the hard limits, score, shortlist three. */
-export function runSearch(s: GameState, b: Brief) {
-  const ag = agencyById(b.ag, b.cc, year(s))!,
-    r = rng(s);
-  const cities = b.city ? [b.city] : citiesIn(b.cc).map((c) => c.id);
-  const cands: (HomeListing | OfficeListing)[] = [];
-  for (let i = 0; i < ag.pool * 3 && cands.length < ag.pool; i++) {
-    const c = r.pick(cities)!;
-    let l: HomeListing | OfficeListing;
-    if (b.kind === "home") {
-      const h = makeHomeListing(s, c);
-      if (h.sale !== (b.deal === "buy")) {
-        if (!HOMES.find((x) => x.id === h.type)!.buy && b.deal === "buy") continue;
-        h.sale = b.deal === "buy";
-      }
-      l = h;
-    } else {
-      const o = makeListing(s, c, b.deal === "buy" ? "office" : undefined);
-      if (b.deal === "buy" && !o.price) continue;
-      l = o;
-    }
-    if (r.chance(ag.offMkt)) {
-      const d = Math.round(r.range(0.06, 0.18) * 100) / 100;
-      discount(l, b.kind, d);
-      l.hot = d;
-    }
-    cands.push(l);
-  }
-  const ok = cands.filter((l) => {
-    const x = attrs(s, l, b.kind, b.deal);
-    return (!b.max || x.price <= b.max) && (!b.minSize || x.size >= b.minSize) && (!b.minCond || x.cond >= b.minCond);
-  });
-  const U = maut(
-      ok.map((l) => attrs(s, l, b.kind, b.deal)),
-      b.w,
-    ),
-    sig = 0.3 * (1 - ag.skill);
-  const pick = ok
-    .map((l, i) => ({ l, u: U[i] + r.gauss(0, sig) }))
-    .sort((a, b) => b.u - a.u)
-    .slice(0, 3)
-    .map((x) => x.l);
-  for (const l of pick) {
-    if (ag.neg) discount(l, b.kind, ag.neg * r.range(0.5, 1.5));
-    Object.assign(l, { via: ag.id, brief: b.id, expires: s.day + 30, since: s.day });
-    if (b.kind === "home") (s.homeMarket ??= []).push(l as HomeListing);
-    else s.officeMarket.push(l as OfficeListing);
-  }
-  b.done = true;
-  b.found = pick.map((l) => l.id);
-  const where = b.city ? cityById(b.city).l : (CNAME[b.cc] ?? b.cc);
-  feed(
-    s,
-    pick.length ? "good" : "",
-    pick.length
-      ? feedMsg("{{name}} found {{length}} {{v2}} in {{where}}", {
-          name: ag.name,
-          length: pick.length,
-          v2: pick.length === 1 ? "match" : "matches",
-          where,
-        })
-      : feedMsg("{{name}} found nothing in {{where}}", { name: ag.name, where }),
-    pick.length
-      ? feedMsg(
-          "They screened {{length}} places; {{v1}} met your limits. The shortlist is in {{v2}} for 30 days, marked with their name.",
-          {
-            length: cands.length,
-            v1: ok.length,
-            v2: b.kind === "home" ? feedMsg("Personal → Home → Market") : feedMsg("Company → Offices → Market"),
-          },
-        )
-      : feedMsg(
-          "They screened {{length}} places and none met your limits ({{v1}} of {{v2}}). Loosen the budget, size or condition, and try again.",
-          { length: cands.length, v1: ok.length, v2: cands.length },
-        ),
-  );
-}
-function discount(l: HomeListing | OfficeListing, kind: AgKind, d: number) {
-  if (kind === "home") {
-    const h = l as HomeListing;
-    if (h.sale) h.f *= 1 - d;
-    else h.fr *= 1 - d * 0.6;
-  } else {
-    const o = l as OfficeListing;
-    o.price = Math.round((o.price * (1 - d)) / 1000) * 1000;
-    o.rent = Math.round((o.rent * (1 - d * 0.6)) / 5) * 5;
-  }
-}
-/** Daily: deliver shortlists that are due. */
-export function agentsDay(s: GameState) {
-  for (const b of s.briefs ?? []) if (!b.done && s.day >= b.due) runSearch(s, b);
-  if (s.briefs && s.briefs.length > 30) s.briefs = s.briefs.filter((b) => !b.done || s.day < b.until || s.day - b.at < 365).slice(-30);
-}
-/** After you close on a listing: the agency's fee, if it found it or if an exclusive search covers that area. */
-export function agentDeal(
-  s: GameState,
-  kind: AgKind,
-  l: (HomeListing | OfficeListing) & { via?: string },
-  deal: "buy" | "rent",
-  value: number,
-): string {
-  const cc = cityById(l.city).cc;
-  const ex = (s.briefs ?? []).find((b) => b.kind === kind && agencyById(b.ag)!.excl && s.day < b.until && b.cc === cc && b.ag !== l.via);
-  const ag = agencyById(l.via, cc, year(s)) ?? (ex ? agencyById(ex.ag, cc, year(s)) : undefined);
-  if (!ag) return "";
-  const fee = successFee(ag, deal, value);
-  if (!fee) return tr(" {{name}}'s fee is paid by the landlord.", { name: ag.name });
-  if (kind === "home") personal(s, -fee, `${ag.name}: agency fee`);
-  else spend(s, "Office|Agent fees", fee, `${ag.name}: success fee`);
-  return tr(" {{name}}'s fee: {{v1}}{{v2}}.", {
-    name: ag.name,
-    v1: fmt$(fee),
-    v2: !l.via && ex ? tr(" (your exclusive agreement with them covers it, though you found it yourself)") : "",
-  });
 }

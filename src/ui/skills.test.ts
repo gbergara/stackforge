@@ -1,7 +1,8 @@
 // [#141] One list of skills for every card: nine of them, named, in the order the weekly history stores them.
+import { learnTick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
-import { learnTick } from "../engine/people";
+
 import { registerNow } from "../engine/incorporation";
 import { skillsOf } from "./skills";
 

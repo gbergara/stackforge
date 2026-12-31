@@ -37,8 +37,6 @@ import { newBooks } from "./ledger";
 import { makeOffer } from "./contracts";
 import { defaultTp } from "./hiring";
 import { allocateDay } from "./work";
-
-export const SAVE_VERSION = 2;
 /** [M131] A new game starts on the first Monday after Epiphany, 1996: the web is a year old in Spain (Infovía opened Dec 1995). */
 export const START_YEAR = 1996;
 

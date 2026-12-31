@@ -3,7 +3,7 @@ import { messageFields } from "./feedText";
 import { tr, en, lang, locale } from "../i18n/core";
 import { roleOf } from "./data/people";
 // Shared helpers: calendar, ids, feed, money. Every system imports from here.
-import type { FeedItem, FeedType, GameState, Person, Team, Product } from "./types";
+import type { FeedItem, FeedType, GameState, Person, Team } from "./types";
 import { Rng } from "./rng";
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -294,7 +294,6 @@ export const teamsByPerson = (s: GameState): ReadonlyMap<string, Team> => {
   }
   return c!.map;
 };
-export const product = (s: GameState, id: string): Product | undefined => s.products.find((p) => p.id === id);
 export const firstName = (p: Person) => (p.founder ? "You" : p.name.split(" ")[0]);
 export const isSolo = (s: GameState) => s.people.length === 1;
 

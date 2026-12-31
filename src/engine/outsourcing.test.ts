@@ -1,16 +1,14 @@
 // [#266] Outsourcing subsidiaries staffed by real teams, people, client contracts and their own management P&L.
-import { act, tick } from "../testPlay";
+import { act, tick, contractsTick, receivablesTick, autoOutsourcingTick, mergeSub, sellSub, trimSub } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { deserialize, newGame, serialize, type GameState, type Offer, type Person } from "./index";
 import { makePerson } from "./hiring";
 import { registerNow } from "./incorporation";
 
-import { contractsTick, receivablesTick } from "./contracts";
 import { employerSS } from "./ledger";
 import { desksUsed, officeMonthly } from "./offices";
 import { entitySetupCost } from "./employment";
 import {
-  autoOutsourcingTick,
   groupSubHeads,
   isOutsourcingSub,
   outsourcingCapacity,
@@ -22,7 +20,7 @@ import {
   spinOutPlan,
   subHeads,
 } from "./outsourcing";
-import { mergeSub, salePrice, sellSub, subValue, trimSub, type Sub } from "./acquisitions";
+import { salePrice, subValue, type Sub } from "./acquisitions";
 import { subsidiaryReview } from "./subsidiaryReview";
 import { ranking } from "./ranking";
 import { toReplace, turnover } from "./exits";

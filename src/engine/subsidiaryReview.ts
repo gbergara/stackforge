@@ -3,8 +3,19 @@
 // MERGE_MAX and trimPlan (Cobb–Douglas revenue × kept share^0.75).
 import type { GameState, Person } from "./types";
 import { MERGE_MAX, subValue, trimPlan, type Sub } from "./acquisitions";
-import { financeAdvisor } from "./footprintReview";
-import { seatHolder } from "./exec";
+import { roleOf } from "./data/people";
+import { leaderSkill, seatHolder } from "./exec";
+
+/** The CFO if the seat is held, else the best finance person (accountant/manager). No finance person, no review. */
+function financeAdvisor(s: GameState): { p: Person; seat: string; skill: number } | null {
+  if (!s.company) return null;
+  const h = seatHolder(s, "finance");
+  if (h.who) return { p: h.who, seat: "CFO", skill: leaderSkill(h.who) };
+  const f = s.people
+    .filter((p) => !p.founder && roleOf(p.role).d === "finance" && !p.notice)
+    .sort((a, b) => leaderSkill(b) - leaderSkill(a))[0];
+  return f ? { p: f, seat: "Finance team", skill: leaderSkill(f) } : null;
+}
 
 export type SubsidiaryAction = "merge" | "keep" | "sell" | "trim";
 export type SubsidiaryConfidence = "confident" | "fairly sure" | "a hunch";

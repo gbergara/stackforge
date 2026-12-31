@@ -10,13 +10,11 @@
 //  - Top 100: every January a trade-press feature lists the year's largest software companies by revenue (the world
 //    ranking: Zipf's law, ranking.ts) and where you placed.
 import type { GameState } from "./types";
-import { dateOf, feed, fmt$, rng, year } from "./core";
-import { feedMsg } from "../i18n/messages";
+import { fmt$, year } from "./core";
 import { kept, tr } from "../i18n/core";
 import { extraBalance } from "./accounts";
 import { valuation } from "./funding";
-import { ranking, fmtRank } from "./ranking";
-import { vote } from "./board";
+import { fmtRank } from "./ranking";
 import { homeEquity, carValue } from "./life";
 import { propEquity } from "./property";
 
@@ -69,88 +67,6 @@ export function endingsOpen(s: GameState): EndingKind[] {
   if (s.saleCo) out.push("sale");
   out.push("retire");
   return out;
-}
-
-/** Hire a banker to find a buyer for the whole company. */
-export function exploreSale(s: GameState): string {
-  if (!s.company) return tr("Register a company first.");
-  if (s.ended) return "";
-  if (s.saleCo || s.saleCoAt) return tr("A banker is already looking for buyers.");
-  if (companyValue(s) <= 0) return tr("Nobody buys a company without revenue.");
-  s.saleCoAt = s.day + rng(s).int(90, 180);
-  return tr("A banker is looking for buyers for the whole company. Expect an offer in 3–6 months.");
-}
-
-/** Daily: the buyer's offer arrives; every January, the Top 100. */
-export function endingTick(s: GameState) {
-  if (s.saleCoAt && s.day >= s.saleCoAt) {
-    s.saleCoAt = undefined;
-    const r = rng(s),
-      prem = r.range(0.2, 0.5),
-      price = Math.round((companyValue(s) * (1 + prem)) / 1e4) * 1e4;
-    s.saleCo = { price, by: r.pick(["A larger rival", "A private equity fund", "A global software group"]), until: s.day + 30 };
-    feed(
-      s,
-      "decision",
-      feedMsg("An offer for the whole company: {{v0}}", { v0: fmt$(price) }),
-      feedMsg(
-        "A buyer offers {{v0}} ({{v1}}% over its value). Your {{v2}}% would bring you {{v3}}. Accepting ends your story with the company; the offer stands for 30 days: Ranking → Your legacy.",
-        { v0: fmt$(price), v1: Math.round(prem * 100), v2: Math.round(myPct(s) * 100), v3: fmt$(price * myPct(s)) },
-      ),
-    );
-  }
-  if (s.saleCo && s.day >= s.saleCo.until) s.saleCo = undefined;
-  const d = dateOf(s);
-  if (d.getMonth() === 0 && d.getDate() === 15 && s.company && s.world && (s.top100 ?? 0) < year(s)) top100(s);
-}
-
-function top100(s: GameState) {
-  s.top100 = year(s);
-  const rows = ranking(s).filter((x) => !x.synth),
-    me = rows.find((x) => x.me);
-  const top = rows
-    .slice(0, 5)
-    .map((x) => x.name)
-    .join(", ");
-  const inIt = me && me.rank <= 100;
-  feed(
-    s,
-    inIt ? "good" : "",
-    feedMsg("The Top 100 software companies of {{y}}", { y: year(s) - 1 }),
-    inIt
-      ? feedMsg("Led by {{top}}. You are {{rank}}.", { top, rank: fmtRank(me!.rank) })
-      : feedMsg("Led by {{top}}. You are not on the list yet ({{rank}}).", { top, rank: me ? fmtRank(me.rank) : "—" }),
-  );
-}
-
-/** End the story. A sale needs the board when there is one; it pays your share and the company leaves your hands. */
-export function endGame(s: GameState, k: EndingKind): string {
-  if (!endingsOpen(s).includes(k)) return "";
-  let price: number | undefined;
-  if (k === "sale") {
-    const o = s.saleCo!;
-    if (s.board) {
-      const v = vote(s, s.board.conf / 100 + 0.3);
-      if (!v.pass) return tr("The board voted {{v0}}–{{v1}} against selling the company.", { v0: v.no, v1: v.yes });
-    }
-    price = o.price;
-    s.savings += Math.round(price * myPct(s));
-    s.saleCo = undefined;
-  }
-  const L = legacy(s);
-  const stake = k === "sale" ? 0 : L.stake;
-  const score = Math.round(deflate(s, L.worth + stake));
-  s.ended = { k, day: s.day, score, worth: Math.round(L.worth), stake: Math.round(stake), price };
-  feed(
-    s,
-    "good",
-    feedMsg("The end: {{v0}}", { v0: feedMsg(ENDINGS[k]) }),
-    feedMsg("Your legacy score is {{v0}} in {{y}} euros. You can keep playing: Ranking → Your legacy shows your story.", {
-      v0: fmt$(score),
-      y: L.from,
-    }),
-  );
-  return tr("Your story ends here: {{v0}}.", { v0: endingLabels()[k] });
 }
 
 export interface StoryItem {

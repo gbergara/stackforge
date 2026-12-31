@@ -9,19 +9,8 @@ export const logistic = (x: number, k = 1, x0 = 0) => 1 / (1 + Math.exp(-k * (x 
 /** [M6] Bass diffusion (Bass 1969): one forward-Euler step of dN/dt = (p + q·N/M)(M − N). */
 export const bassStep = (N: number, M: number, p: number, q: number, dt: number) => (N >= M ? 0 : (p + (q * N) / M) * (M - N) * dt);
 
-/** [M7] Multinomial logit shares (McFadden 1974), log-sum-exp for stability. */
-export function logitShares(U: number[]): number[] {
-  const m = Math.max(...U);
-  const e = U.map((u) => Math.exp(u - m));
-  const s = e.reduce((a, b) => a + b, 0);
-  return e.map((x) => x / s);
-}
-
 /** [M8] Bayesian average: shrink the observed mean R (v votes) toward a prior C with weight m. */
 export const bayesAvg = (R: number, v: number, C: number, m: number) => (v * R + m * C) / (v + m);
-
-/** [M9] Exponentially weighted moving average step. */
-export const ewma = (x: number, target: number, alpha: number) => x + alpha * (target - x);
 
 /** [M10] Brooks's law: communication channels in a group of n people. */
 export const channels = (n: number) => (n * (n - 1)) / 2;
@@ -149,9 +138,6 @@ export const adbudg = (x: number, lo: number, hi: number, c: number, d: number) 
  * period of exposure t at detection rate b is 1 − e^(−b·t).
  */
 export const goelOkumotoFound = (latent: number, b: number, t: number) => latent * (1 - Math.exp(-b * t));
-
-/** [M17] Banister impulse–response fatigue: F ← F·e^(−1/τ) + load. */
-export const banister = (F: number, load: number, tau: number) => F * Math.exp(-1 / tau) + load;
 
 /** [M24] Kano decay: a feature's delight fades toward "expected" with half-life h (days). */
 export const kanoDelight = (ageDays: number, halfLife: number) => Math.pow(0.5, ageDays / halfLife);

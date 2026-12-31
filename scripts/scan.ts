@@ -1,8 +1,9 @@
+import { act, tick } from "../src/testPlay";
 import { registerNow } from "../src/engine/incorporation";
 import { ranking, worldRevenue, fmtRev, fmtRank, stageOf } from "../src/engine/ranking";
 import { shares } from "../src/engine/rivals";
 // Bug sweep: long headless games checking the whole state for NaN/Infinity, negatives and broken references.
-import { act, newGame, tick, type GameState } from "../src/engine";
+import { newGame, type GameState } from "../src/engine";
 import { veteran } from "../src/engine/state";
 import { gigPayFor, teamMeetsBar } from "../src/engine/contracts";
 import { makePerson } from "../src/engine/hiring";

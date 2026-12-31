@@ -1,8 +1,8 @@
 // [#222] The all-hands report says when we took or gave up an office and registered a subsidiary.
-import { act } from "../testPlay";
+import { act, propHistTick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame } from "./index";
-import { propHistTick } from "./prophist";
+
 import { registerNow } from "./incorporation";
 import { highlights, quarterReport, quarters } from "./allhands";
 

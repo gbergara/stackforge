@@ -1,6 +1,7 @@
 // [#321] Repeatable public fixtures and engine timings for current-player performance. No real player saves are read.
 // Usage: npx vite-node scripts/perf.ts [sizes e.g. 100,300,500,1000] [days]
-import { deserialize, serialize, tick } from "../src/engine";
+import { tick } from "../src/testPlay";
+import { deserialize, serialize } from "../src/engine";
 import { insights } from "../src/engine/insights";
 import { deptBoost } from "../src/engine/exec";
 import { teamNeeds, teamNeedsContext } from "../src/engine/leadership";
