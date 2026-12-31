@@ -1,8 +1,3 @@
-// [#335] Deterministic company advisor: reads the same GameState as the simulation and produces a prioritized
-// diagnosis (portfolio ceilings, one-off roll-off, allocation, pricing, hiring, retention, subsidiaries).
-// Pure engine code: no UI, no network, no model; every number comes from the existing cited models.
-import { goalSolves } from "./planning";
-import { seenReport } from "./strategist";
 import { cashPace, EASY_MONTHS, runway } from "./runway";
 import type { GameState, Person, Product } from "./types";
 import { dateOf, fmt$, fmtMoney } from "./core";
@@ -16,7 +11,7 @@ import { burn, employerSS, payroll } from "./ledger";
 import { operatingRevenue, ranking, stageMetrics, stageOf, myRevenue, STAGES } from "./ranking";
 import { peopleCare } from "./hr";
 import { subsidiaryAdvice, suggestedTrim } from "./subsidiaryReview";
-import { costCuts, seatHolder, staleJobs, type Okr, type Step } from "./exec";
+import { costCuts, seatHolder, staleJobs } from "./exec";
 import { supportLoad } from "./leadership";
 import type { Action } from "./actions";
 import { groupSubHeads, isOutsourcingSub, outsourcingCapacity, outsourcingClients, outsourcingStats } from "./outsourcing";
@@ -1339,41 +1334,4 @@ export function advisorSeat(s: GameState, id: string): string {
             : "products",
     h = seatHolder(s, AREA_SEAT[area]);
   return h.who && !h.you ? AREA_SEAT[area] : "cso";
-}
-
-/** Turn the advisor's priority actions into steps for a quarterly goal. */
-function advisorPlanFields(r: AdvisorReport, skip?: (finding: string) => boolean): Omit<Okr, "id" | "who" | "seat"> | null {
-  const urgent = new Set(r.findings.filter((f) => f.severity === "critical").map((f) => f.id)), // [#352] a critical problem can't wait
-    acts = r.actions.filter((a) => (a.horizon === "now" || urgent.has(a.solves)) && !skip?.(a.solves)).slice(0, 6); // a quarter fits a handful of fixes
-  if (!acts.length) return null;
-  const steps: Step[] = acts.map((a) => {
-    const [screen, tab] = a.go?.split(":") ?? [];
-    const st: Step = {
-      id: a.id,
-      l: a.title,
-      why: feedMsg("{{detail}} Effect: {{effect}}", { detail: a.detail, effect: a.effect }),
-      key: `advisor:${a.id}`,
-    };
-    if (a.act) st.act = a.act;
-    else if (screen) st.go = [screen, tab ? { [screen]: tab } : undefined];
-    return st;
-  });
-  return {
-    title: feedMsg("Fix what the company advisor found"),
-    why: feedMsg("The most urgent problems across money, products, technology, people and services."),
-    kind: "advisor",
-    base: 0,
-    target: steps.length,
-    dir: 1,
-    steps,
-  };
-}
-/** [#352] What no chief's own goal answers, as one goal for the quarterly meeting. */
-export function advisorProposal(r: AdvisorReport, goals: Okr[]): Omit<Okr, "id" | "who" | "seat"> | null {
-  return advisorPlanFields(r, (id) => goals.some((o) => goalSolves(o, id, r)));
-}
-/** Fresh steps for an advisor goal (stable step keys match advisor action ids). */
-export function advisorSteps(s: GameState, own?: Okr, others: Okr[] = []): Step[] {
-  const r = seenReport(s, advisorReport(s), own);
-  return advisorPlanFields(r, (id) => others.some((o) => o.kind !== "advisor" && goalSolves(o, id, r)))?.steps ?? [];
 }

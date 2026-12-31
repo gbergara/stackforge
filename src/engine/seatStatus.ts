@@ -3,10 +3,9 @@
 import type { GameState, Person } from "./types";
 import {
   directorOf,
-  executors,
   ORG_SEATS,
   SEATS,
-  stepDone,
+  stepsNow,
   cooWork,
   gaps,
   isCLevel,
@@ -151,7 +150,7 @@ export interface DirectorStatus {
 }
 export function directorStatus(s: GameState): DirectorStatus[] {
   const e = s.exec,
-    steps = e?.held ? e.props.filter((o) => e.picked.includes(o.id)).flatMap((o) => o.steps ?? []) : [];
+    steps = e?.held ? e.props.filter((o) => e.picked.includes(o.id)).flatMap((o) => stepsNow(s, o)) : [];
   return (s.orgs ?? [])
     .filter((o) => o.teams.length)
     .map((o) => {
@@ -168,8 +167,8 @@ export function directorStatus(s: GameState): DirectorStatus[] {
         chief: seats.some((d) => !!seatHolder(s, d).who),
         teams: o.teams.length,
         people: inTeams.size,
-        open: acts ? steps.filter((st) => !stepDone(s, st) && executors(s, st).slice(0, 2).includes(who)).length : 0,
-        done: acts ? steps.filter((st) => st.done && st.by?.startsWith(by)).length : 0,
+        open: acts ? steps.filter((x) => !x.done && x.who.slice(0, 2).includes(who)).length : 0,
+        done: acts ? steps.filter(({ st }) => st.done && st.by?.startsWith(by)).length : 0,
       };
     });
 }

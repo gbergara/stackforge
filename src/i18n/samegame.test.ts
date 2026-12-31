@@ -1,4 +1,4 @@
-import { act, tick } from "../testPlay";
+import { act, proposals, tick } from "../testPlay";
 import { say } from "./messages";
 import { registerNow } from "../engine/incorporation";
 // [M139] The engine's messages are translated, but the game itself must not depend on the language.
@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { newGame, type GameState } from "../engine";
 import { setLang } from "./core";
 import { mailCat } from "../engine/core";
-import { planFor, proposals } from "../engine/exec";
 
 function play(lang: string) {
   setLang(lang);
@@ -46,7 +45,7 @@ describe("[M139] the same game in every language", () => {
     const texts = (lang: string) => {
       setLang(lang);
       const out = proposals(s)
-        .flatMap((o) => [o.title, o.why, ...planFor(s, o).flatMap((x) => [x.l, x.why])])
+        .flatMap((o) => [o.title, o.why, ...o.steps!.flatMap((x) => [x.l, x.why])])
         .map(say);
       setLang("en");
       return out.filter((x) => /[a-z]{3}/i.test(x));

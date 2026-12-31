@@ -1,5 +1,5 @@
 // [#130] Security: a skill, security engineers and teams, a CISO, and cheaper, shorter breaches.
-import { privacyMonth, tick } from "../testPlay";
+import { privacyMonth, proposals, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -10,7 +10,7 @@ import { createProduct } from "../engine/products";
 import { secStart } from "../engine/people";
 import { privacy } from "../engine/privacy";
 import { reliability } from "../engine/reliability";
-import { proposals, seatHolder, seatOf } from "../engine/exec";
+import { seatHolder, seatOf } from "../engine/exec";
 import { SecurityCard } from "./privacyCard";
 import { PersonCard } from "./person";
 

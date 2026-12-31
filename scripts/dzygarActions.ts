@@ -1,3 +1,4 @@
+import { proposals, planFor, strategyOf, focusOptions } from "../src/testPlay";
 // [#321] One action of each kind for an unusual game, so the fuzz test (scripts/dzygarFuzz.ts) tries
 // everything the player and the leaders can do, valid or not. Makers may prepare the game for it.
 import { AGENCIES } from "../src/engine/agents";
@@ -23,7 +24,6 @@ import { EXCHANGES, listCompany } from "../src/engine/market";
 import { PROVIDERS } from "../src/engine/employment";
 import { dealsMonth } from "../src/engine/acquisitions";
 import { spinLocations } from "../src/engine/outsourcing";
-import { focusOptions, planFor, proposals, strategyOf } from "../src/engine/exec";
 import { makeRequest } from "../src/engine/staffing";
 import { makeOffer } from "../src/engine/contracts";
 import { banksNow } from "../src/engine/banks";
@@ -1406,7 +1406,7 @@ export const ACTIONS: Record<string, Make> = {
     meeting(s, r);
     if (s.exec && r.chance(0.7)) {
       // goals agreed when the company was another
-      const now = proposals(s, strategyOf(s));
+      const now = proposals(s, strategyOf(s).kinds[0]);
       s.exec.props = now.length ? now : s.exec.props;
       s.exec.picked = s.exec.props.map((o) => o.id);
       for (const o of s.exec.props) {

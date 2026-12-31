@@ -3,9 +3,9 @@
 // person that a test holds stays the one in the game.
 import { game } from "../scripts/dzygarGame";
 import type { Action, GameState } from "./engine";
-import { answerWith } from "./engine/ask";
+import { answerWith, ask } from "./engine/ask";
 import { rng, touchPeople } from "./engine/core";
-import { syncTitles } from "./engine/exec";
+import { agenda, type GoalNow, type Okr, type Step, type Strategy, syncTitles } from "./engine/exec";
 import { serialize } from "./engine/state";
 import { renderMessage } from "./i18n/messages";
 
@@ -141,6 +141,8 @@ export const worldMonth = part(67);
 export const personalTick = part(68);
 export const latchSteps = part(70);
 export const execWeek = part(71);
+export const refreshPlans = part(72);
+export const quarterStart = part(73);
 export const leadershipTick = part(74);
 export const permitTick = part(75);
 export const boardMonth = part(76);
@@ -212,3 +214,28 @@ export const legacyDay = productDays;
 export const propertyTips = part(53);
 /** meetings, and what a delegated manager answers: goals, posts, pay, holidays */
 export const briefTick = part(31);
+
+/** a hired CEO calls the first meeting */
+export const ceoArrives = execMeet;
+
+/** What the chiefs would say, before any meeting (dzygar/game/src/ask.rs). */
+export const proposals = (s: GameState, focus = s.exec?.strategy?.kinds[0]) => ask<Okr[]>(s, { q: "proposals", focus });
+export const planFor = (s: GameState, goal: Okr) => ask<Step[]>(s, { q: "steps", goal });
+export const strategyOf = (s: GameState) => ask<Strategy>(s, { q: "strategy" });
+export const focusOptions = (s: GameState) => agenda(s).focus;
+/** the plan they would recommend out of these goals */
+export function recommended(s: GameState, props: Okr[], strategy = s.exec?.strategy): Okr[] {
+  const x = { ...s, exec: { q: "", day: s.day, picked: [], held: false, hist: [], ...s.exec, props, strategy } } as GameState;
+  const ids = agenda(x).recommended;
+  return props.filter((o) => ids.includes(o.id));
+}
+/** any goal, in the plan or not */
+const goal = (s: GameState, o: Okr) => ask<GoalNow>(s, { q: "goal", goal: o });
+export const measure = (s: GameState, o: Okr) => goal(s, o).now;
+export const scoreOf = (s: GameState, o: Okr) => goal(s, o).score;
+const step = (s: GameState, st: Step) =>
+  goal(s, { id: "", who: "", seat: "", title: "", why: "", kind: "gigs", base: 0, target: 1, dir: 1, steps: [st] }).steps[0];
+export const stepDone = (s: GameState, st: Step) => step(s, st).done;
+export const stepChance = (s: GameState, st: Step) => step(s, st).chance;
+export const executors = (s: GameState, st: Step) => step(s, st).who.map((id) => s.people.find((p) => p.id === id)!);
+export const executor = (s: GameState, st: Step) => executors(s, st)[0] ?? null;

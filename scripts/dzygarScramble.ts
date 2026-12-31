@@ -1,3 +1,4 @@
+import { proposals, strategyOf, refreshPlans } from "../src/testPlay";
 // [#321] Turns a normal game into an unusual but valid one, the same way for the same seed, so the fuzz test
 // (scripts/dzygarFuzz.ts) reaches rules an ordinary company rarely does.
 import type { GameState } from "../src/engine";
@@ -6,7 +7,7 @@ import { dateOf } from "../src/engine/core";
 import { CATS, MODELS, type CategoryId } from "../src/engine/data/categories";
 import { INDUSTRY, type IndustryId } from "../src/engine/data/industries";
 import { GEAR, PERKS } from "../src/engine/data/gear";
-import { proposals, refreshPlans, strategyOf, type Okr, type OkrKind } from "../src/engine/exec";
+import type { Okr, OkrKind } from "../src/engine/exec";
 import { accession, ymd } from "../src/engine/permits";
 import { CANDIDATES } from "../src/engine/data/permits";
 import { teamAsks } from "../src/engine/leadership";
@@ -2470,7 +2471,7 @@ export function scrambleExec(s: GameState, seed: number, step: number) {
   }
   if (r.chance(0.4)) s.layoffs = undefined;
   if (step === 73 || r.chance(0.3)) while (dateOf(s).getMonth() % 3) s.day++;
-  const goals = r.chance(0.6) && s.people.some((p) => p.founder) ? proposals(s, strategyOf(s)) : [];
+  const goals = r.chance(0.6) && s.people.some((p) => p.founder) ? proposals(s, strategyOf(s).kinds[0]) : [];
   const more = GOALS.filter(() => r.chance(goals.length ? 0.1 : 0.25)).map((kind, i) => {
     const deal = r.pick(s.world?.deals ?? []);
     const base = r.pick([0, 5, 60]);

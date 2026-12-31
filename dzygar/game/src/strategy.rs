@@ -151,6 +151,12 @@ fn scores(s: &GameState) -> Vec<(f64, Strategy)> {
     all
 }
 /// The most urgent plan with a focus, if it fits the company today.
+/// What the company could focus on this quarter, most urgent first.
+pub fn options(s: &GameState) -> Vec<Strategy> {
+    let mut all = scores(s);
+    all.sort_by(|a, b| b.0.total_cmp(&a.0));
+    all.into_iter().map(|x| x.1).collect()
+}
 pub fn focused(s: &GameState, focus: &str) -> Option<Strategy> {
     let all = scores(s).into_iter().filter(|x| x.1.focus == focus);
     let best = all.reduce(|a, b| if b.0 > a.0 { b } else { a });

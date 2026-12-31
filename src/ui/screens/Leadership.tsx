@@ -2,7 +2,7 @@ import { say } from "../../i18n/messages";
 import { SortableTable } from "../SortableTable";
 import { seenReport } from "../../engine/strategist";
 import type { AdvisorFinding, AdvisorReport } from "../../engine/advisor";
-import { cantAfford, goalPace, goalSolves, planCoverage, planSize, recommended, seatWorries } from "../../engine/planning";
+import { cantAfford, goalPace, goalSolves, planCoverage, planSize, seatWorries } from "../../engine/planning";
 import { runway } from "../../engine/runway";
 import { tr, tx } from "../../i18n";
 import { fmtK } from "../../engine/core";
@@ -15,15 +15,14 @@ import {
   jobsProgress,
   okrWhere,
   seatOf,
-  measure,
+  agenda,
+  goalNow,
+  stepsNow,
   fmtOkr,
   ceoOf,
   ceoSkill,
   gaps,
   mgmtBoost,
-  stepDone,
-  executors,
-  stepChance,
   SEATS,
   SEAT_INFO,
   seatHolder,
@@ -31,7 +30,6 @@ import {
   hasExecTeam,
   judgement,
   EXEC_PICK_MAX,
-  focusOptions,
   type Okr,
 } from "../../engine/exec";
 import { fmt$ } from "../../engine";
@@ -118,14 +116,13 @@ const goFinding = (f: AdvisorFinding) => {
 function Steps({ s, o, live }: { s: GameState; o: Okr; live?: boolean }) {
   const [cuts, setCuts] = useState(false);
   if (!o.steps?.length) return null;
-  const saves = o.steps.reduce((a, x) => a + (stepDone(s, x) ? 0 : (x.save ?? 0)), 0);
+  const steps = stepsNow(s, o),
+    saves = steps.reduce((a, x) => a + (x.done ? 0 : (x.st.save ?? 0)), 0);
   return (
     <div className="stack" style={{ gap: 6 }}>
       {saves > 0 && <span className="tiny good">{tr("Saves up to {{v0}}/month", { v0: fmt$(saves) })}</span>}
-      {o.steps.map((st) => {
-        const ok = stepDone(s, st),
-          [ex, back] = executors(s, st),
-          gap = st.key.startsWith("nav:costgap");
+      {steps.map(({ st, done: ok, who: [ex, back], chance }) => {
+        const gap = st.key.startsWith("nav:costgap");
         return (
           <div key={st.id} className="planstep small">
             {live && (
@@ -158,7 +155,7 @@ function Steps({ s, o, live }: { s: GameState; o: Okr; live?: boolean }) {
                   className={"planwho tiny " + (ex ? "good" : "warn")}
                   title={
                     ex
-                      ? tr("About {{v0}}% likely to get it done at each weekly try", { v0: Math.round(stepChance(s, st) * 100) })
+                      ? tr("About {{v0}}% likely to get it done at each weekly try", { v0: Math.round(chance * 100) })
                       : tr("Needs your decision")
                   }
                 >
@@ -286,7 +283,7 @@ function Proposal({
         <span>
           <b>{say(o.title)}</b>
           <span className="small mute num">
-            {tr("Now {{v0}} → target {{v1}}", { v0: fmtOkr(o, measure(s, o)), v1: fmtOkr(o, o.target) })}
+            {tr("Now {{v0}} → target {{v1}}", { v0: fmtOkr(o, goalNow(s, o).now), v1: fmtOkr(o, o.target) })}
           </span>
         </span>
       </label>
@@ -340,7 +337,7 @@ function Meeting({ s, r }: { s: GameState; r: AdvisorReport }) {
     round = `${e.q} ${e.strategy?.focus} ${e.props.length}`,
     [own, setOwn] = useState<{ round: string; ids: string[] } | null>(null),
     changed = own?.round === round, // a new focus brings new goals: start again from its recommendation
-    pick = changed ? own.ids.filter((id) => e.props.some((o) => o.id === id)) : recommended(s, e.props, e.strategy, r).map((o) => o.id),
+    pick = changed ? own.ids.filter((id) => e.props.some((o) => o.id === id)) : agenda(s).recommended,
     setPick = (ids: string[]) => setOwn({ round, ids }),
     worries = seatWorries(r),
     chosen = e.props.filter((o) => pick.includes(o.id)),
@@ -450,12 +447,12 @@ export const leadershipLabels = () => [
 
 /** A goal under way: how far, how far it should be by now, and the next thing to do. */
 function LiveGoal({ s, o }: { s: GameState; o: Okr }) {
-  const v = measure(s, o),
+  const v = goalNow(s, o).now,
     p = goalPace(s, o),
     [k, l, c] = PACE[p.k],
     w = okrWhere(o),
     who = s.people.find((x) => x.id === o.who),
-    done = (o.steps ?? []).filter((st) => stepDone(s, st)).length;
+    done = stepsNow(s, o).filter((x) => x.done).length;
   return (
     <div className="gitem stack livegoal" style={{ gap: 8 }}>
       <div className="row between" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
@@ -649,7 +646,7 @@ export function Leadership({ s }: { s: GameState }) {
     behind = pace.filter((p) => p.k === "behind").length,
     left = runway(s),
     choosing = !!e && !e.held && e.props.length > 0,
-    options = choosing && !ceo ? focusOptions(s) : [],
+    options = choosing && !ceo ? agenda(s).focus : [],
     seats = SEATS.map(([d]) => d),
     needed = new Set(gaps(s).map((g) => g.d)),
     // filled seats first, then the ones a company this size needs

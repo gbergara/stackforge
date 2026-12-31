@@ -1,5 +1,6 @@
 // [#357] The quarter's plan gets carried out: by chiefs, by directors behind them, and never silently ignored.
-import { act, tick, execWeek, runStep } from "../testPlay";
+import { dateOf } from "./core";
+import { act, executor, executors, execWeek, planFor, quarterStart, runStep, stepChance, stepDone, tick } from "../testPlay";
 import { plain } from "../i18n/messages";
 import { beforeEach, describe, expect, it } from "vitest";
 import { newGame, type GameState, type Person, type RoleId } from "./index";
@@ -7,7 +8,7 @@ import { registerNow } from "./incorporation";
 import { hiringManager, makePerson } from "./hiring";
 import { createProduct } from "./products";
 import { GEAR } from "./data/gear";
-import { executor, executors, planFor, stepChance, stepDone, stepSeat, type Okr, type Step } from "./exec";
+import type { Okr, Step } from "./exec";
 import { directorStatus } from "./seatStatus";
 import { productDraft } from "./productDraft";
 
@@ -107,7 +108,6 @@ describe("[#357] no step waits in silence", () => {
   it("counted hiring belongs to the Head of People, and says why it waits", () => {
     const hr = chief("recruiter"),
       st = post("backend", "jobs:backend:2");
-    expect(stepSeat(st)).toBe("people");
     expect(executor(s, st)?.id).toBe(hr.id);
     s.bank = false;
     plan(goal([st], "heads"));
@@ -232,10 +232,11 @@ describe("[#357] who hires when the team has no lead", () => {
 });
 
 it("[#357] the plan's message names a director by title, never as null", async () => {
-  const { planText } = await import("./exec");
   buildOrg(director("backend"));
-  const o = goal([bugs()], "bugs");
-  plan(o);
-  expect(plain(planText(s, [o]))).toMatch(/Bugs first: P\d+ \([^)n]/);
-  expect(planText(s, [o])).not.toContain("null");
+  s.meSeat = "eng"; // somebody has to hold a seat for a meeting
+  while (dateOf(s).getMonth() % 3) s.day += 28;
+  quarterStart(s);
+  const mail = s.feed.find((f) => f.title.endsWith("executive meeting"))!;
+  expect(mail.text).toMatch(/: P\d+ \([^)n]/);
+  expect(mail.text).not.toContain("null");
 });

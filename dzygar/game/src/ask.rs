@@ -3,8 +3,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::funding::funding;
-use crate::state::GameState;
-use crate::{privacy, reliability};
+use crate::state::{GameState, Okr};
+use crate::{cuts, exec, goals, plans, privacy, reliability, strategy};
 
 #[derive(Deserialize)]
 #[serde(tag = "q", rename_all = "camelCase")]
@@ -15,6 +15,21 @@ enum Question {
     Reliability,
     /// the data protection law of the day
     Privacy,
+    /// how the quarter's goals and their steps are going
+    Goals,
+    /// what the quarterly meeting starts from
+    Agenda,
+    /// savings that cost nobody their job
+    Cuts,
+    // What the chiefs would say, for the tests and the bots (`src/testPlay.ts`); the game shows it once a meeting is held.
+    /// the focus the CEO would set
+    Strategy,
+    /// the goals they would bring; a focus is the kind of goal it asks for
+    Proposals { focus: Option<String> },
+    /// the steps to a goal
+    Steps { goal: Box<Okr> },
+    /// how any goal and its steps are going
+    Goal { goal: Box<Okr> },
 }
 
 fn json(x: &impl Serialize) -> Result<Vec<u8>, &'static str> {
@@ -22,9 +37,21 @@ fn json(x: &impl Serialize) -> Result<Vec<u8>, &'static str> {
 }
 /// The answer to a question, both in JSON.
 pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
+    // some answers work with a copy: the rules keep notes in the game while they think
     match serde_json::from_slice(question).map_err(|_| "game.badQuestion")? {
         Question::Funding => json(&funding(s)),
         Question::Reliability => json(&reliability::reports(s)),
         Question::Privacy => json(&privacy::shown(s)),
+        Question::Goals => json(&exec::progress_now(&mut s.clone())),
+        Question::Agenda => json(&exec::agenda(&mut s.clone())),
+        Question::Cuts => json(&cuts::cost_cuts(s)),
+        Question::Strategy => json(&strategy::strategy(s)),
+        Question::Proposals { focus } => {
+            let ours = s.exec.as_ref().and_then(|e| e.strategy.as_ref());
+            let focus = focus.or_else(|| ours?.kinds.first().cloned());
+            json(&goals::proposals(&mut s.clone(), focus.as_deref()))
+        }
+        Question::Steps { goal } => json(&plans::plan_for(&mut s.clone(), &goal)),
+        Question::Goal { goal } => json(&exec::goal_now(&mut s.clone(), &goal)),
     }
 }

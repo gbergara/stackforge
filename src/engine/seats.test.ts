@@ -1,5 +1,5 @@
 // [#272] Audit every C-level seat: real effects, reachable goals, visible facts. [#269] CPO and product org.
-import { act, discoveryTick, execWeek } from "../testPlay";
+import { act, ceoArrives, discoveryTick, executor, execWeek, proposals } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { deserialize, newGame, serialize, type GameState, type Person, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
@@ -80,7 +80,7 @@ function onProduct(s: GameState, p: Product, p2: Person) {
 function openSeatProposal(make: () => GameState, seat: string, kind?: string) {
   const s = make();
   for (let i = 0; i < 8; i++) {
-    const props = X.proposals(s);
+    const props = proposals(s);
     if (props.some((o) => o.seat === seat && (!kind || o.kind === kind))) return { s, ok: true };
     s.day += 91;
   }
@@ -98,7 +98,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     mkt.hours = 8;
     const beforeRate = W.rate(s, dev, 80);
     const ceo = hire(s, "ceo", { sk: [10, 10, 80, 80] as Sk, lead: 80, level: 3, track: "ic" });
-    X.ceoArrives(s);
+    ceoArrives(s);
     expect(X.mgmtBoost(s)).toBeGreaterThan(1.0);
     act(s, { t: "execPick", ids: s.exec!.props.slice(0, 3).map((o) => o.id) } as never);
     expect(X.mgmtBoost(s)).toBeCloseTo(1 + 0.06 * 0.8, 6);
@@ -112,7 +112,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
         const pr = liveProduct(c);
         addIdea(pr);
         const ceo2 = hire(c, "ceo", { sk: [10, 10, 100, 100] as Sk, lead: 100 });
-        X.ceoArrives(c);
+        ceoArrives(c);
         void ceo2;
         return c;
       },
@@ -135,7 +135,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     s2.teams[0].alloc = [{ target: { kind: "product", id: p2.id }, share: 1 }];
     m2.hours = 8;
     hire(s2, "ceo", { sk: [10, 10, 80, 80] as Sk, lead: 80 });
-    X.ceoArrives(s2);
+    ceoArrives(s2);
     act(s2, { t: "execPick", ids: s2.exec!.props.slice(0, 3).map((o) => o.id) } as never);
     W.allocateDay(s2);
     expect(p2.gtm.marketing).toBeGreaterThan(p1.gtm.marketing);
@@ -438,7 +438,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
       held: true,
       hist: [],
     };
-    expect(X.executor(s, st)?.id).toBe(coo.id); // no CMO: the COO carries the empty seat's step
+    expect(executor(s, st)?.id).toBe(coo.id); // no CMO: the COO carries the empty seat's step
     expect(X.cooWork(s).pending).toBe(1);
     for (let i = 0; i < 10 && !st.done; i++) {
       s.day++;
@@ -541,7 +541,7 @@ describe("[#302] old saves get a product organization and a CPO across the portf
     expect(a.test?.by ?? b.test?.by).toBe(pm.id);
     expect([a, b].some((f) => f.test?.by === cpo.id)).toBe(true);
     for (let i = 0; i < 8; i++) addIdea(p, `Idea ${i}`, 10);
-    expect(X.proposals(s).some((o) => o.seat === "Chief Product Officer" && o.kind === "pms" && o.base === 1)).toBe(true);
+    expect(proposals(s).some((o) => o.seat === "Chief Product Officer" && o.kind === "pms" && o.base === 1)).toBe(true);
   });
 });
 

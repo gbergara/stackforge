@@ -8,7 +8,7 @@ import { tr } from "../i18n/core";
 // ranking, the executive team's goal reviews). The current quarter is shown "so far".
 import { groupSubHeads } from "./outsourcing";
 import type { GameState, Person } from "./types";
-import { measure, scoreOf, fmtOkr, SEATS, SEAT_INFO, seatHolder, cooWork, productManagers, secFloor, testedCount } from "./exec";
+import { goalNow, fmtOkr, SEATS, SEAT_INFO, seatHolder, cooWork, productManagers, secFloor, testedCount } from "./exec";
 import { seenReport } from "./strategist";
 import { atRisk, legalCov } from "./employment";
 import { dateOf, fmt$, fmtN } from "./core";
@@ -520,8 +520,7 @@ export function quarterGoals(
     live = !h && e.q === q;
   const okrs = h ? h.okrs : live ? e.props.filter((o) => e.picked.includes(o.id)) : [];
   const goals = okrs.map((o) => {
-    const v = h ? (o.end ?? o.base) : measure(s, o),
-      sc = h ? (o.score ?? 0) : scoreOf(s, o);
+    const { now: v, score: sc } = h ? { now: o.end ?? o.base, score: o.score ?? 0 } : goalNow(s, o);
     const who = s.people.find((p) => p.id === o.who);
     return {
       title: o.title,

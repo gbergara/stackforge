@@ -1,48 +1,57 @@
 import {
   act,
-  tick,
-  leadershipTick,
-  payOffMortgage,
-  listForRent,
+  agentSearch,
+  allHandsTick,
+  answerPoach,
   askBack,
-  execMeet,
-  latchSteps,
-  runStep,
-  replan,
+  assignOffice,
   autoOrgs,
+  briefTick,
+  ceoArrives,
   createTeamFor,
+  depart,
+  endSublet,
+  execMeet,
+  executor,
+  hireInbound,
+  homeMarketTick,
+  insolvencyDay,
+  insolvencyMonth,
+  latchSteps,
+  launch,
+  leadershipTick,
+  leaseOffice,
+  letOffice,
+  listForRent,
+  makeOfferTo,
+  measure,
+  moveEveryone,
+  newOrg,
+  payOffMortgage,
+  pitch,
+  planFor,
+  poachTick,
+  propertyTick,
+  propertyTips,
+  proposals,
+  recommended,
+  refreshPlans,
+  reliabilityDay,
+  relocate,
+  replan,
+  rivalsMonth,
+  runStep,
+  scoreOf,
   setBudget,
   setBudgetLine,
-  pitch,
-  allHandsTick,
-  insolvencyMonth,
-  insolvencyDay,
-  launch,
-  homeMarketTick,
-  answerPoach,
-  poachTick,
-  letOffice,
-  endSublet,
-  agentSearch,
-  moveEveryone,
-  makeOfferTo,
-  relocate,
-  hireInbound,
-  depart,
-  rivalsMonth,
-  setResearch,
   setRd,
+  setResearch,
+  stepDone,
+  strategyOf,
   sublet,
-  assignOffice,
-  newOrg,
-  propertyTick,
-  leaseOffice,
-  briefTick,
-  propertyTips,
-  reliabilityDay,
+  tick,
 } from "../testPlay";
 import { plain } from "../i18n/messages";
-import { recommended } from "./planning";
 import { registerNow } from "./incorporation";
 import { companyRecord } from "./registry";
 import { incSteps, incTotal } from "./incorporation";
@@ -4946,15 +4955,14 @@ describe("[#327] revenue goals use operating revenue and keep baseline, target a
   };
 
   it("excludes one-off asset sales from the target; a sale rolling out of TTM does not reset progress", async () => {
-    const X = await import("./exec"),
-      R = await import("./ranking");
+    const R = await import("./ranking");
     const s = newGame98(327);
     company(s, 500_000);
     fillMonths(s);
     s.monthly[0] = month("M0", 100_000, 7_360_000) as never;
     expect(R.myRevenue(s).ttm).toBeCloseTo(8_560_000);
     expect(R.operatingRevenue(s)).toBeCloseTo(1_200_000);
-    const rev = X.proposals(s).find((o) => o.kind === "rev")!;
+    const rev = proposals(s).find((o) => o.kind === "rev")!;
     expect(rev.revBasis).toBe("operating");
     expect(rev.base).toBeCloseTo(1_200_000);
     expect(rev.target).toBeCloseTo(1_380_000);
@@ -4967,16 +4975,15 @@ describe("[#327] revenue goals use operating revenue and keep baseline, target a
     s.monthly.push(month("M12", 200_000) as never);
     expect(R.myRevenue(s).ttm).toBeCloseTo(1_300_000);
     expect(R.operatingRevenue(s)).toBeCloseTo(1_300_000);
-    expect(X.measure(s, rev)).toBeCloseTo(1_300_000);
-    expect(X.scoreOf(s, rev)).toBeCloseTo((1_300_000 - 1_200_000) / (1_380_000 - 1_200_000), 6);
+    expect(measure(s, rev)).toBeCloseTo(1_300_000);
+    expect(scoreOf(s, rev)).toBeCloseTo((1_300_000 - 1_200_000) / (1_380_000 - 1_200_000), 6);
   });
 
   it("approving later refreshes base, target, title and explanation together", async () => {
-    const X = await import("./exec");
     const s = newGame98(328);
     company(s, 500_000);
     fillMonths(s, undefined, 100_000);
-    const rev = X.proposals(s).find((o) => o.kind === "rev")!;
+    const rev = proposals(s).find((o) => o.kind === "rev")!;
     const oldTarget = rev.target;
     s.monthly[11] = month("M11", 200_000) as never; // approved later: operating revenue is now €1.3M
     s.exec = { q: "2011 Q3", day: s.day, props: [rev], picked: [], held: false, hist: [] };
@@ -5092,7 +5099,7 @@ describe("hiring a CEO", () => {
     const dev = hire(s, "backend", "t0", [70, 20, 30, 10]);
     const before = W.rate(s, dev, 80);
     const ceo = hire(s, "ceo", "t0", [20, 30, 70, 85]);
-    X.ceoArrives(s);
+    ceoArrives(s);
     expect(X.ceoOf(s)).toBe(ceo);
     expect(X.seatOf(ceo, s)).toBe("CEO");
     expect(X.seatOf(s.people.find((x) => x.founder)!, s)).toBe("Founder & Chair");
@@ -5152,15 +5159,15 @@ describe("action plans and CEO judgement", () => {
     const perk = (await import("./data/gear")).PERKS.find((k) => k.id === "coffee");
     for (let i = 0; i < 4; i++) hire(s, "backend", "t0");
     const ceo = hire(s, "ceo", "t0", [10, 20, 60, 70]);
-    X.ceoArrives(s);
+    ceoArrives(s);
     const props = s.exec!.props;
     expect(props.length).toBeGreaterThan(2);
     expect(props.every((o) => (o.steps ?? []).length > 0)).toBe(true);
     const bug = props.find((o) => o.kind === "bugs")!;
     const prio = bug.steps!.find((x) => x.key.startsWith("prio:"))!;
-    expect(X.stepDone(s, prio)).toBe(false);
+    expect(stepDone(s, prio)).toBe(false);
     act(s, { t: "okrStep", okr: bug.id, step: prio.id } as never);
-    expect(X.stepDone(s, prio)).toBe(true);
+    expect(stepDone(s, prio)).toBe(true);
     if (perk && perk.monthly > 0) {
       const cuts = X.costCuts(s);
       expect(cuts.some((c) => c.key === "perk:coffee" && c.save === perk.monthly)).toBe(true);
@@ -5170,7 +5177,6 @@ describe("action plans and CEO judgement", () => {
     void ceo;
   });
   it("a weak CEO misreads the numbers more often than a strong one", async () => {
-    const X = await import("./exec");
     const s = newGame98(364);
     company(s, 200_000);
     createProduct(s, { name: "Core", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
@@ -5185,7 +5191,7 @@ describe("action plans and CEO judgement", () => {
       let n = 0;
       for (let d = 0; d < 300; d++) {
         s.day += 1;
-        if (X.strategyOf(s).misread) n++;
+        if (strategyOf(s).misread) n++;
       }
       return n / 300;
     };
@@ -5231,7 +5237,6 @@ describe("founder in any C-level seat", () => {
 
 describe("re-plan", () => {
   it("rebuilds steps from today's numbers and keeps finished ones ticked", async () => {
-    const X = await import("./exec");
     const s = newGame98(367);
     company(s, 300_000);
     createProduct(s, { name: "Harbor", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
@@ -5243,7 +5248,7 @@ describe("re-plan", () => {
     p.price = 2;
     hire(s, "backend", "t0");
     hire(s, "ceo", "t0");
-    X.ceoArrives(s);
+    ceoArrives(s);
     const e = s.exec!;
     act(s, { t: "execPick", ids: e.props.slice(0, 3).map((o) => o.id) } as never);
     for (const o of e.props) o.steps = [];
@@ -5258,7 +5263,6 @@ describe("re-plan", () => {
 
 describe("growth plans when the basics are fine", () => {
   it("revenue and user goals get real levers with numbers, not just a link", async () => {
-    const X = await import("./exec");
     const { refPrice } = await import("./products");
     const s = newGame98(368);
     company(s, 400_000);
@@ -5274,13 +5278,13 @@ describe("growth plans when the basics are fine", () => {
     p.fx.why = { gain: 100, M: 1e6, share: 0.1, hype: 1, base: 10, support: 1, ads: 0, rating: 1, rivals: 8 };
     hire(s, "marketer", "t0");
     hire(s, "sales", "t0");
-    s.autoClients = { on: true } as never;
+    act(s, { t: "autoClients", v: { on: true } } as never);
     const rev = { id: "o1", who: "x", seat: "CEO", title: "", why: "", kind: "rev", base: 0, target: 1, dir: 1 } as never;
-    const steps = X.planFor(s, rev);
+    const steps = planFor(s, rev);
     expect(steps.some((x) => x.key === `job:mkt:${p.id}` && /×\d/.test(plain(x.why)))).toBe(true);
     expect(steps.some((x) => x.key === `feat:${p.id}`)).toBe(true); // rivals are the biggest leak
     expect(steps.filter((x) => x.act).length).toBeGreaterThanOrEqual(2);
-    const users = X.planFor(s, { ...(rev as object), kind: "users", pid: p.id } as never);
+    const users = planFor(s, { ...(rev as object), kind: "users", pid: p.id } as never);
     expect(users.some((x) => x.act)).toBe(true);
   });
 });
@@ -5341,22 +5345,20 @@ describe("leaders carry out their own steps, with skill-based failure; advice wi
     cmo.lead = 90;
     expect(X.failChance(X.leaderSkill(cmo))).toBeLessThan(X.failChance(20));
     const st = { id: "a", l: "Another marketer", why: "", key: `job:mkt:${p.id}`, act: { t: "postJob" } as never };
-    expect(X.stepSeat(st)).toBe("marketing");
-    expect(X.executor(s, st)?.id).toBe(cmo.id); // no delegation needed: it's the CMO's step
-    expect(X.executor(s, { ...st, key: "nav:market", act: undefined })).toBe(null);
+    expect(executor(s, st)?.id).toBe(cmo.id); // no delegation needed: it's the CMO's step
+    expect(executor(s, { ...st, key: "nav:market", act: undefined })).toBe(null);
     act(s, { t: "execMeet" } as never);
     const o = s.exec!.props[0];
     act(s, { t: "execPick", ids: [o.id] } as never);
     expect(s.feed.some((f) => f.title.endsWith("executive meeting") && f.choices && !f.done)).toBe(false); // answered
     const mine = { id: "z", l: "Start a video game", why: "", key: "nav:enter:game", go: ["products", {}] };
     o.steps!.push(mine as never);
-    expect(X.stepDone(s, mine as never)).toBe(false);
+    expect(stepDone(s, mine as never)).toBe(false);
     createProduct(s, { name: "Quest", cat: "game", model: "once", stack: STACK, features: [], team: "t0" } as never);
-    expect(X.stepDone(s, mine as never)).toBe(true);
-    const other = o.steps!.find((x) => !X.stepDone(s, x))!;
+    expect(stepDone(s, mine as never)).toBe(true);
+    const other = o.steps!.find((x) => !stepDone(s, x))!;
     act(s, { t: "okrMark", okr: o.id, step: other.id, v: true } as never);
-    expect(X.stepDone(s, other)).toBe(true);
-    expect(plain(X.planText(s, [o]))).toContain(plain(o.title));
+    expect(stepDone(s, other)).toBe(true);
   });
   it("market advice comes with action buttons; a weak advisor's reading is noisier", async () => {
     const A = await import("./advice");
@@ -5415,7 +5417,6 @@ describe("market advice actions are remembered", () => {
 describe("hires go to the right team", () => {
   it("support/marketing hires pick the team with that duty; a missing team is proposed first; misplaced open jobs move", async () => {
     const L = await import("./leadership");
-    const X = await import("./exec");
     const s = newGame98(373);
     company(s, 400_000);
     createProduct(s, { name: "Harbor", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
@@ -5448,7 +5449,7 @@ describe("hires go to the right team", () => {
       team: `auto:${p.id}:0`,
     } as never);
     expect(s.jobs.find((x) => x.role === "marketer")!.team).toBe(s.teams.find((t) => t.name === "Growth")!.id);
-    expect(X.stepDone(s, { id: "x", l: "", why: "", key: "job:support:" + p.id } as never)).toBe(true); // an open position counts
+    expect(stepDone(s, { id: "x", l: "", why: "", key: "job:support:" + p.id } as never)).toBe(true); // an open position counts
     // a big product team: a second squad is proposed
     for (let i = 0; i < 7; i++) hire(s, "backend", core.id);
     core.alloc = [{ target: { kind: "product", id: p.id }, share: 1 }] as never;
@@ -5562,7 +5563,6 @@ describe("market advice knows what's already done", () => {
 
 describe("quarter plans are fixed", () => {
   it("monthly refresh doesn't add steps; ticks stay after a job is filled", async () => {
-    const E = await import("./exec");
     const s = newGame98(379);
     company(s, 500_000);
     const o = {
@@ -5578,16 +5578,15 @@ describe("quarter plans are fixed", () => {
       steps: [{ id: "a", l: "Hire a marketer", why: "", key: "job:marketer" }],
     } as never as import("./exec").Okr;
     s.exec = { q: "Q1 2001", day: s.day, hist: [], ...(s.exec ?? {}), props: [o], picked: ["o1"], held: true } as never;
-    E.refreshPlans(s);
+    refreshPlans(s);
     expect(o.steps!.length).toBe(1);
     act(s, { t: "postJob", role: "marketer", lvl: 3, sal: 4000, remote: "hybrid", lang: "", chan: "board", team: s.teams[0].id } as never);
     latchSteps(s);
     s.jobs = [];
-    expect(E.stepDone(s, o.steps![0])).toBe(true);
+    expect(stepDone(s, o.steps![0])).toBe(true);
   });
 
   it("refreshes or drops deal-backed steps when the market changes (#294)", async () => {
-    const E = await import("./exec");
     const s = newGame98(411);
     company(s, 500_000);
     const { seedWorld } = await import("./ranking");
@@ -5623,18 +5622,18 @@ describe("quarter plans are fixed", () => {
       dir: 1,
     } as never as import("./exec").Okr;
     s.exec = { q: "x", day: s.day, props: [rev], picked: ["o1"], held: true, hist: [] } as never;
-    rev.steps = E.planFor(s, rev);
+    rev.steps = planFor(s, rev);
     expect(plain(rev.steps.find((x) => x.key === "nav:deals")?.l)).toContain("Dundock");
     // a different affordable deal replaces it in the same step
     s.world!.deals = [deal("d2", "Yarloop", 30_000)];
-    E.refreshPlans(s);
+    refreshPlans(s);
     const moved = rev.steps.filter((x) => x.key === "nav:deals");
     expect(moved).toHaveLength(1);
     expect(plain(moved[0].l)).toContain("Yarloop");
     expect(plain(moved[0].l)).not.toContain("Dundock");
     // when nothing is affordable any more, the stale suggestion is dropped
     s.world!.deals = [];
-    E.refreshPlans(s);
+    refreshPlans(s);
     expect(rev.steps.some((x) => x.key === "nav:deals")).toBe(false);
     expect(rev.steps.some((x) => plain(x.l).includes("Yarloop") || plain(x.l).includes("Dundock"))).toBe(false);
     // an acquire goal whose target expired loses its due-diligence and buy steps
@@ -5653,11 +5652,11 @@ describe("quarter plans are fixed", () => {
     } as never as import("./exec").Okr;
     (s.exec as unknown as { props: unknown[]; picked: string[] }).props.push(acq);
     (s.exec as unknown as { props: unknown[]; picked: string[] }).picked.push("o2");
-    acq.steps = E.planFor(s, acq);
+    acq.steps = planFor(s, acq);
     expect(acq.steps.some((x) => x.key === "dd:d3")).toBe(true);
     expect(acq.steps.some((x) => x.key === "buy:Pimsoft")).toBe(true);
     s.world!.deals = [];
-    E.refreshPlans(s);
+    refreshPlans(s);
     expect(acq.steps.some((x) => x.key.startsWith("dd:") || x.key.startsWith("buy:"))).toBe(false);
     expect(plain(acq.steps.find((x) => x.key === "nav:deals")?.l)).toBe("Compare the companies for sale");
     expect(acq.steps.some((x) => plain(x.l).includes("Pimsoft"))).toBe(false);
@@ -5892,7 +5891,6 @@ describe("invariants: plans, hiring and team assignment over 2 years", () => {
 
 describe("headcount goals plan the whole gap (M119)", () => {
   it("a +10 people goal gets counted hiring steps summing to 10, which stay open until filled", async () => {
-    const E = await import("./exec");
     const s = newGame98(388);
     company(s, 3_000_000);
     for (let i = 0; i < 5; i++) hire(s, "backend");
@@ -5907,7 +5905,7 @@ describe("headcount goals plan the whole gap (M119)", () => {
       target: s.people.length + 10,
       dir: 1,
     } as never as import("./exec").Okr;
-    o.steps = E.planFor(s, o);
+    o.steps = planFor(s, o);
     const counted = o.steps.filter((x) => x.key.startsWith("jobs:"));
     expect(counted.reduce((a: number, x) => a + +x.key.split(":")[2], 0)).toBe(10);
     s.exec = { q: "Q1 2001", day: s.day, props: [o], picked: ["h1"], held: true, hist: [] } as never;
@@ -5918,7 +5916,7 @@ describe("headcount goals plan the whole gap (M119)", () => {
       role = st.key.split(":")[1];
     expect(s.jobs.filter((j) => j.role === role).reduce((q, j) => q + (j.count ?? 1), 0)).toBe(n);
     expect(!!st.done).toBe(true);
-    expect(E.measure(s, o)).toBe(s.people.length);
+    expect(measure(s, o)).toBe(s.people.length);
   });
 });
 
@@ -6106,7 +6104,6 @@ describe("advice tunes product priorities (M120)", () => {
 
 describe("headcount plans use real needs, then the company's mix (M120)", () => {
   it("15 more people in a dev-heavy company: about 1 accountant, mostly developers, no 15 accountants", async () => {
-    const E = await import("./exec");
     const s = newGame98(397);
     company(s, 9_000_000);
     for (let i = 0; i < 30; i++) hire(s, i % 3 ? "backend" : "frontend");
@@ -6124,7 +6121,7 @@ describe("headcount plans use real needs, then the company's mix (M120)", () => 
       target: s.people.length + 15,
       dir: 1,
     } as never as import("./exec").Okr;
-    const steps = E.planFor(s, o).filter((x) => x.key.startsWith("jobs:"));
+    const steps = planFor(s, o).filter((x) => x.key.startsWith("jobs:"));
     const n = (r: string) => +(steps.find((x) => x.key.split(":")[1] === r)?.key.split(":")[2] ?? 0);
     expect(steps.reduce((a: number, x) => a + +x.key.split(":")[2], 0)).toBe(15);
     expect(n("accountant")).toBeLessThanOrEqual(2);
@@ -6135,7 +6132,6 @@ describe("headcount plans use real needs, then the company's mix (M120)", () => 
 
 describe("letting an office as a plan step (M120)", () => {
   it("listing the office for rent completes the step; old nav:let keys too", async () => {
-    const E = await import("./exec");
     const s = newGame98(398);
     company(s, 900_000);
     const o = s.offices[0];
@@ -6144,10 +6140,10 @@ describe("letting an office as a plan step (M120)", () => {
     s.offices.push(hq2);
     const st = { id: "x", l: "List", why: "", key: `let:${hq2.id}` } as never as import("./exec").Step;
     const old = { id: "y", l: "Let", why: "", key: `nav:let:${hq2.id}` } as never as import("./exec").Step;
-    expect(E.stepDone(s, st)).toBe(false);
+    expect(stepDone(s, st)).toBe(false);
     hq2.letting = { ask: 1000, since: s.day };
-    expect(E.stepDone(s, st)).toBe(true);
-    expect(E.stepDone(s, old)).toBe(true);
+    expect(stepDone(s, st)).toBe(true);
+    expect(stepDone(s, old)).toBe(true);
   });
 });
 
@@ -6185,14 +6181,11 @@ describe("profitable months ignore the yearly corporate tax (M120)", () => {
 
 describe("headcount follows the work; directors staff teams (M120)", () => {
   it("a big company with no asks gets a revenue-per-employee goal, not a growth goal", async () => {
-    const E = await import("./exec");
     const s = newGame98(401);
     company(s, 9_000_000);
     for (let i = 0; i < 60; i++) hire(s, "backend");
-    const d = E.headDemand(s);
-    const props = E.proposals(s).filter((o) => o.seat === "Head of People" || o.kind === "heads" || o.kind === "rpe");
-    if (d.n === 0) expect(props.some((o) => o.kind === "heads")).toBe(false);
-    expect(E.rpeBench(s)).toBeGreaterThan(80_000);
+    const props = proposals(s).filter((o) => o.seat === "Head of People" || o.kind === "heads" || o.kind === "rpe");
+    expect(props.some((o) => o.kind === "heads")).toBe(false);
   });
   it("a director moves a person from the idle team to the busy one", async () => {
     const O = await import("./orgs");
@@ -6250,7 +6243,6 @@ describe("directors: a CEO can direct; teams named after their work (M120)", () 
 
 describe("re-plan drops a headcount goal the work doesn't ask for (M120)", () => {
   it("old % growth goal at 60 people: dropped on re-plan, its posts closed", async () => {
-    const E = await import("./exec");
     const s = newGame98(404);
     company(s, 9_000_000);
     for (let i = 0; i < 60; i++) hire(s, "backend");
@@ -6280,55 +6272,9 @@ describe("re-plan drops a headcount goal the work doesn't ask for (M120)", () =>
       apps: [],
       src: "Grow the team to 70 people → Hire 3 designers",
     } as never);
-    if (E.headDemand(s).n === 0) {
-      replan(s);
-      expect((s.exec as unknown as { props: { id: string }[] }).props.some((x) => x.id === "hx")).toBe(false);
-      expect(s.jobs.some((j) => plain(j.src).startsWith("Grow the team to 70"))).toBe(false);
-    }
-  });
-});
-
-describe("a cut headcount goal trims its posts (M120)", () => {
-  it("posts beyond the new plan are closed", async () => {
-    const E = await import("./exec");
-    const s = newGame98(405);
-    company(s, 9_000_000);
-    const o = {
-      id: "hy",
-      who: "",
-      seat: "Head of People",
-      title: "Grow the team to 9 people",
-      why: "",
-      kind: "heads",
-      base: 1,
-      target: 9,
-      dir: 1,
-      steps: [{ id: "a", l: "Hire 1 designer", why: "", key: "jobs:designer:1" }],
-    } as never as import("./exec").Okr;
-    s.jobs.unshift({
-      id: "j1",
-      role: "designer",
-      sal: 5000,
-      mode: "remote",
-      team: "t0",
-      day: s.day,
-      apps: [],
-      count: 5,
-      src: "Grow the team to 9 people → Hire 5 designers",
-    } as never);
-    s.jobs.unshift({
-      id: "j2",
-      role: "backend",
-      sal: 5000,
-      mode: "remote",
-      team: "t0",
-      day: s.day,
-      apps: [],
-      src: "Grow the team to 9 people → Hire 1 backend",
-    } as never);
-    expect(E.trimGoalPosts(s, o)).toBe(2);
-    expect(s.jobs.find((j) => j.id === "j1")?.count).toBeUndefined();
-    expect(s.jobs.some((j) => j.id === "j2")).toBe(false);
+    replan(s);
+    expect((s.exec as unknown as { props: { id: string }[] }).props.some((x) => x.id === "hx")).toBe(false);
+    expect(s.jobs.some((j) => plain(j.src).startsWith("Grow the team to 70"))).toBe(false);
   });
 });
 

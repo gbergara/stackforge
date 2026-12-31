@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;
+use serde::Serialize;
 use serde_json::json;
 
 use crate::actions::{Action, Reply, act};
@@ -25,9 +26,10 @@ use crate::skills::{Roles, sync};
 use crate::staff::{my_seat, seat_holder, seat_title};
 use crate::state::{
     ExecState, ExecStateHist, ExecStateWork, FeedMessage, GameState, JobPost, Okr, Person, Step,
+    Strategy,
 };
 use crate::strategist::strategist;
-use crate::strategy::{ceo, focused, quarter, strategy};
+use crate::strategy::{ceo, focused, options, quarter, strategy};
 
 /// Quarters of plans kept.
 const HISTORY: usize = 16;
@@ -1234,4 +1236,114 @@ pub fn follow_advice(s: &mut GameState, key: &str, a: Action) -> Reply {
     all.insert(key.to_owned(), day);
     all.retain(|_, d| *day - **d <= 120.0);
     reply
+}
+
+/// A step of a goal as the screens show it.
+#[derive(Serialize)]
+struct StepNow {
+    done: bool,
+    /// who can carry it out, in order; nobody when it waits for you
+    who: Vec<String>,
+    /// how likely one try gets it done: its owner tries, then whoever stands behind them (1 − p₁·p₂, two independent
+    /// units in parallel: Barlow & Proschan 1975)
+    chance: Num,
+}
+#[derive(Serialize)]
+pub struct GoalNow {
+    id: String,
+    now: Num,
+    score: Num,
+    steps: Vec<StepNow>,
+}
+/// What the COO carries for the others: steps waiting on their desk, and done by them.
+#[derive(Default, Serialize)]
+struct CooWork {
+    pending: usize,
+    done: usize,
+    /// empty seats those steps belong to
+    seats: usize,
+}
+/// How the quarter's goals are going.
+#[derive(Serialize)]
+pub struct Progress {
+    /// in the order of `exec.props`, with their steps in theirs
+    goals: Vec<GoalNow>,
+    /// open posts this quarter's plan doesn't ask for
+    stale: Vec<String>,
+    /// by quarter, the current one under its own name
+    coo: IndexMap<String, CooWork>,
+}
+/// What the meeting starts from: the focuses that fit, and the goals the plan should have.
+#[derive(Serialize)]
+pub struct Agenda {
+    focus: Vec<Strategy>,
+    recommended: Vec<String>,
+}
+
+fn step_now(s: &mut GameState, st: &Step) -> StepNow {
+    let done = step_done(s, st);
+    let who = executors(s, st);
+    let miss = |p: &&Person| fail_chance(leader_skill(p));
+    let missed = who.iter().take(2).map(miss).product::<f64>();
+    StepNow {
+        done,
+        who: who.iter().map(|p| p.id.clone()).collect(),
+        chance: Num(1.0 - missed),
+    }
+}
+fn coo_work(s: &GameState, okrs: &[&Okr]) -> CooWork {
+    let mut out = CooWork::default();
+    let coo = s.people.iter().find(|p| !is_founder(p) && p.role == "coo");
+    let Some(coo) = coo else { return out };
+    let mut seats = HashSet::new();
+    let steps = okrs.iter().flat_map(|o| o.steps.iter().flatten());
+    for st in steps.filter(|st| st.act.is_some()) {
+        if st.done == Some(true) {
+            let by = st.by.as_ref();
+            out.done += usize::from(by.is_some_and(|b| b.contains("(COO)")));
+        } else if executors(s, st).first().is_some_and(|p| p.id == coo.id) {
+            out.pending += 1;
+            let seat = step_seat(&st.key);
+            if seat != "you" && seat != "exec" && seat_holder(s, seat).is_none() {
+                seats.insert(seat);
+            }
+        }
+    }
+    out.seats = seats.len();
+    out
+}
+pub fn goal_now(s: &mut GameState, o: &Okr) -> GoalNow {
+    let now = measure(s, o);
+    let steps = o.steps.iter().flatten();
+    GoalNow {
+        id: o.id.clone(),
+        now: Num(now),
+        score: Num(score(o, now)),
+        steps: steps.map(|st| step_now(s, st)).collect(),
+    }
+}
+pub fn progress_now(s: &mut GameState) -> Progress {
+    let all = goals(s).to_vec();
+    let all = all.iter().map(|o| goal_now(s, o)).collect();
+    let mut coo = IndexMap::new();
+    if let Some(e) = &s.exec {
+        for h in &e.hist {
+            let okrs: Vec<&Okr> = h.okrs.iter().collect();
+            coo.insert(h.q.clone(), coo_work(s, &okrs));
+        }
+        let live = |o: &&Okr| !e.held || e.picked.contains(&o.id);
+        let okrs: Vec<&Okr> = e.props.iter().filter(live).collect();
+        coo.entry(e.q.clone()).or_insert_with(|| coo_work(s, &okrs));
+    }
+    Progress {
+        goals: all,
+        stale: crate::actions::stale_jobs(s),
+        coo,
+    }
+}
+pub fn agenda(s: &mut GameState) -> Agenda {
+    Agenda {
+        focus: options(s),
+        recommended: recommend(s),
+    }
 }

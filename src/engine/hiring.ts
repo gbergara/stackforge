@@ -6,7 +6,7 @@ import { feedMsg, renderMessage, type FeedMessage } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import type { Eng } from "./employment";
 import { CONTINENT_OF } from "./data/atlas/parse";
-import { ceoArrives, seatHolder } from "./exec";
+import { seatHolder } from "./exec";
 import { homeCc } from "./data/offices";
 import { mgrTitle } from "./people";
 import { hqCountry } from "./ledger";
@@ -527,7 +527,6 @@ export function admitDirect(s: GameState, p: Person, lvl: number) {
   seatNew(s, p, s.hq);
   signClauses(s, p);
   s.people.push(p);
-  if (p.role === "ceo") ceoArrives(s);
   equipNewHire(s, p);
   hireNews(s, p);
 }

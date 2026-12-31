@@ -70,7 +70,6 @@ export const supportOverstaffed = (s: GameState) => {
 export const BUILD_SATURATION_RATING = 4.3;
 export const saturatedForBuild = (s: GameState, p: Product) =>
   p.stage !== "dev" && p.frozen == null && p.users >= productMarket(s, p).M && p.rating >= BUILD_SATURATION_RATING;
-export const buildHasRoom = (s: GameState) => s.products.some((p) => p.stage === "dev" || (p.frozen == null && !saturatedForBuild(s, p)));
 
 export interface Need {
   role: RoleId;

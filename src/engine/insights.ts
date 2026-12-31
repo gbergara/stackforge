@@ -6,7 +6,7 @@ import { OVERDRAFT, odLimit, DEBT_STEPS } from "./life";
 import { equipmentPath, noComputer } from "./gear";
 import { atRisk, exposureOf, hrCan } from "./employment";
 import { insolv } from "./insolvency";
-import { stepDone, executor, staleJobs } from "./exec";
+import { stepsNow, staleJobs } from "./exec";
 import { spreadThin } from "./work";
 import { funding } from "./funding";
 import { directorsFor } from "./orgs";
@@ -217,8 +217,8 @@ export function insights(s: GameState): Insight[] {
     const mine = s.exec?.held
       ? s.exec.props
           .filter((o) => s.exec!.picked.includes(o.id))
-          .flatMap((o) => o.steps ?? [])
-          .filter((st) => !stepDone(s, st) && !executor(s, st))
+          .flatMap((o) => stepsNow(s, o))
+          .filter((x) => !x.done && !x.who.length)
       : [];
     if (mine.length)
       out.push({
@@ -230,7 +230,7 @@ export function insights(s: GameState): Insight[] {
         text:
           mine
             .slice(0, 3)
-            .map((x) => say(x.l))
+            .map((x) => say(x.st.l))
             .join(" · ") + (mine.length > 3 ? " …" : ""),
         go: "company",
       });

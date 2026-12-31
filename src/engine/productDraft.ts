@@ -30,14 +30,6 @@ export function freeBuilders(s: GameState): Team | null {
       .sort((a, b) => builders(s, b) / (1 + onProducts(b)) - builders(s, a) / (1 + onProducts(a)))[0] ?? null
   );
 }
-/** Engineers the best-placed team lacks before it can take one more product; 0 when one is ready. */
-export function buildersMissing(s: GameState): number {
-  if (freeBuilders(s)) return 0;
-  const gaps = s.teams
-    .filter((t) => !t.sub && t.focus !== "clients" && covers(t, "build") && onProducts(t) < maxProducts(t))
-    .map((t) => CREW * (1 + onProducts(t)) - builders(s, t));
-  return gaps.length ? Math.max(1, Math.min(...gaps)) : CREW;
-}
 export function productDraft(s: GameState, cat: CategoryId) {
   const y = year(s),
     C = CATS[cat],

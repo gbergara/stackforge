@@ -9,7 +9,7 @@ import { fmt$, fmtK, fmtN } from "../../engine";
 import { oneOffSales, mrr, payroll, rentNow, hostingNow, ssLabel } from "../../engine/ledger";
 import { insights } from "../../engine/insights";
 import { displayFeed } from "../../engine/feedText";
-import { fmtOkr, measure, scoreOf } from "../../engine/exec";
+import { fmtOkr, goalNow } from "../../engine/exec";
 import { owedTotal } from "../../engine/contracts";
 import { stageLabel, verStr } from "../../engine/products";
 import { cuota } from "../../engine/tax";
@@ -162,8 +162,7 @@ export function Overview({ s, go }: Props) {
                       {picked.length ? (
                         <div className="stack" style={{ gap: 8 }}>
                           {picked.map((o) => {
-                            const v = measure(s, o),
-                              sc = scoreOf(s, o);
+                            const { now: v, score: sc } = goalNow(s, o);
                             return (
                               <div key={o.id} className="stack" style={{ gap: 3 }}>
                                 <div className="row between small">

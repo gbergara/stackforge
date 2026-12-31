@@ -1,5 +1,5 @@
 // [#352] Strategy, advisor, chiefs' goals and the quarter's plan work as one system.
-import { act, tick, adoptAdvisorGoal, setFocus } from "../testPlay";
+import { act, adoptAdvisorGoal, focusOptions, proposals, recommended, setFocus, stepDone, strategyOf, tick } from "../testPlay";
 import { plain } from "../i18n/messages";
 import { beforeEach, describe, expect, it } from "vitest";
 import { deserialize, newGame, serialize, type GameState, type Person, type RoleId } from "./index";
@@ -7,8 +7,8 @@ import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { createProduct } from "./products";
 import { advisorReport } from "./advisor";
-import { focusOptions, proposals, strategyOf, type Okr } from "./exec";
-import { cantAfford, goalPace, goalSolves, planCoverage, planSize, problems, recommended, seatWorries } from "./planning";
+import type { Okr } from "./exec";
+import { cantAfford, goalPace, goalSolves, planCoverage, planSize, problems, seatWorries } from "./planning";
 import { canAfford, cashPace, runway } from "./runway";
 import { projectDashboard } from "./projection";
 import { runwayMonths } from "./board";
@@ -235,8 +235,7 @@ describe("[#352] the meeting", () => {
     expect(s.jobs).toHaveLength(0);
   });
   it("due diligence on one company isn't done because you bought another", async () => {
-    const { stepDone } = await import("./exec");
-    s.subs = [{ id: "x", name: "Old", since: 0, rev: 1, margin: 0, heads: 1 } as never];
+    s.subs = [{ id: "x", name: "Old", since: 0, rev: 1, margin: 0, heads: 1, products: 1, paid: 1, g: 0 } as never];
     expect(stepDone(s, { id: "a", l: "", why: "", key: "dd:deal9" })).toBe(false);
   });
   it("tells a goal on pace from one that is behind", () => {
