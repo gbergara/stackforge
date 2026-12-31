@@ -948,22 +948,26 @@ fn asked(j: &JobPost, goal: &str) -> bool {
         .map_or_else(String::new, FeedText::plain)
         .starts_with(goal)
 }
-/// Closes a goal's posts that its new plan doesn't need.
+/// Closes a goal's posts beyond the people it still needs.
 fn trim_posts(s: &mut GameState, o: &Okr) -> f64 {
+    let (title, mut n) = (o.title.plain(), 0.0);
+    // [#403] the steps leave out who is posted for already: counted here with the goal's own posts aside
+    let posts = s.jobs.clone();
+    s.jobs.retain(|j| !asked(j, &title));
+    let steps = plan_for(s, o);
+    s.jobs = posts;
     let mut want: HashMap<String, f64> = HashMap::new();
-    for x in o.steps.iter().flatten() {
+    for x in &steps {
         let mut parts = x.key.split(':');
         if parts.next() == Some("jobs") {
             let role = parts.next().unwrap_or_default().to_owned();
             want.insert(role, number(parts.next()));
         }
     }
-    let (title, mut n) = (o.title.plain(), 0.0);
     let ids = s.jobs.iter().filter(|j| asked(j, &title));
     let ids: Vec<(String, String)> = ids.map(|j| (j.id.clone(), j.role.clone())).collect();
     for (id, role) in ids {
-        let left = want.get(&role).copied().unwrap_or(0.0);
-        let room = (left - progress(s, &role).0).max(0.0);
+        let room = want.get(&role).copied().unwrap_or(0.0);
         let Some(at) = s.jobs.iter().position(|j| j.id == id) else {
             continue;
         };
@@ -976,7 +980,7 @@ fn trim_posts(s: &mut GameState, o: &Okr) -> f64 {
             count = room.max(1.0);
             n += 1.0;
         }
-        want.insert(role, (left - room.min(count)).max(0.0));
+        want.insert(role, (room - count).max(0.0));
     }
     n
 }
@@ -1014,11 +1018,11 @@ fn reconcile(s: &mut GameState) -> Vec<FeedMessage> {
             o.why = now.why.clone();
             o.target = now.target;
             if o.kind == "heads" {
+                let n = trim_posts(s, &o);
                 let mut steps = o.steps.take().unwrap_or_default();
                 steps.retain(|x| x.done == Some(true) && !x.key.starts_with("job"));
                 steps.extend(plan_for(s, &o));
                 o.steps = Some(steps);
-                let n = trim_posts(s, &o);
                 if n > 0.0 {
                     let key = "job posts closed because the new plan doesn't need them: {{n}}";
                     out.push(msg(key, &[("n", n.into())]));

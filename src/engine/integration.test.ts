@@ -6278,6 +6278,32 @@ describe("re-plan drops a headcount goal the work doesn't ask for (M120)", () =>
   });
 });
 
+describe("a cut headcount goal trims its posts (M120)", () => {
+  it("posts beyond the new plan are closed when it's checked again", () => {
+    const s = newGame98(405);
+    company(s, 9_000_000);
+    Object.assign(hire(s, "recruiter", "t0", [60, 60, 90, 90]), { track: "mgr", level: 7, lead: 100 });
+    createProduct(s, { name: "Atlas", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "" } as never);
+    s.exec = { q: "x", day: s.day, props: [], picked: [], held: true, hist: [] };
+    const o = proposals(s).find((x) => x.kind === "heads")!; // a crew for the product being built
+    const wanted = (role: string) => +(o.steps!.find((x) => x.key.startsWith(`jobs:${role}:`))?.key.split(":")[2] ?? 0);
+    expect(wanted("designer")).toBeGreaterThan(0);
+    expect(wanted("security")).toBe(0);
+    s.exec.props = [o];
+    s.exec.picked = [o.id];
+    const post = (id: string, role: string, count: number) => ({
+      ...{ id, role, count, lvl: 1, sal: 3000, remote: "hybrid", lang: "", chan: "board", team: "t0", posted: s.day, apps: [] },
+      src: `${plain(o.title)} → Hire`,
+    });
+    const needed = wanted("designer");
+    s.jobs = [post("j1", "designer", 9), post("j2", "security", 1)] as never;
+    expect(replan(s)).toBe("");
+    expect(s.jobs.map((j) => [j.id, j.count ?? 1])).toEqual([["j1", needed]]);
+    replan(s); // [#403] and what it still needs stays open, however often it's checked
+    expect(s.jobs.map((j) => [j.id, j.count ?? 1])).toEqual([["j1", needed]]);
+  });
+});
+
 describe("handed-over jobs spread over recruiters (M120)", () => {
   it("two recruiters: briefs go to the least busy one and stay with them", async () => {
     const H = await import("./hr");
