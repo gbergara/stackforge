@@ -1,17 +1,22 @@
 //! What the screens ask about the game: answers for them to show, worked out by the same rules that play it. Asking
 //! changes nothing. The other side is `src/engine/ask.ts`.
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::advisor::Report;
 use crate::founders::Offices;
 use crate::funding::funding;
 use crate::json::Num;
+use crate::living::Place;
+use crate::permits::{self, Worker};
 use crate::ranking::{rank_at, year_month};
 use crate::state::{GameState, Okr};
 use crate::{
-    alerts, banks, budget, cuts, exec, first_steps, forecast, goals, hiring, layoffs, league,
-    ma_history, offices, people_page, plans, privacy, product_advice, pulse, quarter, reliability,
-    seats, severance, strategist, strategy, team_page,
+    alerts, banks, budget, clients, cuts, exec, first_steps, forecast, goals, hiring, job_market,
+    layoffs, league, ma_history, my_job, offices, payreview, people_page, plans, privacy,
+    product_advice, pulse, quarter, reliability, relocation, seats, severance, strategist,
+    strategy, team_page, vacations,
 };
 
 #[derive(Deserialize)]
@@ -118,6 +123,93 @@ enum Question {
         ids: Option<Vec<String>>,
         care: bool,
     },
+    /// everyone's pay against the market
+    Pay,
+    /// the raises a budget suggests, with your changes; and what one raise makes of a salary
+    Raises {
+        budget: Num,
+        edits: HashMap<String, Num>,
+    },
+    Raise {
+        id: String,
+        pct: Num,
+    },
+    /// what a job pays in every country, with the history since a day for some
+    Markets {
+        role: String,
+        level: Num,
+        from: Num,
+        shown: Vec<String>,
+    },
+    HireCosts {
+        role: String,
+        level: Num,
+    },
+    /// what a job post would pay, and the skill it asks for
+    Terms(job_market::Draft),
+    /// whether you can hire, and who does it
+    Hiring,
+    /// what someone who applied or wrote to you would say
+    Candidate {
+        id: String,
+        mode: String,
+        salary: Option<Num>,
+    },
+    /// what each role earns against a back-end developer in a year
+    RolePays {
+        year: Num,
+    },
+    /// what someone's job paid on some days, at a level
+    PastPay {
+        id: String,
+        at: Vec<(Num, Num)>,
+    },
+    /// pay in a country against Spain in 2024
+    PayLevel {
+        cc: String,
+    },
+    /// pay in a city against yours
+    CityPay {
+        city: String,
+    },
+    /// the offices someone could move to, an offer to do it, and moving a whole office
+    Moves {
+        id: String,
+    },
+    MoveOffer {
+        id: String,
+        office: String,
+        salary: Option<Num>,
+    },
+    MoveAll {
+        from: String,
+        to: String,
+    },
+    /// your own day job, and your chances at the ones on the board
+    MyJob,
+    Chances,
+    /// paid holidays by law after some years in a job
+    HolidayLaw {
+        cc: String,
+        years: Num,
+    },
+    /// the public holidays of a country in a year
+    Holidays {
+        cc: String,
+        year: Num,
+    },
+    /// the ways to a work permit open in a year to someone from another country
+    PermitRoutes {
+        cc: String,
+        role: String,
+        salary: Num,
+        dest: String,
+        year: Num,
+    },
+    /// the day some working days end, where the company is
+    Due {
+        days: Num,
+    },
     /// what the law of a country asks for when someone goes
     Severance {
         cc: String,
@@ -208,6 +300,52 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
         }
         Question::CutsDue => json(&layoffs::cuts(s)),
         Question::CutPlan { ids, care } => json(&layoffs::plan(s, ids, care)),
+        Question::Pay => json(&job_market::pay(s)),
+        Question::Raises { budget, edits } => json(&payreview::plan(s, *budget, &edits)),
+        Question::Raise { id, pct } => json(&payreview::raise_to(s, &id, *pct)),
+        Question::Markets {
+            role,
+            level,
+            from,
+            shown,
+        } => json(&job_market::markets(s, &role, *level, *from, &shown)),
+        Question::HireCosts { role, level } => json(&job_market::hire_costs(s, &role, *level)),
+        Question::Terms(draft) => json(&job_market::terms(s, draft)),
+        Question::Hiring => json(&job_market::hiring(s)),
+        Question::Candidate { id, mode, salary } => {
+            json(&hiring::answer(s, &id, &mode, salary.map(|v| *v)))
+        }
+        Question::RolePays { year } => json(&job_market::role_pays(*year)),
+        Question::PastPay { id, at } => json(&job_market::past_pay(s, &id, &at)),
+        Question::PayLevel { cc } => json(&s.pay_level(Place::Country(&cc))),
+        Question::CityPay { city } => json(&job_market::city_pay(s, &city)),
+        Question::Moves { id } => json(&relocation::moves(s, &id)),
+        Question::MoveOffer { id, office, salary } => {
+            json(&relocation::move_offer(s, &id, &office, salary.map(|v| *v)))
+        }
+        Question::MoveAll { from, to } => json(&relocation::move_all(s, &from, &to)),
+        Question::MyJob => json(&my_job::my_job(s)),
+        Question::Chances => json(&my_job::chances(s)),
+        Question::HolidayLaw { cc, years } => json(&vacations::by_law(&cc, s.year(), *years)),
+        Question::Holidays { cc, year } => json(&my_job::holidays(&cc, year)),
+        Question::PermitRoutes {
+            cc,
+            role,
+            salary,
+            dest,
+            year,
+        } => {
+            let who = Worker {
+                cc: &cc,
+                role: &role,
+                salary: *salary,
+                tenure: 0.0,
+            };
+            json(&permits::routes(s, &who, &dest, *year))
+        }
+        Question::Due { days } => {
+            json(&(*s.day + clients::calendar_days(s, *days, s.head_country())))
+        }
         Question::Severance { cc, salary, years } => {
             json(&severance::by_law(s, &cc, *salary, *years, false))
         }

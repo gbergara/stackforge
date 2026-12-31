@@ -79,7 +79,13 @@ export function usedKeys(): Set<string> {
         const a = n.arguments[0];
         if (a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a))) keys.add(a.text);
       }
-      if (/engine\/holidays\.ts$/.test(f) && ts.isPropertyAssignment(n) && ts.isStringLiteral(n.initializer) && n.initializer.text)
+      if (
+        /engine\/holidays\.ts$/.test(f) &&
+        ts.isPropertyAssignment(n) &&
+        n.name.getText() !== "q" &&
+        ts.isStringLiteral(n.initializer) &&
+        n.initializer.text
+      )
         keys.add(n.initializer.text);
       // ledger lines ("Client work|Invoices"): both parts are shown
       if (/src\/engine\//.test(f) && ts.isStringLiteralLike(n)) {

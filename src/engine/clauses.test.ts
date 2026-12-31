@@ -1,8 +1,7 @@
 // [#19] Contract clauses: template → new hires → poaching, offers, departures, IP claims.
-import { act, depart, genApp, makePerson, newGame, registerNow, tick } from "../testPlay";
+import { act, depart, genApp, makePerson, newGame, registerNow, reply, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { serialize, deserialize, type GameState } from "./index";
-import { acceptP } from "./hiring";
 import { ncCost, template } from "./clauses";
 
 import { DOCS } from "./docs";
@@ -47,9 +46,9 @@ describe("[#19] contract clauses", () => {
     const b = staff(s, { salary: 1200, clauses: { nc: 12, ip: true, conf: true } });
     act(s, { t: "postJob", role: "backend", lvl: 1, sal: 3000, remote: "onsite", lang: "", chan: "board", team: "t0" });
     const c = genApp(s, s.jobs[0]),
-      p0 = acceptP(s, c, c.ask * 0.95, "onsite");
+      p0 = reply(s, c, "onsite", c.ask * 0.95).odds;
     act(s, { t: "setClauses", nc: 12, ip: false, conf: false });
-    expect(acceptP(s, c, c.ask * 0.95, "onsite")).toBeLessThan(p0);
+    expect(reply(s, c, "onsite", c.ask * 0.95).odds).toBeLessThan(p0);
     expect(ncCost(s, b)).toBe(Math.round(1200 * 0.4 * 12)); // Spain: 40% of pay for each month
     const cash = s.cash;
     depart(s, b.id);

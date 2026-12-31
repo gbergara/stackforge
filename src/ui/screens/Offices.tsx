@@ -11,10 +11,10 @@ import { MarketViews, sortView, type MarketView } from "../marketview";
 import { PropArchive, PropHistory, ValueBox } from "./PropHistory";
 import { officeValue } from "../../engine/valuation";
 import { useDeepTab } from "../kit";
-import { movePlan } from "../../engine/relocation";
+import { moveAll } from "../../engine/relocation";
 import { CNAME } from "../../engine/data/people";
 import { asking } from "../../engine/hr";
-import { payLevel } from "../../engine/wages";
+import { cityPay } from "../../engine/jobMarket";
 import { useState } from "react";
 import { fmt$, fmtK, shortDate, year, type GameState, type Office, type OfficeListing } from "../../engine";
 import { CITIES, cityById, condOf, homeCityOf } from "../../engine/data/offices";
@@ -460,7 +460,7 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
       {c.id !== homeCityOf(s) && (
         <span className="dim tiny">
           {tr("Salaries here ≈ {{v0}}% of {{city}}'s today. Hiring for this office brings mostly local candidates.", {
-            v0: Math.round((payLevel(s, { city: c.id }) / payLevel(s, { city: homeCityOf(s) })) * 100),
+            v0: Math.round(cityPay(s, c.id) * 100),
             city: tr(cityById(homeCityOf(s)).l),
           })}
         </span>
@@ -1117,10 +1117,8 @@ function MoveAll({ s, o }: { s: GameState; o: Office }) {
         </span>
       </div>
     );
-  const pl = movePlan(s, o.id, to),
-    mv = pl?.rows.filter((r) => r.kind === "move") ?? [],
-    cost = mv.reduce((t, r) => t + r.cost, 0),
-    raise = mv.reduce((t, r) => t + r.sal - r.p.salary, 0);
+  const pl = moveAll(s, o.id, to),
+    there = s.offices.find((x) => x.id === to)?.city;
   return (
     <div className="stack small" style={{ gap: 6, background: "var(--panel2)", borderRadius: 8, padding: 10 }}>
       <div className="row between">
@@ -1143,28 +1141,26 @@ function MoveAll({ s, o }: { s: GameState; o: Office }) {
           ))}
         </select>
       </div>
-      {pl && (
+      {pl && there && (
         <>
           <span>
             {tr("{{length}} change desks{{v1}}{{v2}}{{v3}}.", {
-              length: pl.rows.filter((r) => r.kind === "desk").length,
-              v1: pl.b.city === o.city ? tr(" (same city)") : "",
-              v2: mv.length
+              length: pl.desks,
+              v1: there === o.city ? tr(" (same city)") : "",
+              v2: pl.moves
                 ? tr(" · {{length}} must relocate to {{l}}: each gets an offer at their fair moving salary and may say no", {
-                    length: mv.length,
-                    l: cityById(pl.b.city).l,
+                    length: pl.moves,
+                    l: cityById(there).l,
                   })
                 : "",
-              v3: pl.rows.some((r) => r.kind === "founder")
-                ? tr(" · you need a home in {{l}} to come too", { l: cityById(pl.b.city).l })
-                : "",
+              v3: pl.founder ? tr(" · you need a home in {{l}} to come too", { l: cityById(there).l }) : "",
             })}
           </span>
-          {mv.length > 0 && (
+          {pl.moves > 0 && (
             <span className="mute">
               {tr("Relocation packages ≈ {{v0}} upfront{{v1}}.", {
-                v0: fmt$(cost),
-                v1: raise > 0 ? tr(", salaries +{{v0}}/month for those who accept", { v0: fmt$(raise) }) : "",
+                v0: fmt$(pl.cost),
+                v1: pl.raise > 0 ? tr(", salaries +{{v0}}/month for those who accept", { v0: fmt$(pl.raise) }) : "",
               })}
             </span>
           )}

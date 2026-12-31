@@ -3,10 +3,10 @@ import { tr } from "../i18n/core";
 // Anonymous Gregorian algorithm (Meeus/Jones/Butcher, 1876); Orthodox Easter by Meeus's Julian algorithm + the
 // Julian→Gregorian offset (13 days from 1900 to 2099). National holidays only (no regional ones); lunar and Islamic
 // holidays are not modelled. Ukraine: no public holidays off work under martial law from 24 Feb 2022.
-import type { GameState, Person } from "./types";
+import { ask } from "./ask";
+import type { GameState } from "./types";
 import { dateOf } from "./core";
 import { worldOf } from "./data/world";
-import { workPlace } from "./people";
 
 type H = string | [string, number, number?];
 const BASE: Record<string, H[]> = {
@@ -56,86 +56,22 @@ const BASE: Record<string, H[]> = {
 };
 export const holidayList = (cc: string): H[] => BASE[cc] ?? worldOf(cc)?.hol ?? [];
 
-/** Western Easter Sunday (month 1–12, day). */
-export function easter(y: number): [number, number] {
-  const a = y % 19,
-    b = Math.floor(y / 100),
-    c = y % 100,
-    d = Math.floor(b / 4),
-    e = b % 4,
-    f = Math.floor((b + 8) / 25),
-    g = Math.floor((b - f + 1) / 3);
-  const h = (19 * a + b - d - g + 15) % 30,
-    i = Math.floor(c / 4),
-    k = c % 4,
-    l = (32 + 2 * e + 2 * i - h - k) % 7,
-    m = Math.floor((a + 11 * h + 22 * l) / 451);
-  return [Math.floor((h + l - 7 * m + 114) / 31), ((h + l - 7 * m + 114) % 31) + 1];
-}
-/** Orthodox Easter Sunday in the Gregorian calendar. */
-export function orthodoxEaster(y: number): [number, number] {
-  const a = y % 4,
-    b = y % 7,
-    c = y % 19,
-    d = (19 * c + 15) % 30,
-    e = (2 * a + 4 * b - d + 34) % 7;
-  const jm = Math.floor((d + e + 114) / 31),
-    jd = ((d + e + 114) % 31) + 1;
-  const g = new Date(Date.UTC(y, jm - 1, jd + 13));
-  return [g.getUTCMonth() + 1, g.getUTCDate()];
-}
-const OFF: Record<string, number> = { GF: -2, HT: -3, EM: 1, AS: 39, WM: 50, CC: 60, CM: -48, CT: -47 };
-const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const key = (d: Date) => `${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
-const cache = new Map<string, Map<string, string>>();
-/** Holidays of a country in a year: "M-D" → the rule that produced it. */
-export function holidaysIn(cc: string, y: number): Map<string, string> {
-  const ck = cc + y;
-  if (cache.has(ck)) return cache.get(ck)!;
-  const out = new Map<string, string>();
-  const [em, ed] = easter(y),
-    [om, od] = orthodoxEaster(y);
-  for (const h of holidayList(cc)) {
-    const [code, from, to] = typeof h === "string" ? [h, 0, 9999] : [h[0], h[1], h[2] ?? 9999];
-    if (y < from || y > to) continue;
-    let m;
-    if ((m = /^(O?)(GF|HT|EM|AS|WM|CC|CM|CT)(?:\+(\d+))?$/.exec(code))) {
-      const [mm, dd] = m[1] ? [om, od] : [em, ed];
-      out.set(key(new Date(Date.UTC(y, mm - 1, dd + OFF[m[2]] + (m[3] ? +m[3] : 0)))), code);
-    } else if (code === "OCM") out.set(key(new Date(Date.UTC(y, om - 1, od - 48))), code);
-    else if ((m = /^([1-5L])(Mon|Tue|Wed|Thu|Fri)-(\d+)(\*)?$/.exec(code))) {
-      const mon = +m[3] - 1,
-        wd = DOW.indexOf(m[2]);
-      if (m[4]) {
-        const d = new Date(Date.UTC(y, mon, 24));
-        while (d.getUTCDay() !== wd) d.setUTCDate(d.getUTCDate() - 1);
-        out.set(key(d), code);
-        continue;
-      } // the Monday before 25 May (Victoria Day)
-      if (m[1] === "L") {
-        const d = new Date(Date.UTC(y, mon + 1, 0));
-        while (d.getUTCDay() !== wd) d.setUTCDate(d.getUTCDate() - 1);
-        out.set(key(d), code);
-      } else {
-        const d = new Date(Date.UTC(y, mon, 1));
-        while (d.getUTCDay() !== wd) d.setUTCDate(d.getUTCDate() + 1);
-        d.setUTCDate(d.getUTCDate() + 7 * (+m[1] - 1));
-        out.set(key(d), code);
-      }
-    } else out.set(code, code);
+/** Holidays of a country in a year: "M-D" → the rule that gives the date. Dzygar works them out. */
+const known = new WeakMap<object, Map<string, string>>();
+export function holidaysIn(s: GameState, cc: string, year: number): Map<string, string> {
+  const all = ask<[number, number, string][]>(s, { q: "holidays", cc, year });
+  let out = known.get(all);
+  if (!out) {
+    out = new Map(all.map(([m, d, rule]) => [`${m}-${d}`, rule]));
+    known.set(all, out);
   }
-  if (cc === "UA" && y >= 2022) {
-    out.clear();
-    if (y === 2022) for (const k of ["1-1", "1-7", "3-8"]) out.set(k, k);
-  }
-  cache.set(ck, out);
   return out;
 }
-export function isHoliday(cc: string, d: Date) {
-  return holidaysIn(cc, d.getFullYear()).has(`${d.getMonth() + 1}-${d.getDate()}`);
+/** The public holiday on a day where someone works, by its rule. */
+export function holidayRule(s: GameState, cc: string, day = s.day) {
+  const d = dateOf(s, day);
+  return holidaysIn(s, cc, d.getFullYear()).get(`${d.getMonth() + 1}-${d.getDate()}`);
 }
-/** Is today a public holiday where this person works? */
-export const onHoliday = (s: GameState, p: Person, day = s.day) => isHoliday(workPlace(s, p).cc, dateOf(s, day));
 
 const MOVE: Record<string, string> = {
   GF: "Good Friday",
@@ -213,25 +149,4 @@ export function holidayLabel(cc: string, code: string): string {
   if (/^[1-5L](Mon|Tue|Wed|Thu|Fri)-\d+/.test(code))
     return cc === "GB" ? tr("Bank holiday") : cc === "US" || cc === "CA" ? tr("Federal holiday") : tr("Public holiday");
   return NATIONAL[cc]?.[code] || COMMON[code] || tr("National holiday");
-}
-/** The name of today's public holiday where this person works, if any. */
-export function holidayName(s: GameState, p: Person, day = s.day) {
-  const d = dateOf(s, day),
-    cc = workPlace(s, p).cc,
-    code = holidaysIn(cc, d.getFullYear()).get(`${d.getMonth() + 1}-${d.getDate()}`);
-  return code ? holidayLabel(cc, code) : "";
-}
-
-/** [M109] Working days → calendar days: count forward from `from`, skipping weekends and the country's public holidays.
- * Client deadlines are agreed in working days (business days), as contracts usually are. */
-export function calDaysFor(s: GameState, from: number, workdays: number, cc: string) {
-  let d = from,
-    n = 0;
-  while (n < workdays && d - from < workdays * 3 + 30) {
-    d++;
-    const x = dateOf(s, d),
-      w = x.getDay();
-    if (w !== 0 && w !== 6 && !isHoliday(cc, x)) n++;
-  }
-  return d - from;
 }

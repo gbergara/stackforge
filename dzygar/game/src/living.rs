@@ -2,7 +2,7 @@
 use crate::crew::is_founder;
 use crate::data::{BAND, M_BAND};
 use crate::holidays::holidays_in;
-use crate::js::{exp, pow, round};
+use crate::js::{Date, exp, pow, round};
 use crate::state::{GameState, Person};
 use crate::tables::{Brackets, Home, Tax, interp, tables};
 
@@ -66,6 +66,7 @@ pub fn role_pay(role: &str, y: f64) -> f64 {
     }
 }
 
+#[derive(Clone, Copy)]
 pub enum Place<'a> {
     City(&'a str),
     Country(&'a str),
@@ -114,21 +115,32 @@ impl GameState {
         round(self.market_exact(place, role, level, manager) / 50.0) * 50.0
     }
     pub fn market_exact(&self, place: Place, role: &str, level: f64, manager: bool) -> f64 {
-        let y = self.year();
-        market_pay(level, y, manager) * self.pay_level(place) * role_pay(role, y)
+        self.market_on(*self.day, place, role, level, manager)
+    }
+    /// The same on a day of the past, as far as the history of pay goes.
+    pub fn market_on(&self, day: f64, place: Place, role: &str, level: f64, manager: bool) -> f64 {
+        let y = Date::new(&self.start, day).map_or(0.0, |d| d.year() as f64);
+        market_pay(level, y, manager) * self.pay_on(day, place) * role_pay(role, y)
     }
     /// Pay in a place against Spain in 2024.
     pub fn pay_level(&self, place: Place) -> f64 {
+        self.pay_on(*self.day, place)
+    }
+    fn pay_on(&self, on: f64, place: Place) -> f64 {
         let (cc, city) = match place {
             Place::City(c) => (tables().city_country(c), city_pay(c)),
             Place::Country(cc) => (cc, 1.0),
         };
-        let (year, month, day) = self.date().map_or((1996, 1, 1), |d| d.parts());
+        let (year, month, day) = Date::new(&self.start, on).map_or((1996, 1, 1), Date::parts);
         let y = year as f64;
         let part = (y + (month - 1) as f64 / 12.0 + day as f64 / 365.0).min(2030.0);
         let path = tables().wages.get(cc);
         let country = path.map_or(OTHER_COUNTRY, |p| interp(&p.path, part));
-        let cycle = self.wages.as_ref().and_then(|w| w.x.get(cc));
+        let wages = self.wages.as_ref().and_then(|w| {
+            let past = || w.h.iter().rev().find(|e| *e.d <= on).map(|e| &e.x);
+            if on == *self.day { Some(&w.x) } else { past() }
+        });
+        let cycle = wages.and_then(|x| x.get(cc));
         country * city * exp(cycle.map_or(0.0, |v| **v))
     }
 }
@@ -204,9 +216,20 @@ pub fn tax_rate(cc: &str, y: f64, gross: f64) -> f64 {
 }
 /// A year's pay after social security and income tax.
 pub fn net_yearly(cc: &str, y: f64, gross: f64) -> f64 {
+    let due = pay_taxes(cc, y, gross);
+    gross - due.ss - due.tax - due.levy
+}
+/// What comes off a year's pay.
+#[derive(Default)]
+pub struct Due {
+    pub ss: f64,
+    pub tax: f64,
+    pub levy: f64,
+}
+pub fn pay_taxes(cc: &str, y: f64, gross: f64) -> Due {
     let own = tables().pit.get(cc);
     let Some(list) = own.or_else(|| tables().pit.get("ES")).map(|c| &c.all) else {
-        return gross;
+        return Due::default();
     };
     let p: &Tax = list.iter().rev().find(|x| x.from <= y).unwrap_or(&list[0]);
     let whose = if own.is_some() { cc } else { "ES" };
@@ -228,7 +251,7 @@ pub fn net_yearly(cc: &str, y: f64, gross: f64) -> f64 {
         tax *= 1.0 + p.on;
     }
     let levy = on_brackets(gross, &p.levy, k);
-    gross - ss - tax - levy
+    Due { ss, tax, levy }
 }
 
 impl GameState {
@@ -254,7 +277,7 @@ impl GameState {
         let Some(date) = self.date() else { return 0.0 };
         let (y, m, d) = date.parts();
         let works = (1..=5).contains(&date.weekday())
-            && !holidays_in(self.home_country(), y).contains(&(m, d));
+            && !holidays_in(self.home_country(), y).contains_key(&(m, d));
         if works { 8.0 } else { 0.0 }
     }
 

@@ -205,21 +205,26 @@ fn notice_days(cc: &str, years: f64) -> f64 {
         _ => 30.0,
     }
 }
-fn job_country(s: &GameState, e: &Employment) -> &'static str {
+pub fn job_country(s: &GameState, e: &Employment) -> &'static str {
     let city = e.city.as_deref().unwrap_or_else(|| s.home_city());
     tables().city_country(city)
 }
 /// The notice you owe today: none on probation.
-fn owed_notice(s: &GameState, e: &Employment) -> f64 {
-    let (cc, served) = (job_country(s, e), *s.day - *e.since);
-    let months = match e.intern {
-        Some(true) => 0.0,
-        _ => tables().probation.get(cc).copied().unwrap_or(3.0),
-    };
-    if served < round(months * 30.4) {
+pub fn owed_notice(s: &GameState, e: &Employment) -> f64 {
+    if *s.day < probation_end(s, e).1 {
         return 0.0;
     }
-    notice_days(cc, (served / 365.0).max(0.0))
+    let years = (*s.day - *e.since) / 365.0;
+    notice_days(job_country(s, e), years.max(0.0))
+}
+/// How many months probation lasts, and the day it ends.
+pub fn probation_end(s: &GameState, e: &Employment) -> (f64, f64) {
+    let law = &tables().probation;
+    let months = match e.intern {
+        Some(true) => 0.0,
+        _ => law.get(job_country(s, e)).copied().unwrap_or(3.0),
+    };
+    (months, *e.since + round(months * 30.4))
 }
 pub fn resign(s: &mut GameState) -> Reply {
     let e = s.employment.as_ref()?;

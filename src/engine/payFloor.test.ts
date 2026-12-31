@@ -1,7 +1,8 @@
 // [#86] developer pay in the poorest countries: a floor from GNI per capita, fitted on the surveyed countries
 import { newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { PAY_FIT, SURVEYED, countryPath, payFloor, payLevel } from "./wages";
+import { PAY_FIT, SURVEYED, countryPath, payFloor } from "./data/wagePaths";
+import { cityPay, payLevel } from "./jobMarket";
 import { WORLD } from "./data/world";
 import { GNI, GNI_YEARS } from "./data/gni";
 import { marketPay } from "./data/people";
@@ -43,8 +44,8 @@ describe("developer pay floor from national income (#86)", () => {
     expect(row.dev).toBeGreaterThan(100);
     expect(row.dev).toBeCloseTo(monthly("MZ", y), -1);
     // the country's level today is the raised path, not the atlas one
-    expect(payLevel(s, { cc: "MZ" })).toBeGreaterThan(0.04);
+    expect(payLevel(s, "MZ")).toBeGreaterThan(0.04);
     // Maputo's pay index (0.04) is the atlas's 2024 level, so it pays the country's level, not a 25th of it
-    expect(payLevel(s, { city: "mpm" }) / payLevel(s, { cc: "MZ" })).toBeCloseTo(1, 6);
+    expect((cityPay(s, "mpm") * payLevel(s, "ES")) / payLevel(s, "MZ")).toBeCloseTo(1, 6);
   });
 });

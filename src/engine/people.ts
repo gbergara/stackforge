@@ -6,16 +6,15 @@ import { say, type FeedMessage } from "../i18n/messages";
 import { activityLabel } from "./activity";
 import { tr } from "../i18n/core";
 import { homeCc } from "./data/offices";
-import { isHoliday, holidayName } from "./holidays";
+import { holidayLabel, holidayRule } from "./holidays";
 // People: schedule and fatigue, learning by doing, morale and the career ladder.
 import type { GameState, Person, Sk } from "./types";
 import { dateOf, dow, firstName } from "./core";
-import { CNAME, LV, MG, ROLES, TOP_IC, TOP_MGR, isManagement, roleOf, topRole } from "./data/people";
+import { CNAME, LV, MG, ROLES, TOP_IC, TOP_MGR, roleOf, topRole } from "./data/people";
 import { income, outgoings } from "./life";
 import { capacityAll } from "./offices";
 import { cityById } from "./data/offices";
 import { homeCity } from "./homes";
-import { marketRole, payWhere } from "./wages";
 
 export const SCHED_DAYS = {
   wk: { l: "Monday–Friday", d: [1, 2, 3, 4, 5] },
@@ -222,7 +221,7 @@ export const moneyStress = (s: GameState) => {
 export const stressMult = (s: GameState, p: Person) => (p.founder && moneyStress(s) ? 0.9 : 1);
 
 export function employerHours(s: GameState): number {
-  return [1, 2, 3, 4, 5].includes(dow(s)) && !isHoliday(homeCc(s), dateOf(s)) ? 8 : 0;
+  return [1, 2, 3, 4, 5].includes(dow(s)) && !holidayRule(s, homeCc(s)) ? 8 : 0;
 }
 
 /** Effective person-days of work today: hours/8 × fatigue efficiency. */
@@ -262,9 +261,8 @@ export function nextRound(s: GameState): string {
 export const capacity = (s: GameState) => capacityAll(s);
 export { firstName };
 
-/** Market pay for this person's level (or another), where they work, on a day ([M79] job market). */
-export const localMarket = (s: GameState, p: Person, lvl = p.level, day = s.day) =>
-  marketRole(s, payWhere(s, p), p.role, lvl, day, false, isManagement(p.track, lvl));
+/** On holiday today. */
+export const onVacation = (s: GameState, p: Person) => !!p.vac && s.day >= p.vac.from && s.day <= p.vac.to;
 /** The morale factors' names (kept English in the state; shown with tr(k)), listed so the language files get them. */
 export const moraleLabels = () => [
   tr("Base"),
@@ -306,12 +304,18 @@ export interface StaffRow {
   id: string;
   /** null: the work they have in hand (their activities) */
   status: FeedMessage | null;
-  /** off today for a public holiday where they work */
-  holiday: boolean;
+  /** the public holiday they are off for today, by its rule */
+  holiday: string | null;
   /** chance of leaving within a year */
   risk: number;
   /** what the market pays for their level where they work */
   market: number;
+  /** share of the market they earn more than, from 0 to 1 */
+  pos: number;
+  /** paid holidays a year and still left, in working days, and the last day of those they ask for */
+  vacAllow: number;
+  vacLeft: number;
+  reqTo: number | null;
   /** good enough for the next level */
   eligible: boolean;
   probation: boolean;
@@ -355,7 +359,7 @@ export const personCard = (s: GameState, id: string) => ask<PersonCard>(s, { q: 
 export const offerOdds = (s: GameState, id: string, salary: number) => ask<number>(s, { q: "offerOdds", id, salary });
 /** What someone is doing today. */
 export function statusText(s: GameState, p: Person, row: StaffRow): string {
-  if (row.holiday) return tr("Public holiday: {{h}}", { h: holidayName(s, p) });
+  if (row.holiday) return tr("Public holiday: {{h}}", { h: holidayLabel(workPlace(s, p).cc, row.holiday) });
   if (row.status) return say(row.status);
   const main = p.activities.reduce((a, x) => (x.share > a.share ? x : a));
   return activityLabel(main) || tr("Idle");

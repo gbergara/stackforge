@@ -6,8 +6,9 @@ import { TRACK_SKILLS } from "../engine/data/people";
 import type { GameState } from "../engine";
 import { dateStr, fmt$, shortDate, year } from "../engine";
 import { tr, tx } from "../i18n/core";
-import { jobContract } from "../engine/jobContract";
-import { nextStep } from "../engine/career";
+import { myJob, nextStep } from "../engine/career";
+import { cityById, homeCityOf } from "../engine/data/offices";
+import { noticeLaw, paysAYear } from "../engine/data/jobLaw";
 import { flag, JOB_NEED, jobTitle } from "../engine/data/people";
 import { pitNote } from "../engine/pit";
 import { Bar } from "./kit";
@@ -28,27 +29,29 @@ const Row = ({ l, v, sub }: { l: string; v: React.ReactNode; sub?: React.ReactNo
 
 export function JobPage({ s }: { s: GameState }) {
   const e = s.employment,
-    c = jobContract(s);
+    c = myJob(s).job;
   if (!e || !c) return <p className="small mute">{tr("You don't have a job right now. Career → Jobs for you lists openings.")}</p>;
-  const n = nextStep(s),
+  const n = nextStep(s, c),
+    city = tx(cityById(e.city ?? homeCityOf(s)).l),
+    pays = paysAYear(c.cc),
     track = e.track ?? 0,
     lvl = e.intern ? 0 : (e.lvl ?? 1),
     cv = s.cv.find((j) => j.company === e.client && j.to == null),
     left = e.leaving != null ? e.leaving - s.day : null,
     me = s.people.find((p) => p.founder),
     employee = me?.name ?? tr("You"),
-    started = dateStr(s, c.since),
+    started = dateStr(s, e.since),
     country = regionName(c.cc),
     role = roleLabel(e),
-    ct = contractType(c.cc, year(s), c.type === "internship"),
+    ct = contractType(c.cc, year(s), !!e.intern),
     rows: [string, string][] = [
       [tr("Start date"), started],
-      [tr("Place of work"), c.remote ? tr("Remote") : tr("On site · {{city}}", { city: c.city })],
+      [tr("Place of work"), e.remote ? tr("Remote") : tr("On site · {{city}}", { city })],
       [tr("Gross a year"), fmt$(c.gross)],
       [tr("Hours"), tr("{{h}} a week", { h: c.weekHours })],
       [tr("Probation"), !c.probMonths ? tr("None") : tr("{{n}} months, the usual in {{country}}", { n: c.probMonths, country })],
       [tr("Paid holidays"), tr("{{n}} working days a year", { n: c.holidays.total })],
-      [tr("Your notice to resign"), c.notice.days ? tr("{{n}} days", { n: c.notice.days }) : tr("None")],
+      [tr("Your notice to resign"), c.notice ? tr("{{n}} days", { n: c.notice }) : tr("None")],
       [tr("Status"), c.onProb ? tr("On probation") : tr("Permanent")],
     ];
   return (
@@ -60,7 +63,7 @@ export function JobPage({ s }: { s: GameState }) {
           </span>
           <div>
             <div className="deedcountry">
-              {c.city}, {country}
+              {city}, {country}
             </div>
             <div className="deedreg">
               {tr("Employer")}: {e.client}
@@ -109,19 +112,19 @@ export function JobPage({ s }: { s: GameState }) {
             l={tr("Gross a year")}
             v={fmt$(c.gross)}
             sub={
-              c.pays > 12
+              pays > 12
                 ? tr("{{n}} payments of {{v}} by law or agreement; paid here as 12, with the extra pays spread over the year", {
-                    n: c.pays,
-                    v: fmt$(c.perPay),
+                    n: pays,
+                    v: fmt$(Math.round(c.gross / pays)),
                   })
                 : tr("12 monthly payments")
             }
           />
-          <Row l={tr("Next review")} v={shortDate(s, c.nextReview)} sub={tr("{{n}} reviews so far", { n: c.reviews })} />
+          <Row l={tr("Next review")} v={shortDate(s, e.raiseAt)} sub={tr("{{n}} reviews so far", { n: e.reviews ?? 0 })} />
           <Row
             l={tr("What you cost {{client}}", { client: e.client })}
-            v={fmt$(c.gross + c.employerSS)}
-            sub={tr("your gross pay + {{v}} employer social security a year", { v: fmt$(c.employerSS) })}
+            v={fmt$(c.gross + c.security)}
+            sub={tr("your gross pay + {{v}} employer social security a year", { v: fmt$(c.security) })}
           />
           <div className="eyebrow" style={{ marginTop: 6 }}>
             {tr("Payslip · {{month}}", { month: shortDate(s, s.day) })}
@@ -164,8 +167,8 @@ export function JobPage({ s }: { s: GameState }) {
           <h3 id="leaveh">{tr("Notice and leaving")}</h3>
           <Row
             l={tr("Your notice to resign")}
-            v={c.notice.days ? tr("{{n}} days", { n: c.notice.days }) : tr("None")}
-            sub={tx(c.notice.law)}
+            v={c.notice ? tr("{{n}} days", { n: c.notice }) : tr("None")}
+            sub={tx(c.onProb ? "On probation: either side can end it without notice" : noticeLaw(c.cc))}
           />
           <Row
             l={tr("If they let you go")}
@@ -180,7 +183,7 @@ export function JobPage({ s }: { s: GameState }) {
           />
           <Row l={tr("Unused holidays")} v={tr("{{n}} days, paid out when you leave", { n: c.holidays.left })} />
           <p className="small mute" style={{ margin: 0 }}>
-            {c.remote
+            {e.remote
               ? tr("Remote: you can move abroad and keep the job if an employer-of-record covers the new country.")
               : tr("On site: to move abroad you'd have to leave the job first.")}
           </p>
@@ -204,11 +207,11 @@ export function JobPage({ s }: { s: GameState }) {
           ) : (
             <div className="row">
               <button className="btn danger" onClick={() => dispatch({ t: "resign" })}>
-                {c.notice.days ? tr("Hand in your notice ({{n}} days)", { n: c.notice.days }) : tr("Resign today")}
+                {c.notice ? tr("Hand in your notice ({{n}} days)", { n: c.notice }) : tr("Resign today")}
               </button>
-              {c.notice.days > 0 && (
+              {c.notice > 0 && (
                 <button className="btn ghost" onClick={() => dispatch({ t: "leaveNow" })}>
-                  {tr("Leave today, losing {{v}} of pay", { v: fmt$(Math.round((c.notice.days * c.month.net * 12) / 365)) })}
+                  {tr("Leave today, losing {{v}} of pay", { v: fmt$(c.leaveCost) })}
                 </button>
               )}
             </div>

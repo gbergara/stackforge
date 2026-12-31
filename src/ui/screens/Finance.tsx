@@ -8,7 +8,7 @@ import { Years } from "./Years";
 import { useDeepTab } from "../kit";
 import { kindLabels, outsideControl } from "../../engine/board";
 import { BackOfficeCard, BudgetView } from "./Budget";
-import { marketAt } from "../../engine/wages";
+import { terms } from "../../engine/jobMarket";
 import { useState } from "react";
 import { fmt$, fmtK, shortDate, year, type GameState } from "../../engine";
 import { PendingLine } from "../bankAccount";
@@ -1515,8 +1515,9 @@ function Payroll({ s }: { s: GameState }) {
           const opts = offs
             .map((city) => {
               const ci = CITIES.find((x) => x.id === city)!;
-              const pay = marketAt(s, { city }, 1),
-                ss = employerSS(s, { office: s.offices.find((o) => o.city === city)!.id });
+              const office = s.offices.find((o) => o.city === city)!.id,
+                pay = terms(s, { role: "backend", lvl: 1, remote: "onsite", office }).pay,
+                ss = employerSS(s, { office });
               return { ci, pay, ss, tot: pay * (1 + ss) };
             })
             .sort((a, b) => a.tot - b.tot);

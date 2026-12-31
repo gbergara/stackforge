@@ -1,6 +1,8 @@
 //! The yearly pay review (`src/engine/payreview.ts`): a merit matrix over where people are in their range.
 use core::f64::consts::SQRT_2;
+use std::collections::HashMap;
 
+use serde::Serialize;
 use serde_json::json;
 
 use crate::careers::{log_career, standings};
@@ -48,7 +50,10 @@ pub fn pay_draw(r: &mut Rng, level: f64, manager: bool) -> f64 {
 }
 /// The spread of pay at someone's level, with the noise of any survey on top.
 pub fn pay_spread(p: &Person) -> f64 {
-    let sd = level_spread(*p.level, manages(p));
+    spread(*p.level, manages(p))
+}
+fn spread(level: f64, manager: bool) -> f64 {
+    let sd = level_spread(level, manager);
     (sd * sd + 0.08 * 0.08).sqrt()
 }
 /// The error function, Abramowitz & Stegun 7.1.26.
@@ -61,8 +66,16 @@ fn erf(x: f64) -> f64 {
 }
 /// Share of the market someone is paid more than, given the median for their job.
 pub fn percentile(p: &Person, median: f64) -> f64 {
-    let z = ln(p.salary.max(1.0) / median.max(1.0)) / pay_spread(p);
+    below(*p.salary, median, p)
+}
+fn below(pay: f64, median: f64, p: &Person) -> f64 {
+    let z = ln(pay.max(1.0) / median.max(1.0)) / pay_spread(p);
     0.5 * (1.0 + erf(z / SQRT_2))
+}
+/// The 10th, 25th, 50th, 75th and 90th percentiles of what a job pays: lognormal around the median.
+pub fn band(median: f64, level: f64, manager: bool) -> [f64; 5] {
+    let sd = spread(level, manager);
+    [-1.281_6, -0.674_5, 0.0, 0.674_5, 1.281_6].map(|z| median * exp(sd * z))
 }
 /// Where someone's pay is in the market today.
 pub fn pay_percentile(s: &GameState, p: &Person) -> f64 {
@@ -96,41 +109,81 @@ pub fn suggested_budget(s: &GameState) -> f64 {
     (round((moved / pay * 100.0 + 1.5) * 2.0) / 2.0).clamp(1.0, 10.0)
 }
 
-/// Who gets what raise, in percent, on a budget.
-pub fn merit_plan(s: &GameState, budget: f64) -> Vec<(usize, f64)> {
-    struct Row {
-        i: usize,
-        pay: f64,
-        base: f64,
-        /// shares in the general increase
-        general: bool,
-    }
+/// A year's raises on a budget: who gets what, and how the matrix was stretched to fit it.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Plan {
+    /// the budget that keeps up with the market, in percent
+    suggested: f64,
+    /// what everyone reviewed earns a month
+    payroll: f64,
+    /// what the raises add to it
+    cost: f64,
+    rows: Vec<Row>,
+    /// the matrix times this
+    scale: f64,
+    /// percent for everyone but low performers, from what the matrix can't use
+    across: f64,
+    /// raises by performance and quarter of the range, once stretched
+    grid: [[f64; 4]; 4],
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Row {
+    #[serde(skip)]
+    i: usize,
+    id: String,
+    /// the market median for their job
+    med: f64,
+    /// share of the market they earn more than
+    pc: f64,
+    /// performance and quarter of the pay range, as in the matrix
+    perf: usize,
+    comp: usize,
+    /// paid above the top of the range
+    red: bool,
+    /// the raise, in percent
+    pct: f64,
+    /// their pay with it, and the share of the market below that
+    to: f64,
+    to_pc: f64,
+}
+/// The raises a budget suggests, with your own changes to some of them.
+pub fn plan(s: &GameState, budget: f64, edits: &HashMap<String, Num>) -> Plan {
     let peers = standings(s);
     let mut rows = Vec::new();
     for (i, p) in s.people.iter().enumerate().filter(|(_, p)| reviewed(p)) {
-        let median = s.local_market(p, *p.level);
-        let quarter = match percentile(p, median) {
+        let med = s.local_market(p, *p.level);
+        let pc = percentile(p, med);
+        let comp = match pc {
             v if v < 0.25 => 0,
             v if v < 0.5 => 1,
             v if v < 0.75 => 2,
             _ => 3,
         };
-        let merit = match peers.of(p).map(|x| x.pct) {
+        let perf = match peers.of(p).map(|x| x.pct) {
             Some(v) if v >= 0.85 => 3,
             Some(v) if v >= 0.55 => 2,
             Some(v) if v < 0.2 => 0,
             _ => 1,
         };
-        let over = *p.salary > median * TOP_OF_RANGE;
+        let red = *p.salary > med * TOP_OF_RANGE;
         rows.push(Row {
             i,
-            pay: *p.salary,
-            base: if over { 0.0 } else { MERIT[merit][quarter] },
-            general: merit > 0 && !over,
+            id: p.id.clone(),
+            med,
+            pc,
+            perf,
+            comp,
+            red,
+            pct: if red { 0.0 } else { MERIT[perf][comp] },
+            to: 0.0,
+            to_pc: 0.0,
         });
     }
-    let payroll = rows.iter().fold(0.0, |a, r| a + r.pay);
-    let want = rows.iter().fold(0.0, |a, r| a + (r.pay * r.base) / 100.0);
+    let pay = |r: &Row| *s.people[r.i].salary;
+    let payroll = rows.iter().fold(0.0, |a, r| a + pay(r));
+    let want = rows.iter().fold(0.0, |a, r| a + (pay(r) * r.pct) / 100.0);
     let money = (payroll * budget) / 100.0;
     let scale = if want > 0.0 {
         (money / want).min(3.0)
@@ -139,18 +192,37 @@ pub fn merit_plan(s: &GameState, budget: f64) -> Vec<(usize, f64)> {
     };
     // what the matrix can't use goes to everyone but low performers
     let left = money - want * scale;
-    let general = rows.iter().filter(|r| r.general);
-    let general = general.fold(0.0, |a, r| a + r.pay);
+    let shares = |r: &Row| r.perf > 0 && !r.red;
+    let general = rows.iter().filter(|r| shares(r));
+    let general = general.fold(0.0, |a, r| a + pay(r));
     let across = if left > 1.0 && general != 0.0 {
         (left / general) * 100.0
     } else {
         0.0
     };
-    let pct = |r: &Row| {
-        let extra = if r.general { across } else { 0.0 };
-        round((r.base * scale + extra) * 2.0) / 2.0
-    };
-    rows.iter().map(|r| (r.i, pct(r))).collect()
+    for r in &mut rows {
+        let extra = if shares(r) { across } else { 0.0 };
+        let suggested = round((r.pct * scale + extra) * 2.0) / 2.0;
+        r.pct = edits.get(&r.id).map_or(suggested, |v| **v);
+        let p = &s.people[r.i];
+        r.to = raised(*p.salary, r.pct);
+        r.to_pc = below(r.to, r.med, p);
+    }
+    let cost = rows.iter().fold(0.0, |a, r| a + r.to - pay(r));
+    Plan {
+        suggested: suggested_budget(s),
+        payroll,
+        cost,
+        rows,
+        scale,
+        across,
+        grid: MERIT.map(|r| r.map(|v| round(v * scale * 2.0) / 2.0)),
+    }
+}
+/// Who gets what raise, in percent, on a budget.
+pub fn merit_plan(s: &GameState, budget: f64) -> Vec<(usize, f64)> {
+    let rows = plan(s, budget, &HashMap::new()).rows;
+    rows.iter().map(|r| (r.i, r.pct)).collect()
 }
 pub fn raised(salary: f64, pct: f64) -> f64 {
     if !pct.is_finite() || pct <= 0.0 {
@@ -163,6 +235,11 @@ pub fn raised(salary: f64, pct: f64) -> f64 {
         } else {
             round(more / 50.0) * 50.0
         }
+}
+/// What someone would earn after a raise.
+pub fn raise_to(s: &GameState, id: &str, pct: f64) -> Option<f64> {
+    let p = s.people.iter().find(|p| p.id == id)?;
+    Some(raised(*p.salary, pct))
 }
 pub fn raise(s: &mut GameState, i: usize, pct: f64) {
     let p = &mut s.people[i];

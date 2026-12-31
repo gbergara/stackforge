@@ -20,7 +20,7 @@ import {
 import { plain } from "../i18n/messages";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { GameState, Person, RoleId } from "./index";
-import { hiringManager } from "./hiring";
+import { hiring } from "./jobMarket";
 import { GEAR } from "./data/gear";
 import type { Okr, Step } from "./exec";
 import { directorStatus } from "./seatStatus";
@@ -225,10 +225,12 @@ describe("[#357] who hires when the team has no lead", () => {
           },
         ],
       ];
-    expect(hiringManager(s, j)).toBeNull();
+    const p0 = { ...j, id: "j1", lvl: 1, sal: 3000, remote: "onsite", lang: "", chan: "board", posted: s.day, apps: [] };
+    s.jobs = [p0 as never];
+    expect(hiring(s).deciders).toEqual({});
     for (const [f] of add) {
       const p = f();
-      expect(hiringManager(s, j)?.id).toBe(p.id);
+      expect(hiring(s).deciders.j1).toBe(p.id);
     }
   });
   it("a small company with only a CEO fills its post on its own", () => {

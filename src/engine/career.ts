@@ -1,12 +1,11 @@
-import { priceLevel, cityById, homeCityOf } from "./data/offices";
-// The job market for you: openings at companies, applications, interviews, annual reviews and promotions.
-import type { GameState, Opening } from "./types";
+// Your own day job, on Dzygar (dzygar/game/src/my_job.rs, jobhunt.rs).
+import { ask } from "./ask";
+import { TRACK_SKILLS, jobTitle } from "./data/people";
+import type { Severance } from "./labour";
+import type { GameState } from "./types";
 import { year } from "./core";
-import { JOB_NEED, TOP_IC, TRACK_SKILLS, trackSkill, jobTitle, marketPay } from "./data/people";
-import { core } from "./people";
-import { techLevel } from "./work";
-import { logistic } from "./models";
 
+/** other employers, besides the large companies */
 export const MORE: [string, string][] = [
   ["consultancy", "Accenda Consulting"],
   ["software house", "Indra Soluciones"],
@@ -15,50 +14,33 @@ export const MORE: [string, string][] = [
   ["games studio", "Pixel Norte"],
   ["media group", "Grupo Prensa Sur"],
 ];
-/** [#389] The top of an employer's pay range: 120% of the going rate for the level where the job is (compa-ratio 1.2). */
-export const RANGE_TOP = 1.2;
-export function rangeTop(s: GameState, o: { lvl?: number; intern?: boolean; city?: string; remote?: boolean }): number {
-  const home = cityById(homeCityOf(s)),
-    at = o.city ? cityById(o.city) : home,
-    local = at.cc === home.cc ? priceLevel(s) : at.pay * (o.remote ? 0.8 : 1);
-  return Math.round((marketPay(o.lvl ?? 1, year(s)) * local * (o.intern ? 0.5 : 1) * RANGE_TOP) / 50) * 50;
+
+export interface JobContract {
+  /** where the job is, for its labour law and tax */
+  cc: string;
+  probMonths: number;
+  onProb: boolean;
+  weekHours: number;
+  gross: number;
+  month: { gross: number; ss: number; tax: number; net: number };
+  /** what the employer pays on top, a year */
+  security: number;
+  holidays: { total: number; left: number };
+  /** days of notice you owe today, and the pay you lose if you don't work them */
+  notice: number;
+  leaveCost: number;
+  /** what they'd owe you if they let you go; none on probation */
+  severance: Severance | null;
+  /** the most employers pay for your level here */
+  top: number;
+  next: { to: number; need: number; have: number; top: boolean };
 }
-/** [M50] Interview success: logistic in (your skill − the level's bar), plus reputation and, for past clients, what they know of your work. */
-const mySkill = (s: GameState, track?: number) => {
-  const me = s.people.find((p) => p.founder)!;
-  return track == null ? core(me) : trackSkill(me, track);
-};
-/** Referral bonus (in skill points) from a client who knows your work: satisfaction above 50, plus up to three jobs together. */
-export const knowsYou = (s: GameState, company: string) => {
-  const c = s.clients[company];
-  return c && c.gigs > 0 ? Math.max(0, (c.sat - 50) / 3) + 3 * Math.min(3, c.gigs) : 0;
-};
-/** How well you know what they use: mean proficiency over the job's technologies, 0–1 (null if none asked). */
-export function techMatch(s: GameState, o: { techs?: string[] }): number | null {
-  if (!o.techs?.length) return null;
-  const me = s.people.find((p) => p.founder)!;
-  return o.techs.reduce((a, t) => a + techLevel(me, t), 0) / o.techs.length / 100;
+/** Your job, if you have one, and the most working days you can take off now. */
+export const myJob = (s: GameState) => ask<{ daysOff: number; job: JobContract | null }>(s, { q: "myJob" });
+/** The next step on the ladder, in words. */
+export function nextStep(s: GameState, job: JobContract) {
+  const track = s.employment?.track ?? 0;
+  return { ...job.next, skill: TRACK_SKILLS[track], title: jobTitle(track, job.next.to, false, year(s)) };
 }
-/** Knowing their stack is worth up to +18 skill points at interview; not knowing it costs up to −6 (interns: half). */
-export const techBonus = (s: GameState, o: Opening) => {
-  const m = techMatch(s, o);
-  return m == null ? 0 : (m - 0.25) * 24 * (o.intern ? 0.5 : 1);
-};
-export const passP = (s: GameState, o: Opening) =>
-  logistic(mySkill(s, o.track) - o.need + s.rep / 20 + (o.intern ? 4 : 0) + knowsYou(s, o.company) + techBonus(s, o), 0.18, 0);
-/** Annual review: promotion when your skill meets the next bar; otherwise an inflation raise. Layoffs in downturns. */
-/** Next step on the ladder: intern → Junior at the Junior bar, then each level's bar, in the job's own skill. */
-export function nextStep(s: GameState) {
-  const e = s.employment!,
-    lvl = e.lvl ?? 1,
-    track = e.track ?? 0;
-  const to = e.intern ? 0 : lvl + 1;
-  return {
-    to,
-    need: JOB_NEED[Math.min(TOP_IC, to)],
-    have: mySkill(s, track),
-    skill: TRACK_SKILLS[track],
-    title: jobTitle(track, to, false, year(s)),
-    top: !e.intern && lvl >= TOP_IC,
-  };
-}
+/** Your chance at each job on the board, and whether they know your work. */
+export const chances = (s: GameState) => ask<{ id: string; odds: number; known: boolean }[]>(s, { q: "chances" });

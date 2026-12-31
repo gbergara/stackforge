@@ -5,7 +5,7 @@
 import type { GameState } from "./types";
 import { year } from "./core";
 import { hqCountry } from "./ledger";
-import { payLevel } from "./wages";
+import { payLevel } from "./jobMarket";
 import { worldOf } from "./data/world";
 import { NAMES } from "./data/people";
 import { fnv } from "./rng";
@@ -62,7 +62,7 @@ export const myGestor = (s: GameState) => (s.gestor ? firmsNow(s).find((f) => f.
 /** fee per job: Spanish 1998 rates × price index × the country's pay level */
 export const gestFee = (s: GameState, g: FirmKind, kind: "p" | "y" | "reg") =>
   Math.round(
-    (kind === "reg" ? GEST_FEE.reg : GEST_FEE[kind][isSole(s) ? "sole" : "co"]) * g.k * cpi(s) * Math.max(0.15, payLevel(s, { cc: cc(s) })),
+    (kind === "reg" ? GEST_FEE.reg : GEST_FEE[kind][isSole(s) ? "sole" : "co"]) * g.k * cpi(s) * Math.max(0.15, payLevel(s, cc(s))),
   );
 /** working days a filing takes you yourself */
 export const diyDays = (s: GameState, kind: "p" | "y") => {

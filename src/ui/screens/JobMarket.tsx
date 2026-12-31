@@ -8,17 +8,17 @@ import { useDeepTab } from "../kit";
 // and where hiring is cheapest. [M79] market cycle, [M82] role pay, ranges, forecast, heat and merit matrix.
 import { useState } from "react";
 import { fmt$, shortDate, year, type GameState, type Person } from "../../engine";
-import { CNAME, LV, isManagement, roleOf } from "../../engine/data/people";
+import { CNAME, LV, roleOf } from "../../engine/data/people";
 import { cityById, homeCc } from "../../engine/data/offices";
-import { ssRate } from "../../engine/data/countries";
+import { person } from "../../engine/core";
+import { say } from "../../i18n/messages";
 import { ROLE_OPTIONS } from "../../engine/hiring";
 import { personCard, staffRow, titleOf, workPlace } from "../../engine/people";
-import { MERIT, WAGE_COUNTRIES, bandOf, forecast, heat, hireCost, marketRole, meritPlan, payWhere, percentileIn } from "../../engine/wages";
+import { MERIT, hireCosts, markets, pay, raises, type Paid } from "../../engine/jobMarket";
 import { Chart, Pill, Tabs } from "../kit";
 import { Flag, openPerson } from "../face";
 import { dispatch } from "../store";
 import { RaiseButton } from "../RaiseButton";
-import { raiseTarget, suggestedBudget } from "../../engine/payreview";
 
 const COL = [
   "var(--acc)",
@@ -37,21 +37,13 @@ const pct = (v: number, d = 0) => {
   return `${+t === 0 ? "" : v >= 0 ? "+" : "−"}${t}%`;
 };
 const P = (q: number) => `P${Math.max(1, Math.min(99, Math.round(q * 100)))}`;
-type Row = { p: Person; med: number; pc: number; gap: number; risk: number };
+type Row = Paid & { p: Person; gap: number; risk: number };
 
 export function JobMarket({ s }: { s: GameState }) {
   const [tab, setTab] = useDeepTab<"overview" | "markets" | "planner" | "where">("jobmarket", "overview");
-  const staff = s.people.filter((p) => !p.founder);
-  const rows: Row[] = staff.map((p) => {
-    const mgr = isManagement(p.track, p.level),
-      med = marketRole(s, payWhere(s, p), p.role, p.level, s.day, false, mgr);
-    return {
-      p,
-      med,
-      pc: percentileIn(p.salary, med, p.level, mgr),
-      gap: p.salary / Math.max(1, med) - 1,
-      risk: staffRow(s, p.id).risk,
-    };
+  const rows: Row[] = pay(s).rows.map((x) => {
+    const p = person(s, x.id)!;
+    return { ...x, p, gap: p.salary / Math.max(1, x.med) - 1, risk: staffRow(s, x.id).risk };
   });
   return (
     <div className="stack" style={{ gap: 12 }}>
@@ -190,14 +182,14 @@ function Kpi({ l, v, d, k = "" }: { l: string; v: string; d: string; k?: string 
   );
 }
 function BandRow({ s, r }: { s: GameState; r: Row }) {
-  const b = bandOf(r.med, r.p.level, isManagement(r.p.track, r.p.level)),
-    lo = b.p10 * 0.8,
-    hi = b.p90 * 1.2,
+  const [p10, p25, p50, p75, p90] = r.band,
+    lo = p10 * 0.8,
+    hi = p90 * 1.2,
     x = (v: number) => `${(Math.log(v / lo) / Math.log(hi / lo)) * 100}%`;
   const w = workPlace(s, r.p),
     dot = Math.max(lo * 1.01, Math.min(hi * 0.99, r.p.salary)),
     c = r.pc < 0.25 ? "var(--bad)" : r.pc < 0.45 ? "var(--warn)" : r.pc > 0.85 ? "var(--info)" : "var(--good)";
-  const need = Math.ceil((r.med / r.p.salary - 1) * 100);
+  const need = r.need;
   return (
     <div className="row small" style={{ gap: 10, flexWrap: "nowrap" }}>
       <button className="linkbtn" style={{ width: 200, flex: "none", textAlign: "left" }} onClick={() => openPerson(r.p.id)}>
@@ -213,11 +205,11 @@ function BandRow({ s, r }: { s: GameState; r: Row }) {
         title={tr("{{l}}, {{v1}}: P10 {{v2}} · P25 {{v3}} · median {{v4}} · P75 {{v5}} · P90 {{v6}}", {
           l: roleOf(r.p.role).l,
           v1: LV[r.p.level],
-          v2: fmt$(b.p10),
-          v3: fmt$(b.p25),
-          v4: fmt$(b.p50),
-          v5: fmt$(b.p75),
-          v6: fmt$(b.p90),
+          v2: fmt$(p10),
+          v3: fmt$(p25),
+          v4: fmt$(p50),
+          v5: fmt$(p75),
+          v6: fmt$(p90),
         })}
       >
         <i
@@ -225,8 +217,8 @@ function BandRow({ s, r }: { s: GameState; r: Row }) {
             position: "absolute",
             top: 7,
             height: 8,
-            left: x(b.p10),
-            width: `calc(${x(b.p90)} - ${x(b.p10)})`,
+            left: x(p10),
+            width: `calc(${x(p90)} - ${x(p10)})`,
             background: "var(--line)",
             borderRadius: 4,
           }}
@@ -236,14 +228,14 @@ function BandRow({ s, r }: { s: GameState; r: Row }) {
             position: "absolute",
             top: 7,
             height: 8,
-            left: x(b.p25),
-            width: `calc(${x(b.p75)} - ${x(b.p25)})`,
+            left: x(p25),
+            width: `calc(${x(p75)} - ${x(p25)})`,
             background: "var(--mute)",
             opacity: 0.45,
             borderRadius: 4,
           }}
         />
-        <i style={{ position: "absolute", top: 3, height: 16, left: x(b.p50), width: 2, background: "var(--mute)" }} />
+        <i style={{ position: "absolute", top: 3, height: 16, left: x(p50), width: 2, background: "var(--mute)" }} />
         <i style={{ position: "absolute", top: 5, width: 12, height: 12, marginLeft: -6, left: x(dot), background: c, borderRadius: 6 }} />
       </div>
       <span className="num" style={{ width: 120, textAlign: "right" }}>
@@ -255,9 +247,9 @@ function BandRow({ s, r }: { s: GameState; r: Row }) {
       <span style={{ width: 130, textAlign: "right" }}>
         {r.p.salary < r.med && !r.p.notice ? (
           <RaiseButton
+            s={s}
             id={r.p.id}
             pct={need}
-            salary={r.p.salary}
             label={tr("To median +{{need}}%", { need })}
             title={tr("To the median: {{v0}}", { v0: fmt$(r.med) })}
           />
@@ -348,10 +340,7 @@ function Insights({ s, rows }: { s: GameState; rows: Row[] }) {
           .join(" "),
       });
     }
-  const ccs = [...new Set(rows.map((r) => workPlace(s, r.p).cc))];
-  for (const cc of ccs) {
-    const f = forecast(s, cc, 12),
-      hh = heat(s, cc);
+  for (const { cc, next: f, heat: hh } of pay(s).places) {
     if (f.mid > 1.06)
       out.push({
         k: "warn",
@@ -365,7 +354,7 @@ function Insights({ s, rows }: { s: GameState; rows: Row[] }) {
         k: "good",
         t: tr(
           "{{v0}}: pay expected {{v1}} in 12 months as the market cools ({{v2}}). Hiring there gets cheaper; hold off on big raises for people above the median.",
-          { v0: CNAME[cc] ?? cc, v1: pct(f.mid - 1), v2: tr(hh.l) },
+          { v0: CNAME[cc] ?? cc, v1: pct(f.mid - 1), v2: say(hh.l) },
         ),
       });
   }
@@ -399,16 +388,13 @@ function Markets({ s }: { s: GameState }) {
   const [lvl, setLvl] = useState(1),
     [role, setRole] = useState("backend"),
     [range, setRange] = useState<"2y" | "5y" | "all">("5y");
-  const h = s.wages?.h ?? [],
-    from = range === "all" ? 0 : s.day - (range === "2y" ? 730 : 1825);
-  const pts = [...h.filter((e) => e.d >= from).map((e) => e.d), s.day];
-  const fut = Array.from({ length: 13 }, (_, i) => i);
-  const ago = (cc: string) => (s.day > 365 && h.length ? marketRole(s, { cc }, role, lvl, s.day - 365, true) : null);
-  const roles = rolesIn(ROLE_OPTIONS, year(s));
+  const from = range === "all" ? 0 : s.day - (range === "2y" ? 730 : 1825),
+    m = markets(s, role, lvl, from, shown),
+    base = m.roles.find((r) => r.role === "backend")!.median;
+  const roles = rolesIn(ROLE_OPTIONS, year(s)),
+    known = m.countries.map((c) => c.cc);
   const [all, setAll] = useState(false);
-  const tableCcs = (all ? WAGE_COUNTRIES : [...new Set([...mine, ...shown])])
-    .slice()
-    .sort((a, b) => marketRole(s, { cc: b }, role, lvl, s.day, true) - marketRole(s, { cc: a }, role, lvl, s.day, true));
+  const table = m.countries.filter((c) => all || mine.includes(c.cc) || shown.includes(c.cc)).sort((a, b) => b.median - a.median);
   return (
     <div className="stack" style={{ gap: 12 }}>
       <div className="card stack" style={{ gap: 8 }}>
@@ -451,7 +437,7 @@ function Markets({ s }: { s: GameState }) {
               {mine.includes(cc) ? " ●" : ""} ×
             </button>
           ))}
-          <PlaceSearch allowed={WAGE_COUNTRIES.filter((c) => !shown.includes(c))} pick={(cc) => setShown([...shown, cc])} />
+          <PlaceSearch allowed={known.filter((c) => !shown.includes(c))} pick={(cc) => setShown([...shown, cc])} />
           <select
             aria-label={tr("Add a country")}
             value=""
@@ -459,7 +445,7 @@ function Markets({ s }: { s: GameState }) {
             style={{ width: "auto", padding: "3px 8px", minHeight: 0 }}
           >
             <option value="">{tr("+ Add country…")}</option>
-            {[...WAGE_COUNTRIES]
+            {[...known]
               .filter((cc) => !shown.includes(cc))
               .sort((a, b) => countryLabel(a).localeCompare(countryLabel(b)))
               .map((cc) => (
@@ -472,17 +458,13 @@ function Markets({ s }: { s: GameState }) {
         <div className="grid" style={{ gridTemplateColumns: "2fr 1fr", gap: 12, alignItems: "start" }}>
           <div>
             <div className="lbl">{tr("History")}</div>
-            {pts.length > 2 ? (
+            {m.days.length > 2 ? (
               <Chart
                 h={210}
-                series={shown.map((cc, i) => ({
-                  v: pts.map((d) => marketRole(s, { cc }, role, lvl, d, true)),
-                  c: COL[i % COL.length],
-                  name: CNAME[cc] ?? cc,
-                }))}
+                series={m.lines.map((l, i) => ({ v: l.past, c: COL[i % COL.length], name: CNAME[l.cc] ?? l.cc }))}
                 fmt={(v) => fmt$(v)}
                 lo={0}
-                xl={(i) => `${shortDate(s, pts[i])} ${year(s, pts[i])}`}
+                xl={(i) => `${shortDate(s, m.days[i])} ${year(s, m.days[i])}`}
               />
             ) : (
               <p className="mute small">{tr("Fills in month by month.")}</p>
@@ -494,22 +476,18 @@ function Markets({ s }: { s: GameState }) {
                 v0: shown[0] ? tr(" · shaded: 80% range for {{v0}}", { v0: CNAME[shown[0]] ?? shown[0] }) : "",
               })}
             </div>
-            {shown.length ? (
+            {m.lines.length ? (
               <Chart
                 h={210}
-                series={shown.map((cc, i) => ({
-                  v: fut.map((m) => marketRole(s, { cc }, role, lvl, s.day, true) * forecast(s, cc, m).mid),
+                series={m.lines.map((l, i) => ({
+                  v: l.next.map((x) => x.mid),
                   c: COL[i % COL.length],
-                  name: CNAME[cc] ?? cc,
+                  name: CNAME[l.cc] ?? l.cc,
                   dash: true,
                 }))}
-                band={{
-                  lo: fut.map((m) => marketRole(s, { cc: shown[0] }, role, lvl, s.day, true) * forecast(s, shown[0], m).lo),
-                  hi: fut.map((m) => marketRole(s, { cc: shown[0] }, role, lvl, s.day, true) * forecast(s, shown[0], m).hi),
-                  c: COL[0],
-                }}
+                band={{ lo: m.lines[0].next.map((x) => x.lo), hi: m.lines[0].next.map((x) => x.hi), c: COL[0] }}
                 fmt={(v) => fmt$(v)}
-                lo={Math.min(...shown.map((cc) => marketRole(s, { cc }, role, lvl, s.day, true) * forecast(s, cc, 12).lo)) * 0.9}
+                lo={Math.min(...m.lines.map((l) => l.next[12].lo)) * 0.9}
                 xl={(i) => (i ? `+${i} mo` : "now")}
               />
             ) : null}
@@ -530,7 +508,7 @@ function Markets({ s }: { s: GameState }) {
                 {tr("Yours & charted")}
               </button>
               <button aria-pressed={all} onClick={() => setAll(true)}>
-                {tr("All {{length}}", { length: WAGE_COUNTRIES.length })}
+                {tr("All {{length}}", { length: known.length })}
               </button>
             </div>
           </div>
@@ -546,13 +524,8 @@ function Markets({ s }: { s: GameState }) {
               </tr>
             </thead>
             <tbody>
-              {tableCcs.map((cc) => {
-                const now = marketRole(s, { cc }, role, lvl, s.day, true),
-                  a = ago(cc),
-                  f = forecast(s, cc, 12),
-                  hh = heat(s, cc),
-                  b = bandOf(now, lvl),
-                  n = staff.filter((p) => workPlace(s, p).cc === cc).length;
+              {table.map(({ cc, median: now, p25, p75, ago: a, next: f, heat: hh }) => {
+                const n = staff.filter((p) => workPlace(s, p).cc === cc).length;
                 return (
                   <tr key={cc}>
                     <td style={{ whiteSpace: "nowrap" }}>
@@ -560,13 +533,13 @@ function Markets({ s }: { s: GameState }) {
                       {n ? <span className="dim tiny"> {tr("· {{n}} yours", { n })}</span> : null}
                     </td>
                     <td>
-                      <Pill k={hh.k}>{tx(hh.l)}</Pill>
+                      <Pill k={hh.k}>{say(hh.l)}</Pill>
                     </td>
                     <td className="r num">
                       <b>{fmt$(Math.round(now / 50) * 50)}</b>
                     </td>
                     <td className="r num dim" style={{ whiteSpace: "nowrap" }}>
-                      {fmt$(Math.round(b.p25 / 50) * 50)}–{fmt$(Math.round(b.p75 / 50) * 50)}
+                      {fmt$(Math.round(p25 / 50) * 50)}–{fmt$(Math.round(p75 / 50) * 50)}
                     </td>
                     <td className={"r num " + (a == null ? "dim" : now >= a ? "good" : "bad")}>{a == null ? "—" : pct(now / a - 1, 1)}</td>
                     <td
@@ -599,20 +572,19 @@ function Markets({ s }: { s: GameState }) {
             </thead>
             <tbody>
               {roles.map((r) => {
-                const cc = shown[0] ?? "ES",
-                  m = marketRole(s, { cc }, r.id, lvl, s.day, true),
-                  be = marketRole(s, { cc }, "backend", lvl, s.day, true),
-                  b = bandOf(m, lvl);
+                const { median, p25, p75 } = m.roles.find((x) => x.role === r.id)!;
                 return (
                   <tr key={r.id} className={r.id === role ? "sel" : ""} style={{ cursor: "pointer" }} onClick={() => setRole(r.id)}>
                     <td>{tx(r.l)}</td>
                     <td className="r num">
-                      <b>{fmt$(Math.round(m / 50) * 50)}</b>
+                      <b>{fmt$(Math.round(median / 50) * 50)}</b>
                     </td>
                     <td className="r num dim" style={{ whiteSpace: "nowrap" }}>
-                      {fmt$(Math.round(b.p25 / 50) * 50)}–{fmt$(Math.round(b.p75 / 50) * 50)}
+                      {fmt$(Math.round(p25 / 50) * 50)}–{fmt$(Math.round(p75 / 50) * 50)}
                     </td>
-                    <td className={"r num " + (m < be * 0.97 ? "dim" : m > be * 1.03 ? "good" : "")}>{pct(m / be - 1)}</td>
+                    <td className={"r num " + (median < base * 0.97 ? "dim" : median > base * 1.03 ? "good" : "")}>
+                      {pct(median / base - 1)}
+                    </td>
                   </tr>
                 );
               })}
@@ -631,10 +603,10 @@ function Markets({ s }: { s: GameState }) {
 
 /* ---------------- Raise planner ---------------- */
 function Planner({ s }: { s: GameState }) {
-  const sug = suggestedBudget(s);
+  const sug = raises(s, 0).suggested;
   const [budget, setBudget] = useState(sug),
     [edit, setEdit] = useState<Record<string, number>>({});
-  const plan = meritPlan(s, budget);
+  const plan = raises(s, budget, edit);
   if (!plan.rows.length)
     return (
       <div className="empty">
@@ -642,8 +614,8 @@ function Planner({ s }: { s: GameState }) {
         {tr("Hire people first.")}
       </div>
     );
-  const rows = plan.rows.map((r) => ({ ...r, pct: edit[r.p.id] ?? r.pct }));
-  const cost = rows.reduce((a, r) => a + raiseTarget(r.p.salary, r.pct) - r.p.salary, 0);
+  const rows = plan.rows.map((r) => ({ ...r, p: person(s, r.id)! })),
+    cost = plan.cost;
   const done = s.review?.y === year(s) && s.review.day != null ? s.review : null;
   const apply = () => {
     dispatch({ t: "applyRaises", rows: rows.map((r) => ({ id: r.p.id, pct: r.pct })), budget });
@@ -748,10 +720,9 @@ function Planner({ s }: { s: GameState }) {
                 return (
                   <tr key={pf}>
                     <td>{pf}</td>
-                    {MERIT.grid[i].map((v, j) => (
+                    {plan.grid[i].map((v, j) => (
                       <td key={j} className="r num">
-                        {(Math.round(v * plan.scale * 2) / 2).toFixed(1)}%
-                        <span className="dim tiny"> ({rows.filter((r) => r.perf === i && r.comp === j).length})</span>
+                        {v.toFixed(1)}%<span className="dim tiny"> ({rows.filter((r) => r.perf === i && r.comp === j).length})</span>
                       </td>
                     ))}
                   </tr>
@@ -796,8 +767,8 @@ function Planner({ s }: { s: GameState }) {
           </thead>
           <tbody>
             {rows.map((r) => {
-              const ns = raiseTarget(r.p.salary, r.pct),
-                npc = percentileIn(ns, r.med, r.p.level, isManagement(r.p.track, r.p.level));
+              const ns = r.to,
+                npc = r.toPc;
               return (
                 <tr key={r.p.id}>
                   <td>
@@ -852,8 +823,7 @@ function Planner({ s }: { s: GameState }) {
 export function Where({ s }: { s: GameState }) {
   const [role, setRole] = useState("backend"),
     [lvl, setLvl] = useState(1);
-  const y = year(s),
-    list = hireCost(s, role, lvl, (cc, emp) => (emp ? ssRate(cc, y) : 0));
+  const list = hireCosts(s, role, lvl);
   const home = homeCc(s),
     es = list.find((x) => x.cc === home)!,
     max = Math.max(...list.map((x) => x.total));
@@ -896,9 +866,9 @@ export function Where({ s }: { s: GameState }) {
               <td>
                 <Flag cc={x.cc} /> {tx(CNAME[x.cc] ?? x.cc)}
               </td>
-              <td className="small mute">{tx(x.how)}</td>
+              <td className="small mute">{say(x.how)}</td>
               <td>
-                <Pill k={x.heat.k}>{tx(x.heat.l)}</Pill>
+                <Pill k={x.heat.k}>{say(x.heat.l)}</Pill>
               </td>
               <td data-sort={x.pay} className="r num">
                 {fmt$(x.pay)}

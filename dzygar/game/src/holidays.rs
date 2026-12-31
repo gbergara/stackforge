@@ -1,5 +1,5 @@
 //! Public holidays by country and year (`src/engine/holidays.ts`).
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use crate::js::Date;
 use crate::tables::tables;
@@ -96,20 +96,22 @@ fn date_of(code: &str, y: i64) -> Option<(i64, i64)> {
     Some((m.parse().ok()?, d.parse().ok()?))
 }
 
-/// The holidays of one country in one year, as month and day.
-pub fn holidays_in(cc: &str, y: i64) -> HashSet<(i64, i64)> {
+/// Days of a year, as month and day, with the rule each comes from.
+pub type Holidays = HashMap<(i64, i64), &'static str>;
+/// The holidays of one country in one year.
+pub fn holidays_in(cc: &str, y: i64) -> Holidays {
     // Ukraine has worked on every public holiday since the full-scale invasion
     if cc == "UA" && y >= 2022 {
         return if y == 2022 {
-            [(1, 1), (1, 7), (3, 8)].into()
+            [((1, 1), "1-1"), ((1, 7), "1-7"), ((3, 8), "3-8")].into()
         } else {
-            HashSet::new()
+            HashMap::new()
         };
     }
     let list = tables().countries.get(cc).map_or(&[][..], |c| &c.hol);
     list.iter()
         .filter(|(_, from, to)| (*from..=*to).contains(&y))
-        .filter_map(|(code, ..)| date_of(code, y))
+        .filter_map(|(code, ..)| Some((date_of(code, y)?, code.as_str())))
         .collect()
 }
 
@@ -130,7 +132,7 @@ impl Today {
             return *v;
         }
         let (y, m, d) = self.date.parts();
-        let v = holidays_in(cc, y).contains(&(m, d));
+        let v = holidays_in(cc, y).contains_key(&(m, d));
         self.known.insert(cc.to_owned(), v);
         v
     }

@@ -2,7 +2,7 @@
 // the starting-skill functions, rolePay) so the Roles diagram can't drift from the code. No formula of its own.
 import { ROLES, SIDE, rolesIn, type Role } from "./data/people";
 import { ask } from "./ask";
-import { rolePay } from "./wages";
+import { rolePay } from "./jobMarket";
 import type { GameState, Sk, TaskKind } from "./types";
 
 export const MATRIX_TASKS: TaskKind[] = ["Backend", "Frontend", "Mobile", "Design", "QA", "Bugfix", "Refactor", "Ops", "Run"];
@@ -63,7 +63,7 @@ export function roleMatrix(s: GameState, y: number): MatrixRow[] {
       l: r.l,
       d: r.d,
       from: r.from,
-      pay: rolePay(r.id, y),
+      pay: rolePay(s, r.id, y),
       tasks: Object.fromEntries(MATRIX_TASKS.map((k) => [k, cellFor(r, k)])),
       more: Object.fromEntries([
         ...MATRIX_SPEC.map((k, i) => {

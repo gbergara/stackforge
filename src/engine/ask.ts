@@ -28,9 +28,29 @@ export type Question =
         | "stars"
         | "backOffice"
         | "paces"
-        | "cutsDue";
+        | "cutsDue"
+        | "pay"
+        | "hiring"
+        | "myJob"
+        | "chances";
     }
-  | { q: "person" | "asking"; id: string }
+  | { q: "person" | "asking" | "moves"; id: string }
+  | { q: "raises"; budget: number; edits: Record<string, number> }
+  | { q: "raise"; id: string; pct: number }
+  | { q: "markets"; role: string; level: number; from: number; shown: string[] }
+  | { q: "hireCosts"; role: string; level: number }
+  | { q: "terms"; role: string; lvl: number; remote: string; from?: string; office?: string; mgr?: boolean }
+  | { q: "candidate"; id: string; mode: string; salary?: number }
+  | { q: "rolePays"; year: number }
+  | { q: "pastPay"; id: string; at: [day: number, level: number][] }
+  | { q: "cityPay"; city: string }
+  | { q: "payLevel"; cc: string }
+  | { q: "holidayLaw"; cc: string; years: number }
+  | { q: "moveOffer"; id: string; office: string; salary?: number }
+  | { q: "moveAll"; from: string; to: string }
+  | { q: "holidays"; cc: string; year: number }
+  | { q: "due"; days: number }
+  | { q: "permitRoutes"; cc: string; role: string; salary: number; dest: string; year: number }
   | { q: "offerOdds"; id: string; salary: number }
   | { q: "applicantSkills"; role: string; sk: Sk; lead: number }
   | { q: "starts"; role: string; level: number; sk: Sk }

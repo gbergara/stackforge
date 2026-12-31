@@ -27,13 +27,6 @@ export function clausesMatch(p: Person, t: JobClauses) {
     b = clausesFor(p, t);
   return a.nc === b.nc && !!a.ip === !!b.ip && !!a.conf === !!b.conf;
 }
-
-/** How much a non-compete puts candidates off, as a share of pay (unpaid ones more). */
-export function ncPenalty(s: GameState, cc: string): number {
-  const n = template(s).nc;
-  if (!n) return 0;
-  return (ncLaw(cc).pay > 0 ? 0.03 : 0.06) * (n / 12);
-}
 /** Compensation owed when someone with a paid non-compete leaves. */
 export function ncCost(s: GameState, p: Person): number {
   const n = p.clauses?.nc ?? 0,

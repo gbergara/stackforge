@@ -353,7 +353,7 @@ fn recruiter(s: &mut GameState, at: usize) -> Option<usize> {
 }
 
 /// [M120] Who hires for a post when hiring is delegated: the team's lead, or whoever answers for them.
-fn hiring_manager(s: &GameState, j: &JobPost) -> Option<usize> {
+pub fn hiring_manager(s: &GameState, j: &JobPost) -> Option<usize> {
     let t = s.teams.iter().find(|t| t.id == j.team)?;
     let at = |id: &str| s.people.iter().position(|p| p.id == id);
     let staff = |i: &usize| !is_founder(&s.people[*i]);
@@ -430,7 +430,7 @@ fn ceiling(s: &GameState, j: &JobPost) -> f64 {
     round(cap / 50.0) * 50.0
 }
 /// The skill a post asks for, less 3 points: interviews are noisy.
-fn skill_bar(j: &JobPost) -> f64 {
+pub fn skill_bar(j: &JobPost) -> f64 {
     let level = *j.lvl as usize;
     let need = if j.role == "support" {
         (25.0 + 12.0 * *j.lvl).min(99.0)
@@ -872,6 +872,18 @@ const NOTES: [&str; 3] = [
     "Heard about you from a client.",
     "Leaving a big company, wants a smaller one.",
 ];
+/// How many people write to you a weekday: for a job, and for an internship.
+pub fn letters(s: &GameState) -> [f64; 2] {
+    let open = s.company.as_ref().is_some_and(|c| c.form != "sole") && s.employment.is_none();
+    if !open {
+        return [0.0, 0.0];
+    }
+    let n = s.people.len() as f64;
+    [
+        0.01 + *s.rep / 2_500.0 + n / 400.0,
+        0.006 + *s.rep / 5_000.0,
+    ]
+}
 /// People who write to you without a post.
 pub fn inbound(s: &mut GameState) {
     let day = *s.day;
@@ -879,16 +891,7 @@ pub fn inbound(s: &mut GameState) {
     if weekend(s) || s.inbound.len() >= LETTERS {
         return;
     }
-    let open = s.company.as_ref().is_some_and(|c| c.form != "sole") && s.employment.is_none();
-    let odds = if open {
-        let n = s.people.len() as f64;
-        [
-            0.01 + *s.rep / 2_500.0 + n / 400.0,
-            0.006 + *s.rep / 5_000.0,
-        ]
-    } else {
-        [0.0, 0.0]
-    };
+    let odds = letters(s);
     for intern in [false, true] {
         if s.rng().chance(odds[usize::from(intern)]) {
             write_in(s, intern);

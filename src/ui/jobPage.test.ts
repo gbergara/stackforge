@@ -5,8 +5,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FeedItem } from "../engine/index";
 
-import { jobContract } from "../engine/jobContract";
+import { myJob } from "../engine/career";
 import { contractType } from "../engine/data/contractLaw";
+import { paysAYear } from "../engine/data/jobLaw";
 import { setLang } from "../i18n/core";
 import { tr } from "../i18n";
 import { Career } from "./screens/Career";
@@ -14,7 +15,6 @@ import { Life } from "./screens/Life";
 import { careerTabOf } from "./careerTabs";
 import { JobPage } from "./jobPage";
 import { linkOf } from "./links";
-import { jobHolidays } from "../engine/vacation";
 import { Team as TeamScreen } from "./screens/Team";
 import { TeamCalendar } from "./screens/TeamViews";
 
@@ -42,13 +42,13 @@ const employed = (city = "mad", y = 2010) => {
 describe("[#95] the job contract", () => {
   it("reads like a contract: probation, 14 payments in Spain, a payslip that adds up, the employer's cost", () => {
     const s = employed();
-    const c = jobContract(s)!;
+    const c = myJob(s).job!;
     expect(c.cc).toBe("ES");
     expect(c.probMonths).toBe(6);
     expect(c.onProb).toBe(true);
-    expect(c.pays).toBe(14);
+    expect(paysAYear(c.cc)).toBe(14);
     expect(c.month.gross - c.month.ss - c.month.tax).toBeCloseTo(c.month.net, -1);
-    expect(c.employerSS).toBeGreaterThan(0.2 * c.gross);
+    expect(c.security).toBeGreaterThan(0.2 * c.gross);
     const html = renderToStaticMarkup(createElement(JobPage, { s }));
     for (const t of ["Employment contract", "On probation", "Payslip", "Net pay", "Notice and leaving", "Career at Acme"])
       expect(html).toContain(t);
@@ -56,9 +56,9 @@ describe("[#95] the job contract", () => {
   it("after probation, resigning gives the country's notice: you work until your last day, then you're gone", () => {
     const s = employed();
     for (let i = 0; i < 200; i++) tick(s);
-    const c = jobContract(s)!;
+    const c = myJob(s).job!;
     expect(c.onProb).toBe(false);
-    expect(c.notice.days).toBe(15);
+    expect(c.notice).toBe(15);
     expect(c.severance!.amt).toBeGreaterThan(0);
     act(s, { t: "resign" });
     expect(s.employment?.leaving).toBe(s.day + 15);
@@ -84,8 +84,8 @@ describe("[#95] the job contract", () => {
   it("a German job has four weeks' notice", () => {
     const s = employed("ber");
     for (let i = 0; i < 200; i++) tick(s);
-    expect(jobContract(s)!.notice.days).toBe(28);
-    expect(jobContract(s)!.pays).toBe(12);
+    expect(myJob(s).job!.notice).toBe(28);
+    expect(paysAYear(myJob(s).job!.cc)).toBe(12);
   });
 });
 
@@ -219,7 +219,7 @@ describe("[#407] choosing how many days off to book", () => {
   it("shows a labelled numeric input capped at the days left in the job card, then the booking", () => {
     const s = employed(),
       me = s.people.find((p) => p.founder)!;
-    me.vacUsed = jobHolidays(s).total - 4;
+    me.vacUsed = myJob(s).job!.holidays.total - 4;
     let html = renderToStaticMarkup(createElement(JobPage, { s }));
     expect(html).toContain("Days off");
     expect(html).toContain('type="number"');
@@ -250,7 +250,7 @@ describe("[#407] choosing how many days off to book", () => {
     mem.clear();
     const j = employed();
     const me = j.people.find((p) => p.founder)!;
-    me.vacUsed = jobHolidays(j).total;
+    me.vacUsed = myJob(j).job!.holidays.total;
     html = renderToStaticMarkup(createElement(JobPage, { s: j }));
     expect(html).toContain("No holidays left this year.");
     expect(html).not.toContain("Book days off");
@@ -258,7 +258,7 @@ describe("[#407] choosing how many days off to book", () => {
   it("translates the control and its validation in Spanish", () => {
     const s = employed(),
       me = s.people.find((p) => p.founder)!;
-    me.vacUsed = jobHolidays(s).total - 4;
+    me.vacUsed = myJob(s).job!.holidays.total - 4;
     setLang("es");
     const html = renderToStaticMarkup(createElement(JobPage, { s }));
     for (const t of ["Días libres", "Reservar días libres", "Hasta 4 días laborables"]) expect(html).toContain(t);

@@ -1,4 +1,5 @@
 //! People who said yes to moving and wait for a desk (`relocTick` in `src/engine/relocation.ts`).
+use serde::Serialize;
 use serde_json::json;
 
 use crate::actions::Reply;
@@ -16,10 +17,10 @@ use crate::money::spend;
 use crate::office_advice::room_in;
 use crate::offices::name;
 use crate::payreview::manages;
-use crate::permits::{Way, Worker, needed, start, today};
+use crate::permits::{Way, Worker, line, needed, start, today};
 use crate::rng::fnv;
 use crate::severance::{employment_country, has_or_awaits};
-use crate::state::{GameState, Office, Permit, Person, RelocHold};
+use crate::state::{FeedMessage, GameState, Office, Permit, Person, RelocHold};
 use crate::tables::tables;
 use crate::vacations::first_name;
 use crate::visits::is_man;
@@ -259,6 +260,15 @@ fn fair_offer(s: &GameState, p: &Person, o: &Office) -> f64 {
     let now = s.local_market(p, *p.level).max(1.0);
     (round((*p.salary * pay_there(s, p, o)) / now / 50.0) * 50.0).max(200.0)
 }
+/// Going home is the easiest move to accept, and leaving it the hardest (DaVanzo 1983; Dustmann 2003).
+fn home_tie(s: &GameState, p: &Person, o: &Office) -> f64 {
+    let (to, from) = (tables().city_country(&o.city), work_country(s, p));
+    match (to == p.cc, from == p.cc) {
+        (true, false) => 2.0,
+        (false, true) => -0.6,
+        _ => 0.0,
+    }
+}
 /// Chance someone agrees to move: real pay, the city, roots and home against staying.
 fn agrees(s: &GameState, p: &Person, o: &Office, salary: f64) -> f64 {
     let day = *s.day;
@@ -276,12 +286,7 @@ fn agrees(s: &GameState, p: &Person, o: &Office, salary: f64) -> f64 {
     let deep = f64::from(fnv(&format!("{}roots{}", p.id, text(*s.seed))) % 1_000) / 1_000.0;
     let years = (day - *p.hired) / 365.0;
     let roots = (deep * 0.7 + (years / 20.0).min(0.3)).min(1.0);
-    let (to, from) = (tables().city_country(&o.city), work_country(s, p));
-    let home = match (to == p.cc, from == p.cc) {
-        (true, false) => 2.0,
-        (false, true) => -0.6,
-        _ => 0.0,
-    };
+    let home = home_tie(s, p, o);
     let x = 0.8 + 7.0 * ln(real) + 0.6 * pull - 3.0 * roots
         + nature
         + recent
@@ -306,6 +311,70 @@ fn permit(s: &GameState, p: &Person, dest: &str, salary: f64) -> Option<Way> {
         tenure: *s.day - *p.hired,
     };
     needed(s, &who, dest, true)
+}
+
+/// Where someone could move to.
+#[derive(Serialize)]
+pub struct Moves {
+    /// the city they live in, if the game knows it
+    home: Option<String>,
+    /// offices in another city with a desk for them, and the desks free there
+    to: Vec<(String, f64)>,
+    /// more offices, full or let to a tenant
+    full: usize,
+}
+pub fn moves(s: &GameState, id: &str) -> Option<Moves> {
+    let p = s.people.iter().find(|p| p.id == id)?;
+    let away: Vec<_> = s.offices.iter().filter(|o| needs_move(s, p, o)).collect();
+    let desk = need(p.mode.as_deref().filter(|m| *m != "remote")) - NEARLY;
+    let let_out = |o: &Office| o.sublet.as_ref().is_some_and(|x| x.whole == Some(true));
+    let open = away.iter().filter(|o| !let_out(o));
+    let open = open.map(|o| (o.id.clone(), room_in(s, o)));
+    let to: Vec<_> = open.filter(|(_, free)| *free >= desk).collect();
+    Some(Moves {
+        home: lives_in(s, p),
+        full: away.len() - to.len(),
+        to,
+    })
+}
+/// An offer to move, before you make it.
+#[derive(Serialize)]
+pub struct MoveOffer {
+    /// the pay that leaves them as they are against the market, and what their job pays there
+    fair: f64,
+    market: f64,
+    /// the chance of a yes at the pay on offer, and what the move costs you
+    odds: f64,
+    cost: f64,
+    /// 1 when they go home, -1 when they leave it
+    tie: f64,
+    abroad: bool,
+    permit: Option<FeedMessage>,
+}
+pub fn move_offer(s: &GameState, id: &str, office: &str, pay: Option<f64>) -> Option<MoveOffer> {
+    let p = s.people.iter().find(|p| p.id == id)?;
+    let o = s.offices.iter().find(|o| o.id == office)?;
+    let fair = fair_offer(s, p, o);
+    let pay = pay.unwrap_or(fair);
+    let dest = tables().city_country(&o.city);
+    let home = lives_in(s, p);
+    let home = home
+        .as_deref()
+        .map_or(p.cc.as_str(), |c| tables().city_country(c));
+    let way = permit(s, p, dest, pay);
+    Some(MoveOffer {
+        fair,
+        market: pay_there(s, p, o),
+        odds: agrees(s, p, o, pay),
+        cost: cost(s, p, o, pay),
+        tie: match home_tie(s, p, o) {
+            v if v > 0.0 => 1.0,
+            v if v < 0.0 => -1.0,
+            _ => 0.0,
+        },
+        abroad: dest != home,
+        permit: way.map(|w| line(&w, dest)),
+    })
 }
 
 /// Asks someone to move to another office: what they say, and whether it was yes.
@@ -480,35 +549,82 @@ pub fn settle(s: &mut GameState, id: &str, op: &str, office: Option<&str>) -> Re
     ))
 }
 
-/// Moves everyone of an office to another in the country: those who live elsewhere are asked.
-pub fn everyone(s: &mut GameState, from: &str, to: &str) -> Reply {
-    enum Kind {
-        Desk,
-        Founder,
-        Move { cost: f64, pay: f64 },
-    }
-    let find = |id: &str| s.offices.iter().find(|o| o.id == id);
-    let (a, b) = (find(from)?.clone(), find(to)?.clone());
-    let here = |s: &GameState, p: &Person| p.office.as_ref().unwrap_or(&s.hq) == from;
+/// How someone gets from one office to another.
+enum Kind {
+    Desk,
+    Founder,
+    Move { cost: f64, pay: f64 },
+}
+/// Everyone at an office, and how each would get to another.
+fn movers(s: &GameState, from: &str, b: &Office) -> Vec<(usize, Kind)> {
     let mut rows = Vec::new();
-    for (i, p) in s.people.iter().enumerate().filter(|(_, p)| here(s, p)) {
+    let here = |p: &Person| p.office.as_ref().unwrap_or(&s.hq) == from;
+    for (i, p) in s.people.iter().enumerate().filter(|(_, p)| here(p)) {
         let kind = if is_founder(p) {
             if s.home_city() == b.city {
                 Kind::Desk
             } else {
                 Kind::Founder
             }
-        } else if p.mode.as_deref() == Some("remote") || !needs_move(s, p, &b) {
+        } else if p.mode.as_deref() == Some("remote") || !needs_move(s, p, b) {
             Kind::Desk
         } else {
-            let pay = p.salary.max(fair_offer(s, p, &b));
+            let pay = p.salary.max(fair_offer(s, p, b));
             Kind::Move {
-                cost: cost(s, p, &b, pay),
+                cost: cost(s, p, b, pay),
                 pay,
             }
         };
         rows.push((i, kind));
     }
+    rows
+}
+/// Moving a whole office, before you do it.
+#[derive(Serialize, Default)]
+pub struct MoveAll {
+    /// people who only change desks, and people who move house
+    desks: f64,
+    moves: f64,
+    /// you need a home there first
+    founder: bool,
+    /// relocations, and what they add to salaries a month
+    cost: f64,
+    raise: f64,
+    /// desks they take, and desks free
+    need: f64,
+    free: f64,
+}
+pub fn move_all(s: &GameState, from: &str, to: &str) -> Option<MoveAll> {
+    let find = |id: &str| s.offices.iter().find(|o| o.id == id);
+    let b = find(to).filter(|_| find(from).is_some())?;
+    let mut all = MoveAll {
+        free: room_in(s, b),
+        ..MoveAll::default()
+    };
+    for (i, kind) in movers(s, from, b) {
+        let p = &s.people[i];
+        match kind {
+            Kind::Founder => {
+                all.founder = true;
+                continue;
+            }
+            Kind::Desk => all.desks += 1.0,
+            Kind::Move { cost, pay } => {
+                all.moves += 1.0;
+                all.cost += cost;
+                all.raise += pay - *p.salary;
+            }
+        }
+        all.need += need(p.mode.as_deref());
+    }
+    Some(all)
+}
+/// Moves everyone of an office to another in the country: those who live elsewhere are asked.
+pub fn everyone(s: &mut GameState, from: &str, to: &str) -> Reply {
+    let find = |id: &str| s.offices.iter().find(|o| o.id == id);
+    let (a, b) = (find(from)?.clone(), find(to)?.clone());
+    let here = |s: &GameState, p: &Person| p.office.as_ref().unwrap_or(&s.hq) == from;
+    let rows = movers(s, from, &b);
     let country = |o: &Office| tables().city_country(&o.city);
     if country(&a) != country(&b) {
         return Some(msg("Pick an office in the same country.", &[]));

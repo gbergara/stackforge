@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PersonCard } from "./person";
-import { raiseTarget } from "../engine/payreview";
+import { raiseTo } from "../engine/jobMarket";
 
 describe("[#240] salary raises", () => {
   it("changes salary and morale, logs the raise, returns a toast, and matches the UI's preview", () => {
@@ -20,8 +20,9 @@ describe("[#240] salary raises", () => {
     expect(html).toContain("Raise 5%");
     expect(html).toContain("Raise 10%");
     expect(html).toContain("Raise 15%");
+    const target = raiseTo(s, p.id, 10);
     const msg = act(s, { t: "raise", id: p.id, pct: 10 });
-    expect(p.salary).toBe(raiseTarget(2000, 10));
+    expect(p.salary).toBe(target);
     expect(p.salary).toBe(2200);
     expect(p.morale).toBeGreaterThan(50);
     expect(msg).toContain("€2,200");
@@ -30,7 +31,8 @@ describe("[#240] salary raises", () => {
     p.salary = 350;
     act(s, { t: "raise", id: p.id, pct: 5 });
     expect(p.salary).toBe(368);
-    expect(raiseTarget(1010, 5)).toBeGreaterThanOrEqual(raiseTarget(1010, 4.5));
+    p.salary = 1010;
+    expect(raiseTo(s, p.id, 5)).toBeGreaterThanOrEqual(raiseTo(s, p.id, 4.5));
   });
 
   it("ignores invalid raises and founders", () => {

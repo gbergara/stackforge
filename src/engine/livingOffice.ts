@@ -8,7 +8,7 @@ import { CNAME } from "./data/people";
 import { CITY_COORDS } from "./data/cityCoords";
 import { citiesIn } from "./data/offices";
 import { dow } from "./core";
-import { onVacation } from "./vacation";
+import { onVacation } from "./people";
 import { SCHED_DAYS } from "./people";
 
 /** Tenant desks in an office: sublet desks (or the whole office when let). */

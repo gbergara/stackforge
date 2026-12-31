@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { fmt$ } from "../engine";
-import { askFor, jobCountry } from "../engine/hiring";
+import { candidate } from "../engine/jobMarket";
 const mem = new Map<string, string>();
 const store = {
   getItem: (k: string) => mem.get(k) ?? null,
@@ -65,7 +65,7 @@ it("#285 the offer box default matches the displayed ask and the counter for the
     a = genApp(s, j);
   a.iv = true;
   j.apps.push(a);
-  const ask = askFor(s, a, j.remote, true, jobCountry(s, j));
+  const ask = candidate(s, a.id, j.remote).ask;
   let html = renderToStaticMarkup(createElement(JobDetail, { s, j }));
   expect(html).toContain(`value="${ask}"`);
   expect(html).toContain(fmt$(ask));

@@ -7,7 +7,7 @@ import { leadShare, LEAD_MIN, mgrTitle, titleOf } from "../../engine/people";
 import { channels } from "../../engine/models";
 import { backOfficeLead } from "../../engine/leadership";
 import { financeTier } from "../../engine/forecast";
-import { rolePay } from "../../engine/wages";
+import { rolePay } from "../../engine/jobMarket";
 import { DUTIES } from "../../engine/work";
 import { Av, Pill } from "../kit";
 
@@ -403,7 +403,7 @@ export function Roles({ s }: { s: GameState }) {
                       <span className="dim small">{tr("none yet")}</span>
                     )}
                     {jobs > 0 && <Pill k="info">{tr("{{n}} open", { n: jobs })}</Pill>}
-                    <span className="num small">{fmt$(base * rolePay(r.id, y))}</span>
+                    <span className="num small">{fmt$(base * rolePay(s, r.id, y))}</span>
                   </span>
                 </button>
                 {on && i && (
@@ -448,7 +448,7 @@ export function Roles({ s }: { s: GameState }) {
                       </div>
                       <div>
                         <span className="mute">{tr("Pay vs a backend dev:")} </span>
-                        {tr("×{{v0}} in {{y}}", { v0: rolePay(r.id, y).toFixed(2), y })}
+                        {tr("×{{v0}} in {{y}}", { v0: rolePay(s, r.id, y).toFixed(2), y })}
                       </div>
                       {n.length > 0 && (
                         <div>

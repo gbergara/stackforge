@@ -11,11 +11,8 @@ import { leaderPlace } from "../../engine/placement";
 import { useState } from "react";
 import { dateOf, fmt$, shortDate, year, type GameState, type Person, type Team } from "../../engine";
 import { CNAME, roleOf } from "../../engine/data/people";
-import { staff, statusText, titleOf, workPlace } from "../../engine/people";
-import { calDays, onVacation, vacAllow, vacLeft } from "../../engine/vacation";
-import { holidayName, onHoliday } from "../../engine/holidays";
-import { marketRole, payWhere, percentileIn } from "../../engine/wages";
-import { isManagement } from "../../engine/data/people";
+import { staff, statusText, titleOf, workPlace, onVacation, staffRow } from "../../engine/people";
+import { holidayLabel, holidayRule } from "../../engine/holidays";
 import { orgOf } from "../../engine/orgs";
 import { DUTIES, allProducts } from "../../engine/work";
 import type { Duty } from "../../engine/types";
@@ -114,8 +111,7 @@ export function PeopleList({ s }: { s: GameState }) {
       leader = leaderPlace(s, p) ?? "",
       role = roleOf(p.role),
       w = workPlace(s, p),
-      mgr = isManagement(p.track, p.level),
-      med = p.founder ? 0 : marketRole(s, payWhere(s, p), p.role, p.level, s.day, false, mgr),
+      med = p.founder ? 0 : x.market,
       risk = x.risk;
     return {
       p,
@@ -126,12 +122,12 @@ export function PeopleList({ s }: { s: GameState }) {
       w,
       whereL: tx(w.l.replace(/^.*, /, "")),
       med,
-      pos: p.founder ? -1 : percentileIn(p.salary, med, p.level, mgr),
+      pos: p.founder ? -1 : x.pos,
       pf: x.pct ?? -1,
       rk: risk,
       st: statusText(s, p, x),
-      vac: vacLeft(p, s),
-      allow: vacAllow(s, p),
+      vac: x.vacLeft,
+      allow: x.vacAllow,
       search: `${tx(p.name)} ${titleOf(p)} ${Object.keys(p.tp).join(" ")}`.toLowerCase(),
       eligible: x.eligible,
       away: onVacation(s, p) || p.sick > 0,
@@ -519,9 +515,9 @@ export function TeamCalendar({ s }: { s: GameState }) {
   const state = (p: Person, d: number): St => {
     if (p.notice && d >= p.notice) return "gone";
     if (p.vac && d >= p.vac.from && d <= p.vac.to) return "vac";
-    if (p.vacReq && d >= p.vacReq.from && d < p.vacReq.from + calDays(p.vacReq.days)) return "req";
+    if (p.vacReq && d >= p.vacReq.from && d <= (staffRow(s, p.id).reqTo ?? 0)) return "req";
     if (p.sick > 0 && d >= s.day && d < s.day + p.sick) return "sick";
-    if (!wk(d) && onHoliday(s, p, d)) return "pub";
+    if (!wk(d) && holidayRule(s, workPlace(s, p).cc, d)) return "pub";
     return "";
   };
   const C: Record<St, string> = {
@@ -534,9 +530,9 @@ export function TeamCalendar({ s }: { s: GameState }) {
   };
   const away = (d: number) => ppl.filter((p) => ["vac", "sick", "gone", "pub"].includes(state(p, d))).length;
   const peak = days.filter((d) => !wk(d) && d >= s.day).reduce((m, d) => Math.max(m, away(d)), 0);
-  const left = ppl.filter((p) => !p.founder).reduce((a, p) => a + vacLeft(p, s), 0),
+  const left = ppl.filter((p) => !p.founder).reduce((a, p) => a + staffRow(s, p.id).vacLeft, 0),
     month = dateOf(s).getMonth();
-  const unbooked = ppl.filter((p) => !p.founder && vacLeft(p, s) > 10 && month >= 8);
+  const unbooked = ppl.filter((p) => !p.founder && staffRow(s, p.id).vacLeft > 10 && month >= 8);
   return (
     <div className="stack" style={{ gap: 12 }}>
       <div className="grid g4">
@@ -723,10 +719,10 @@ function PRow({
   wk: (d: number) => boolean;
   C: Record<string, string>;
 }) {
-  const al = vacAllow(s, p),
+  const al = staffRow(s, p.id).vacAllow,
     used = p.vacUsed ?? 0,
     booked = (p.vac?.days ?? 0) + (p.vacReq?.days ?? 0),
-    left = vacLeft(p, s);
+    left = staffRow(s, p.id).vacLeft;
   return (
     <>
       <button className="linkbtn row" style={{ gap: 6, flexWrap: "nowrap", minWidth: 0 }} onClick={() => openPerson(p.id)}>
@@ -738,7 +734,7 @@ function PRow({
         return (
           <span
             key={d}
-            title={`${shortDate(s, d)}${st ? `: ${{ vac: tr("on holiday"), req: tr("requested"), sick: tr("sick"), gone: tr("gone"), pub: `${tx(holidayName(s, p, d))} (${tx(CNAME[workPlace(s, p).cc] ?? "")})` }[st]}` : ""}`}
+            title={`${shortDate(s, d)}${st ? `: ${{ vac: tr("on holiday"), req: tr("requested"), sick: tr("sick"), gone: tr("gone"), pub: `${tx(holidayLabel(workPlace(s, p).cc, holidayRule(s, workPlace(s, p).cc, d) ?? ""))} (${tx(CNAME[workPlace(s, p).cc] ?? "")})` }[st]}` : ""}`}
             style={{
               height: 18,
               borderRadius: 2,
@@ -877,7 +873,7 @@ function Requests({ s, ppl, away }: { s: GameState; ppl: Person[]; away: (d: num
       <div className="lbl">{tr("Waiting for your answer")}</div>
       {req.map((p) => {
         const q = p.vacReq!,
-          to = q.from + calDays(q.days) - 1,
+          to = staffRow(s, p.id).reqTo ?? q.from,
           peak = Math.max(...Array.from({ length: to - q.from + 1 }, (_, i) => away(q.from + i))),
           t = s.teams.find((x) => x.members.includes(p.id));
         const clash = t
@@ -896,7 +892,7 @@ function Requests({ s, ppl, away }: { s: GameState; ppl: Person[]; away: (d: num
               <Av p={p} />
               <b>{tx(p.name)}</b> {tr("{{days}} days · {{v1}} – {{v2}}", { days: q.days, v1: shortDate(s, q.from), v2: shortDate(s, to) })}{" "}
               <span className="dim">
-                {tr("· starts in {{v0}}d · {{v1}} left before this", { v0: q.from - s.day, v1: vacLeft(p, s) + q.days })}
+                {tr("· starts in {{v0}}d · {{v1}} left before this", { v0: q.from - s.day, v1: staffRow(s, p.id).vacLeft + q.days })}
               </span>
               {clash ? (
                 <Pill k="warn">{tr("{{clash}} of {{name}} away then", { clash, name: t!.name })}</Pill>
@@ -961,8 +957,10 @@ function Closure({ s }: { s: GameState }) {
       </div>
       <span className="dim">
         {tr("{{v0}} · client deadlines keep running", {
-          v0: s.people.filter((p) => !p.founder && vacLeft(p, s) < days).length
-            ? tr("{{length}} people have fewer days left", { length: s.people.filter((p) => !p.founder && vacLeft(p, s) < days).length })
+          v0: s.people.filter((p) => !p.founder && staffRow(s, p.id).vacLeft < days).length
+            ? tr("{{length}} people have fewer days left", {
+                length: s.people.filter((p) => !p.founder && staffRow(s, p.id).vacLeft < days).length,
+              })
             : tr("everyone has the days"),
         })}
       </span>

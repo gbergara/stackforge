@@ -14,29 +14,16 @@ import { BackOfficeCard } from "./screens/Budget";
 import { useEffect, useRef, useState } from "react";
 import { firstName } from "../engine/core";
 import { fmt$, shortDate, teamOf, year, type GameState, type Person } from "../engine";
-import { CNAME, LV, SKILLS, isManagement } from "../engine/data/people";
+import { CNAME, LV, SKILLS } from "../engine/data/people";
 import { SkillRows, skillsOf } from "./skills";
 import { LEAD_MIN, nextRound, joinedTitle } from "../engine/people";
-import {
-  localMarket,
-  offerOdds,
-  personCard,
-  staffRow,
-  workPlace,
-  MAX_MENTEES,
-  TRAINING,
-  core,
-  nextTitle,
-  statusText,
-  titleOf,
-} from "../engine/people";
+import { offerOdds, personCard, staffRow, workPlace, MAX_MENTEES, TRAINING, core, nextTitle, statusText, titleOf } from "../engine/people";
 import { severanceLines } from "../engine/labour";
 import { dispatch } from "./store";
 import { RaiseButton } from "./RaiseButton";
 import { ToolOptions } from "./ToolOptions";
 import { techRank } from "../engine/data/roleTools";
 import { techLevel } from "../engine/work";
-import { vacLeft, vacAllow } from "../engine/vacation";
 import { gearById } from "../engine/data/gear";
 import { gearOutput } from "../engine/gear";
 import { HOMES, carById } from "../engine/data/life";
@@ -46,10 +33,9 @@ import { Flag } from "./face";
 import { sexOf } from "../engine/sex";
 import { cityById } from "../engine/data/offices";
 import { homeCity } from "../engine/homes";
-import { deskNeed, roomIn } from "../engine/offices";
-import { moveNeed, permitFor, permitLine } from "../engine/permits";
-import { fairOffer, homeTie, livesIn, needsMove, relocCost, relocP } from "../engine/relocation";
-import { marketRole } from "../engine/wages";
+import { permitFor } from "../engine/permits";
+import { moveOffer, moves } from "../engine/relocation";
+import { pastPay } from "../engine/jobMarket";
 import { acquisitionSource } from "../engine/maHistory";
 
 const tenure = (days: number) => {
@@ -458,7 +444,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
         </div>
         <div>
           <span>{tr("Holidays left")}</span>
-          <b>{tr("{{v0}} of {{v1}} days", { v0: vacLeft(p, s), v1: vacAllow(s, p) })}</b>
+          <b>{tr("{{v0}} of {{v1}} days", { v0: staffRow(s, p.id).vacLeft, v1: staffRow(s, p.id).vacAllow })}</b>
         </div>
       </div>
       <div className="grid g2" style={{ alignItems: "start" }}>
@@ -703,7 +689,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
         </span>
         <div className="row" style={{ gap: 4 }}>
           {[5, 10, 15].map((v) => (
-            <RaiseButton key={v} id={p.id} pct={v} salary={p.salary} label={tr("Raise {{v}}%", { v })} />
+            <RaiseButton key={v} s={s} id={p.id} pct={v} label={tr("Raise {{v}}%", { v })} />
           ))}
         </div>
       </div>
@@ -1036,6 +1022,13 @@ export function Career({ s, p, end }: { s: GameState; p: Person; end?: number })
     days: number[] = [];
   for (let d = start; d < today; d += stepD) days.push(d);
   days.push(today);
+  const market = p.founder
+    ? []
+    : pastPay(
+        s,
+        p.id,
+        days.map((d) => [d, Math.max(0, lvlAt(d))]),
+      );
   const rows = [...log].reverse(),
     shown = all ? rows : rows.slice(0, 8);
   const ch = first > 0 ? p.salary / first - 1 : null;
@@ -1086,7 +1079,7 @@ export function Career({ s, p, end }: { s: GameState; p: Person; end?: number })
               ? []
               : [
                   {
-                    v: days.map((d) => localMarket(s, p, Math.max(0, lvlAt(d)), d)),
+                    v: market,
                     c: "var(--mute)",
                     name: tr("Market pay for their level"),
                     dash: true,
@@ -1094,12 +1087,7 @@ export function Career({ s, p, end }: { s: GameState; p: Person; end?: number })
                 ]),
           ]}
           fmt={(v) => fmt$(v)}
-          lo={
-            Math.floor(
-              (Math.min(...days.map(salAt), ...(p.founder ? [] : days.map((d) => localMarket(s, p, Math.max(0, lvlAt(d)), d)))) * 0.8) /
-                100,
-            ) * 100
-          }
+          lo={Math.floor((Math.min(...days.map(salAt), ...market) * 0.8) / 100) * 100}
           xl={(i) => `${shortDate(s, days[i])} ${year(s, days[i])}`}
         />
       )}
@@ -1183,13 +1171,12 @@ const pctCh = (a: number, b: number) => {
 };
 function Relocate({ s, p }: { s: GameState; p: Person }) {
   // only offices you work in with a free desk for them: not ones let to a tenant, not full ones
-  const need = deskNeed(p.mode === "remote" ? "onsite" : p.mode);
-  const away = s.offices.filter((o) => needsMove(s, p, o.id)),
-    targets = away.filter((o) => !o.sublet?.whole && roomIn(s, o) >= need - 1e-9),
-    hidden = away.length - targets.length;
+  const at = moves(s, p.id),
+    targets = at.to.map(([id, free]) => ({ o: s.offices.find((o) => o.id === id)!, free })),
+    hidden = at.full;
   const [oid, setOid] = useState(""),
     [sal, setSal] = useState(0);
-  if (!away.length) return null;
+  if (!targets.length && !hidden) return null;
   if (!targets.length)
     return (
       <p className="mute small">
@@ -1200,18 +1187,16 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
       </p>
     );
   const o = s.offices.find((x) => x.id === oid),
-    fair = o ? fairOffer(s, p, o.id) : 0,
+    m = o ? moveOffer(s, p.id, o.id, sal || undefined) : null,
+    fair = m?.fair ?? 0,
     offer = sal || fair;
-  const P = o ? relocP(s, p, o.id, offer) : 0,
-    cost = o ? relocCost(s, p, o.id, offer) : 0,
-    there = o ? marketRole(s, { city: o.city }, p.role, p.level, s.day, false, isManagement(p.track, p.level)) : 0,
-    tie = o ? homeTie(s, p, o.city) : 0;
-  const home = livesIn(s, p),
+  const P = m?.odds ?? 0,
+    cost = m?.cost ?? 0,
+    tie = m?.tie ?? 0;
+  const home = at.home,
     c = P > 0.6 ? "var(--good)" : P > 0.35 ? "var(--warn)" : "var(--bad)";
   // [#18] a move abroad may need a work permit: the move happens when it's granted
-  const dest = o ? cityById(o.city).cc : "",
-    permit = o ? moveNeed(s, p, dest, offer) : null,
-    waiting = permitFor(s, p.id);
+  const waiting = permitFor(s, p.id);
   if (waiting)
     return (
       <p className="small warn">
@@ -1247,12 +1232,12 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
           style={{ width: "auto" }}
         >
           <option value="">{tr("Relocate to…")}</option>
-          {targets.map((t) => (
+          {targets.map(({ o: t, free }) => (
             <option key={t.id} value={t.id}>
               {tr("{{name}}, {{l}} · {{v2}} free", {
                 name: officeName(t),
                 l: cityById(t.city).l,
-                v2: Math.max(0, Math.floor(roomIn(s, t))),
+                v2: Math.max(0, Math.floor(free)),
               })}
             </option>
           ))}
@@ -1263,11 +1248,11 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
           </span>
         )}
       </div>
-      {o && (
+      {o && m && (
         <div className="gitem" style={{ display: "grid", gap: 6 }}>
           <div className="row between">
             <span>
-              {tr("Market for their level in {{l}}:", { l: cityById(o.city).l })} <b className="num">{fmt$(there)}</b>{" "}
+              {tr("Market for their level in {{l}}:", { l: cityById(o.city).l })} <b className="num">{fmt$(m.market)}</b>{" "}
               <span className="dim">{tr("(where they are now: {{v0}})", { v0: fmt$(staffRow(s, p.id).market) })}</span>
             </span>
             <span className="dim tiny">{tr("same position vs market: {{v0}}", { v0: fmt$(fair) })}</span>
@@ -1306,9 +1291,9 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
               {tr("Offer the move · {{v0}}", { v0: fmt$(cost) })}
             </button>
           </div>
-          {permit && (
+          {m.permit && (
             <span className="small warn">
-              {permitLine(permit, CNAME[dest] ?? dest)} {tr("If they say yes, they move when it's granted.")}
+              {say(m.permit)} {tr("If they say yes, they move when it's granted.")}
             </span>
           )}
           {tie !== 0 && (
@@ -1321,7 +1306,7 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
           <span className="dim tiny">
             {tr(
               "The company pays a relocation package ({{v0}}: about a month's pay + moving{{v1}}). People weigh real pay (salary against the local market), how much richer the new place is, and their roots: family and years where they live. If they say no, they won't like being asked again soon.",
-              { v0: fmt$(cost), v1: cityById(o.city).cc !== (home ? cityById(home).cc : p.cc) ? tr(" + papers abroad") : "" },
+              { v0: fmt$(cost), v1: m.abroad ? tr(" + papers abroad") : "" },
             )}
           </span>
         </div>

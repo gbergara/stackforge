@@ -109,18 +109,11 @@ export const TOP_MGR = MG.length - 1;
 export const LV_MIN = [1, 40, 60, 80, 85, 90, 94, 97, 99];
 /** Typical pay by level relative to Junior, Spain 1998: Junior €950, Regular €1,350, Senior €2,500, Staff €4,500, Senior Staff €5,450, Principal €6,500, Senior Principal €7,650, Distinguished €9,000, Fellow €11,250 a month. */
 export const BAND = [1, 1.42, 2.63, 4.74, 5.75, 6.84, 8.05, 9.47, 11.84];
-/** Spread of asks around the typical pay (log-sd): narrow for juniors, wide for seniors. */
-export const PAY_SD = [0.04, 0.08, 0.2, 0.15, 0.16, 0.18, 0.19, 0.2, 0.22];
 /** Management pay: Team Lead €4,500, Manager €6,500, Senior Manager €7,650, Director €9,000, Executive €11,250 a month (1998 Spain).
  *  Kept separate from the IC bands so adding IC steps never changes management pay. */
 export const M_BAND = [1, 1.42, 2.63, 4.74, 6.84, 8.05, 9.47, 11.84];
-export const M_PAY_SD = [0.04, 0.08, 0.2, 0.15, 0.18, 0.19, 0.2, 0.22];
-/** Management skill bars (craft skill for a management post; leadership for promotion uses LEAD_MIN). */
-export const M_MIN = [1, 40, 60, 80, 90, 92, 94, 97];
-export const isManagement = (track: string | undefined, level: number) => track === "mgr" && level >= 3;
 const at = (a: number[], i: number, max: number) => a[Math.max(0, Math.min(max, i))] ?? 0;
 export const bandFor = (lvl: number, mgr = false) => (mgr ? at(M_BAND, lvl, TOP_MGR) : at(BAND, lvl, TOP_IC));
-export const paySdFor = (lvl: number, mgr = false) => (mgr ? at(M_PAY_SD, lvl, TOP_MGR) : at(PAY_SD, lvl, TOP_IC));
 /** Typical days at a level before the next step (the old Principal cadence stays at its migrated level). */
 export const TENURE = [180, 365, 540, 730, 1095, 1095, 1460, 1825];
 /** Typical monthly salary for a level: €950 for a Junior in 1998, rising ≈1.8% a year (INE Encuesta de Estructura Salarial trend). */
@@ -231,9 +224,6 @@ export const JOB_W: [number, number, number, number][] = [
 ];
 /** [#131] the skill each job family is judged on: the four core skills, then reliability, security, database */
 export const TRACK_SKILLS = [...SKILLS, "Reliability", "Security", "Databases"] as const;
-/** [#131] a person's level in a family's skill */
-export const trackSkill = (p: { sk: number[]; rel?: number; sec?: number; db?: number }, track: number) =>
-  track < 4 ? p.sk[track] : [p.rel ?? 0, p.sec ?? 0, p.db ?? 0][track - 4];
 export const marketPay = (lvl: number, yr: number, mgr = false) =>
   Math.round((950 * bandFor(lvl, mgr) * Math.pow(1.018, yr - 1998)) / 50) * 50;
 export const NAMES: Record<string, [string[], string[]]> = {

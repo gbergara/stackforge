@@ -1,13 +1,13 @@
 // [#308] Nine-step individual contributor ladder, separate management ladder, old-save migration and Company → Career paths.
-import { act, makePerson, newGame, registerNow } from "../testPlay";
+import { act, makePerson, newGame, registerNow, marketOf } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GameState } from "../engine";
 import { BAND, JOB_NEED, LV, LV_MIN, MG, TENURE, TOP_IC, TOP_MGR, jobTitle, marketPay } from "../engine/data/people";
 import { isCLevel } from "../engine/exec";
-import { jobMarket } from "../engine/hiring";
-import { hasNextLevel, localMarket, staffRow, titleOf } from "../engine/people";
+import { terms } from "../engine/jobMarket";
+import { hasNextLevel, staffRow, titleOf } from "../engine/people";
 import { setLang } from "../i18n";
 import { Company } from "./screens/Company";
 import { CareerPaths } from "./screens/CareerPaths";
@@ -118,9 +118,9 @@ describe("[#308] career levels", () => {
   it("uses management pay bands for manager market rates, job posts and local market", () => {
     const s = company();
     const back = { lvl: 4, remote: "remote" as const, role: "backend" };
-    expect(jobMarket(s, { ...back, mgr: true })).toBeGreaterThan(jobMarket(s, back));
+    expect(terms(s, { ...back, mgr: true }).pay).toBeGreaterThan(terms(s, back).pay);
     const m = dev(s, "Mia Manager", 4, "mgr");
-    expect(localMarket(s, m)).toBeGreaterThan(localMarket(s, dev(s, "Ivan Staff", 4)));
+    expect(marketOf(s, m)).toBeGreaterThan(marketOf(s, dev(s, "Ivan Staff", 4)));
   });
 
   it("promotes through Manager, Senior Manager and Director into Executive, the only C-level step", () => {

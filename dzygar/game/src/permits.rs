@@ -1,16 +1,18 @@
 //! [#18] Work permits: who needs one, the best way to get it, and starting it (`src/engine/permits.ts`).
+use serde::Serialize;
+
 use crate::careers::log_career;
 use crate::crew::department;
 use crate::feed::{feed, msg};
 use crate::hiring::admit;
-use crate::js::{Date, ln, round, text};
+use crate::js::{Date, euros, ln, round, text};
 use crate::json::Num;
 use crate::leavers::first_word;
 use crate::living::Place;
 use crate::money::spend;
 use crate::relocation::granted;
 use crate::rng::fnv;
-use crate::state::{GameState, GameStateResidence, Permit, PermitLog};
+use crate::state::{FeedMessage, GameState, GameStateResidence, Permit, PermitLog};
 use crate::tables::{Route, interp, tables};
 
 /// EU citizens could work in Switzerland, then without the quotas.
@@ -113,8 +115,7 @@ pub struct Way {
     pub days: f64,
     pub refuse: f64,
 }
-fn ways(s: &GameState, w: &Worker, dest: &str, moves: bool) -> Vec<Way> {
-    let d = today(s);
+pub fn ways(s: &GameState, w: &Worker, dest: &str, moves: bool, d: f64) -> Vec<Way> {
     let y = (d / 10_000.0).floor();
     let year = w.salary * 12.0;
     let law = &tables().permits;
@@ -142,7 +143,8 @@ fn ways(s: &GameState, w: &Worker, dest: &str, moves: bool) -> Vec<Way> {
         let (mut days, mut refuse) = (round((r.days.0 + r.days.1) / 2.0), r.refuse);
         if r.need.as_deref() == Some("h1b") {
             // you register in March and start on 1 October; after March you wait for next year's lottery
-            let (now, m, day) = s.date().map_or((1996, 1, 1), Date::parts);
+            let date = d as i64;
+            let (now, m, day) = (date / 10_000, date / 100 % 100, date % 100);
             let asked = if m * 100 + day < 401 { now } else { now + 1 };
             let wait = Date::civil(asked, 10, 1).days_since(Date::civil(now, m, day));
             let odds = law.h1b.iter().find(|x| x.0 == asked as f64);
@@ -157,14 +159,46 @@ fn ways(s: &GameState, w: &Worker, dest: &str, moves: bool) -> Vec<Way> {
     }
     out
 }
+/// A way to a permit, for the page about a country.
+#[derive(Serialize)]
+pub struct Open {
+    name: &'static str,
+    days: f64,
+    refuse: f64,
+    fee: f64,
+}
+/// The ways open to a newcomer in the middle of a year.
+pub fn routes(s: &GameState, w: &Worker, dest: &str, y: f64) -> Vec<Open> {
+    let all = ways(s, w, dest, false, y * 10_000.0 + 701.0).into_iter();
+    all.map(|x| Open {
+        name: &x.route.name,
+        days: x.days,
+        refuse: x.refuse,
+        fee: x.route.fee,
+    })
+    .collect()
+}
 /// The best way to a permit: the least likely to be refused, then the fastest. Nothing when none is needed.
 pub fn needed(s: &GameState, w: &Worker, dest: &str, moves: bool) -> Option<Way> {
     if free_to_work(s, w.cc, dest, today(s)) {
         return None;
     }
     let cost = |x: &Way| x.refuse * 365.0 + x.days;
-    let all = ways(s, w, dest, moves).into_iter();
+    let all = ways(s, w, dest, moves, today(s)).into_iter();
     all.min_by(|a, b| cost(a).total_cmp(&cost(b)))
+}
+/// What asking for it means, in a line.
+pub fn line(w: &Way, dest: &str) -> FeedMessage {
+    msg(
+        "Needs a work permit in {{country}}: {{route}}, about {{days}} days, {{fee}} in fees, {{refused}}% refused.",
+        &[
+            ("country", tables().country_name(dest).into()),
+            ("route", msg(&w.route.name, &[]).into()),
+            ("days", w.days.into()),
+            ("fee", euros(w.route.fee).into()),
+            ("refused", round(w.refuse * 100.0).into()),
+        ],
+    )
 }
 /// Pays the fees and asks for the permit; who it's for joins or moves when it's granted.
 pub fn start(s: &mut GameState, x: Permit, dest: &str, w: &Way) -> Permit {

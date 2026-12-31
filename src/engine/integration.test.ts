@@ -1,3 +1,6 @@
+import { markets, pay, payLevel, raises, terms } from "./jobMarket";
+import { moveAll, moveOffer } from "./relocation";
+import { myJob } from "./career";
 import {
   act,
   afterMove,
@@ -81,6 +84,9 @@ import {
   workloadShares,
   worldMonth,
   hoursDay,
+  reply,
+  chanceAt,
+  marketOf,
 } from "../testPlay";
 import { plain } from "../i18n/messages";
 import { companyRecord } from "./registry";
@@ -95,7 +101,6 @@ import { CITIES, cityById } from "./data/offices";
 import { describe, expect, it } from "vitest";
 import { serialize, deserialize, type GameState } from "./index";
 const newGame = (seed?: number, city?: string, name?: string, y?: number) => veteran(freshGame(seed, city, name, y));
-import { acceptP } from "./hiring";
 import { gigPayFor, teamMeetsBar } from "./contracts";
 import { sumO, funds } from "./ledger";
 import { leadShare, offerOdds, personCard, staffRow, statusText } from "./people";
@@ -105,7 +110,6 @@ import { managerOf } from "./leadership";
 import { newTeamNeed, teamAsks, teamForRole, teamNeeds, teamPage } from "./teamPage";
 import { financeTier, forecast, money } from "./forecast";
 import { budgetPage, lineOf } from "./budget";
-import { VAC_DAYS } from "./vacation";
 import { dateOf, year } from "./core";
 import type { Books, Person, RoleId, Sk } from "./types";
 
@@ -248,15 +252,16 @@ describe("hiring offers", () => {
     act(s, { t: "postJob", role: "backend", lvl: 1, sal: 3000, remote: "hybrid", lang: "", chan: "board", team: "t0" });
     const j = s.jobs[0];
     const a = genApp(s, j);
-    const ps = [0.8, 0.9, 1, 1.1, 1.25].map((k) => acceptP(s, a, a.ask * k, "hybrid", true));
+    const ps = [0.8, 0.9, 1, 1.1, 1.25].map((k) => reply(s, a, "hybrid", a.ask * k).odds);
     for (let i = 1; i < ps.length; i++) expect(ps[i]).toBeGreaterThan(ps[i - 1]);
     // calibration: the fraction of yeses across many candidates matches the model
     let yes = 0,
       expected = 0;
     for (let i = 0; i < 400; i++) {
       const x = genApp(s, j);
+      x.iv = true;
       j.apps = [x];
-      expected += acceptP(s, x, x.ask, j.remote, true);
+      expected += reply(s, x, j.remote, x.ask).odds;
       const n = s.people.length;
       act(s, { t: "hire", job: j.id, app: x.id, salary: x.ask });
       if (s.permits?.length) {
@@ -284,7 +289,7 @@ describe("hiring offers", () => {
     const msg = act(s, { t: "hire", job: j.id, app: a.id, salary: Math.round(a.ask * 0.85) });
     if (a.counter) {
       expect(msg).toMatch(/would sign for/);
-      expect(acceptP(s, a, a.counter, j.remote, true)).toBeGreaterThan(0.6);
+      expect(reply(s, a, j.remote, a.counter).odds).toBeGreaterThan(0.6);
     } else expect(s.people.length === 2 || /declined/.test(msg)).toBe(true);
   });
 });
@@ -321,7 +326,6 @@ describe("[#285] one salary basis for displayed asks, counters and acceptance", 
     return a;
   };
   it("accepts the displayed ask for employee, EOR, contractor and freelancer, and stores the contractor rate", async () => {
-    const { askFor, jobCountry } = await import("./hiring");
     const { b2bPremium } = await import("./employment");
     for (const [eng, cc] of [
       ["employee", "ES"],
@@ -333,8 +337,8 @@ describe("[#285] one salary basis for displayed asks, counters and acceptance", 
       company(s, 500000);
       s.day = 365 * 23; // EOR providers exist
       const { j, a } = jobFor(s, "remote", cc),
-        ask = askFor(s, a, "remote", true, jobCountry(s, j));
-      expect(acceptP(s, a, ask, "remote", true, jobCountry(s, j))).toBe(1);
+        ask = reply(s, a, "remote").ask;
+      expect(reply(s, a, "remote", ask).odds).toBe(1);
       expect(act(s, { t: "hire", job: j.id, app: a.id, salary: ask, mode: "remote", eng })).toBe("");
       const p = s.people.at(-1)!;
       expect(p.eng).toBe(eng);
@@ -343,23 +347,20 @@ describe("[#285] one salary basis for displayed asks, counters and acceptance", 
     }
   });
   it("uses the offered mode and country for the displayed ask and accepts it from a different mode than posted", async () => {
-    const { askFor, jobCountry } = await import("./hiring");
     const s = newGame98(2851);
     company(s, 500000);
     const { j, a } = jobFor(s, "onsite", "ES"),
-      askOnsite = askFor(s, a, "onsite", true, jobCountry(s, { ...j, remote: "onsite" })),
-      askRemote = askFor(s, a, "remote", true, jobCountry(s, { ...j, remote: "remote" }));
+      askOnsite = reply(s, a, "onsite").ask,
+      askRemote = reply(s, a, "remote").ask;
     expect(askRemote).toBeLessThan(askOnsite);
     expect(act(s, { t: "hire", job: j.id, app: a.id, salary: askRemote, mode: "remote" })).toBe("");
     expect(s.jobs).toHaveLength(0);
   });
   it("names the displayed ask as the final counter and matching it always succeeds, including after reload", async () => {
-    const { askFor, jobCountry } = await import("./hiring");
     const s = newGame98(2852);
     company(s, 500000);
     const { j, a } = jobFor(s, "hybrid", "ES"),
-      where = jobCountry(s, j),
-      ask = askFor(s, a, j.remote, true, where),
+      ask = reply(s, a, j.remote).ask,
       low = Math.max(50, Math.round((ask * 0.5) / 50) * 50);
     expect(ask).toBeGreaterThan(low);
     expect(act(s, { t: "hire", job: j.id, app: a.id, salary: low })).toMatch(/would sign for/);
@@ -372,28 +373,25 @@ describe("[#285] one salary basis for displayed asks, counters and acceptance", 
     expect(reloaded.jobs).toHaveLength(0);
   });
   it("inbound offers use the same basis, honour the chosen engagement, and matching the counter succeeds", async () => {
-    const { askFor, inboundCountry } = await import("./hiring");
     const { b2bPremium } = await import("./employment");
     const s = newGame98(2853);
     company(s, 500000);
     s.day = 365 * 23;
     const a1 = inboundFor(s, "in-contractor", "PL"),
-      where = inboundCountry(s, "remote"),
-      ask1 = askFor(s, a1, "remote", true, where);
+      ask1 = reply(s, a1, "remote").ask;
     expect(act(s, { t: "hireInbound", id: a1.id, team: "t0", salary: ask1, mode: "remote", eng: "contractor" })).toBe("");
     const p1 = s.people.at(-1)!;
     expect(p1.eng).toBe("contractor");
     expect(p1.salary).toBe(Math.round(ask1 * b2bPremium("PL", year(s), "contractor")));
     const a2 = inboundFor(s, "in-eor", "PL"),
-      ask2 = askFor(s, a2, "remote", true, where);
+      ask2 = reply(s, a2, "remote").ask;
     expect(act(s, { t: "hireInbound", id: a2.id, team: "t0", salary: ask2, mode: "remote", eng: "eor" })).toBe("");
     const p2 = s.people.at(-1)!;
     expect(p2.eng).toBe("eor");
     expect(p2.eor).toBeTruthy();
     expect(p2.salary).toBe(ask2);
     const a3 = inboundFor(s, "in-counter", "ES"),
-      where3 = inboundCountry(s, "onsite"),
-      ask3 = askFor(s, a3, "onsite", true, where3),
+      ask3 = reply(s, a3, "onsite").ask,
       low = Math.max(50, Math.round((ask3 * 0.75) / 50) * 50);
     expect(act(s, { t: "hireInbound", id: a3.id, team: "t0", salary: low, mode: "onsite" })).toMatch(/would sign for/);
     expect(a3.counter).toBe(ask3);
@@ -563,7 +561,7 @@ describe("holidays", () => {
     expect(s.people.includes(p)).toBe(true);
     expect(p.vac).toBeFalsy();
     expect(p.vacUsed).toBeGreaterThan(0);
-    expect(p.vacUsed).toBeLessThanOrEqual(VAC_DAYS);
+    expect(p.vacUsed).toBeLessThanOrEqual(22);
   });
 });
 
@@ -826,7 +824,6 @@ describe("client work end to end", () => {
 
 import { pcMult, gearOutput, computeIndex } from "./gear";
 import { livingCost, moneyStress } from "./people";
-import { passP } from "./career";
 import { demand } from "./macro";
 import { priceEffect } from "./products";
 import { slowdown } from "./contracts";
@@ -893,7 +890,7 @@ describe("your career", () => {
     expect(s.jobBoard.length).toBeGreaterThan(0);
     const o = s.jobBoard[0];
     o.need = 0;
-    expect(passP(s, o)).toBeGreaterThan(0.5);
+    expect(chanceAt(s, o)).toBeGreaterThan(0.5);
     act(s, { t: "applyJob", id: o.id });
     for (let i = 0; i < 20 && !s.jobOffer; i++) tick(s);
     if (!s.jobOffer) return; // they can still say no
@@ -1440,7 +1437,6 @@ describe("starting from nothing: internships, job families and your CV", () => {
 });
 describe("past clients hire you more readily", () => {
   it("a satisfied client you've worked for gives you a better interview chance", async () => {
-    const { passP } = await import("./career");
     const s = freshGame(320, undefined, undefined, 1998);
     s.people[0].sk = [10, 0, 0, 0];
     const o = {
@@ -1455,7 +1451,7 @@ describe("past clients hire you more readily", () => {
       remote: false,
       track: 0,
     };
-    const before = passP(s, o);
+    const before = chanceAt(s, o);
     s.clients["Café Sol"] = {
       name: "Café Sol",
       type: "café",
@@ -1473,10 +1469,10 @@ describe("past clients hire you more readily", () => {
       asked: 0,
       courted: 0,
     };
-    expect(passP(s, o)).toBeGreaterThan(before + 0.1);
+    expect(chanceAt(s, o)).toBeGreaterThan(before + 0.1);
     s.clients["Café Sol"].sat = 30;
     s.clients["Café Sol"].gigs = 0;
-    expect(passP(s, o)).toBeCloseTo(before, 5);
+    expect(chanceAt(s, o)).toBeCloseTo(before, 5);
   });
 });
 describe("a beginner can freelance", () => {
@@ -1593,7 +1589,6 @@ describe("personal and work accounts", () => {
 });
 describe("job openings ask for technologies", () => {
   it("knowing their stack raises your chances, and the job trains it", async () => {
-    const { passP, techMatch } = await import("./career");
     const s = freshGame(380, undefined, undefined, 1998);
     s.people[0].sk = [30, 0, 0, 0];
     const o = {
@@ -1609,11 +1604,10 @@ describe("job openings ask for technologies", () => {
       track: 0,
       techs: ["Java", "SQL"],
     };
-    const cold = passP(s, o);
+    const cold = chanceAt(s, o);
     s.people[0].tp = { Java: 70, SQL: 60 };
     s.people[0].techs = ["Java", "SQL"];
-    expect(techMatch(s, o)).toBeCloseTo(0.65, 2);
-    expect(passP(s, o)).toBeGreaterThan(cold + 0.05);
+    expect(chanceAt(s, o)).toBeGreaterThan(cold + 0.05);
     const t = freshGame(381, undefined, undefined, 1998);
     t.jobOffer = {
       id: "jo",
@@ -1668,7 +1662,6 @@ describe("promotion bars use the number you see", () => {
 });
 describe("holidays at your job", () => {
   it("you get 22 days pro rata, a holiday rests you and lifts morale, and unused days are paid when you leave", async () => {
-    const { jobHolidays } = await import("./vacation");
     const s = freshGame(400, undefined, undefined, 1998);
     s.jobOffer = {
       id: "jo",
@@ -1682,13 +1675,13 @@ describe("holidays at your job", () => {
       role: "Junior web developer",
     };
     act(s, { t: "acceptJob" });
-    expect(jobHolidays(s).total).toBeGreaterThanOrEqual(21); // joined in January
+    expect(myJob(s).job!.holidays.total).toBeGreaterThanOrEqual(21); // joined in January
     // [#373] whole calendar days: hired 59 days before the end of a year, 22 × 59 / 365 = 3.56 → 4 in winter too
     const day = s.day,
       since = s.employment!.since;
     while (dateOf(s).getMonth() !== 11 || dateOf(s).getDate() !== 31) s.day++;
     s.employment!.since = s.day - 58;
-    expect(jobHolidays(s).total).toBe(4);
+    expect(myJob(s).job!.holidays.total).toBe(4);
     s.day = day;
     s.employment!.since = since;
     for (let i = 0; i < 60; i++) step(s);
@@ -1700,8 +1693,8 @@ describe("holidays at your job", () => {
     for (let i = 0; i < 8; i++) step(s);
     expect(me.fatigue).toBeLessThan(f0);
     expect(me.morale).toBeGreaterThan(m0);
-    expect(jobHolidays(s).left).toBe(jobHolidays(s).total - 5);
-    const left = jobHolidays(s).left;
+    expect(myJob(s).job!.holidays.left).toBe(myJob(s).job!.holidays.total - 5);
+    const left = myJob(s).job!.holidays.left;
     act(s, { t: "quitJob" });
     const fin = s.ptx[s.ptx.length - 1];
     expect(fin.note).toMatch(new RegExp(`${left} unused holiday`));
@@ -1723,31 +1716,29 @@ describe("holidays at your job", () => {
     return s;
   };
   it("[#407] books all 4 remaining days at once, starting tomorrow", async () => {
-    const { jobHolidays } = await import("./vacation");
     const s = employed(401),
       me = s.people.find((p) => p.founder)!,
       from = s.day + 1;
-    me.vacUsed = jobHolidays(s).total - 4;
-    expect(jobHolidays(s).left).toBe(4);
+    me.vacUsed = myJob(s).job!.holidays.total - 4;
+    expect(myJob(s).job!.holidays.left).toBe(4);
     expect(act(s, { t: "myVacation", days: 5 })).toMatch(/You have 4 days of holiday left/);
     expect(me.vac).toBeUndefined();
     expect(act(s, { t: "myVacation", days: 4 })).toMatch(/approved 4 days off from tomorrow/);
     expect(me.vac).toEqual({ from, to: s.day + Math.ceil((4 * 7) / 5), days: 4 });
-    expect(jobHolidays(s).left).toBe(0);
+    expect(myJob(s).job!.holidays.left).toBe(0);
     expect(act(s, { t: "myVacation", days: 1 })).toMatch(/already have time off booked/);
   });
   it("[#407] refuses 0, negative, fractional and more than 10 or the days left, with translated messages", async () => {
-    const { jobHolidays } = await import("./vacation");
     const { setLang } = await import("../i18n/core");
     const s = employed(402),
       me = s.people.find((p) => p.founder)!;
-    me.vacUsed = jobHolidays(s).total - 4;
+    me.vacUsed = myJob(s).job!.holidays.total - 4;
     for (const days of [0, -1, 1.5, 11]) {
       expect(act(s, { t: "myVacation", days })).toContain("Between 1 and 10 working days");
       expect(me.vac).toBeUndefined();
     }
     expect(act(s, { t: "myVacation", days: 7 })).toMatch(/You have 4 days of holiday left/);
-    me.vacUsed = jobHolidays(s).total - 10;
+    me.vacUsed = myJob(s).job!.holidays.total - 10;
     try {
       setLang("es");
       expect(act(s, { t: "myVacation", days: 0 })).toBe("Entre 1 y 10 días laborables.");
@@ -1766,10 +1757,9 @@ describe("holidays at your job", () => {
     expect(me.vac).toEqual({ from: s.day + 1, to: s.day + Math.ceil((10 * 7) / 5), days: 10 });
   });
   it("[#407] refuses a day when no holidays are left", async () => {
-    const { jobHolidays } = await import("./vacation");
     const s = employed(404),
       me = s.people.find((p) => p.founder)!;
-    me.vacUsed = jobHolidays(s).total;
+    me.vacUsed = myJob(s).job!.holidays.total;
     expect(act(s, { t: "myVacation", days: 1 })).toMatch(/No holidays left this year/);
     expect(me.vac).toBeUndefined();
   });
@@ -2826,7 +2816,6 @@ describe("client deadlines by workload", () => {
 });
 describe("market pay is local", () => {
   it("someone in Kraków at the local rate is not 'underpaid' against Barcelona", async () => {
-    const { localMarket } = await import("./people");
     const s = newGame98(2200);
     s.offices = [
       {
@@ -2850,22 +2839,21 @@ describe("market pay is local", () => {
     p.mode = "onsite";
     p.level = 1;
     s.people.push(p);
-    p.salary = localMarket(s, p);
+    p.salary = marketOf(s, p);
     const { marketPay } = await import("./data/people");
-    expect(localMarket(s, p)).toBeLessThan(marketPay(p.level, 1998) * 0.9);
+    expect(marketOf(s, p)).toBeLessThan(marketPay(p.level, 1998) * 0.9);
     const h = staffRow(s, p.id).risk;
     p.salary = Math.round(p.salary * 0.8);
     expect(staffRow(s, p.id).risk).toBeGreaterThan(h);
     p.mode = "remote";
-    expect(localMarket(s, p)).toBeGreaterThan(0);
+    expect(marketOf(s, p)).toBeGreaterThan(0);
   });
 });
 describe("pay follows where people work", () => {
   it("a Kraków HQ posts at Kraków rates and draws applicants like a Barcelona post at Barcelona rates", async () => {
-    const { jobMarket } = await import("./hiring");
     const { marketPay } = await import("./data/people");
     const s = newGame98(2300);
-    expect(jobMarket(s, { lvl: 1, remote: "onsite" })).toBe(Math.round(marketPay(1, 1998) / 50) * 50);
+    expect(terms(s, { role: "backend", lvl: 1, remote: "onsite" }).pay).toBe(Math.round(marketPay(1, 1998) / 50) * 50);
     s.offices = [
       {
         id: "k",
@@ -2883,8 +2871,10 @@ describe("pay follows where people work", () => {
       } as never,
     ];
     s.hq = "k";
-    expect(jobMarket(s, { lvl: 1, remote: "onsite" })).toBeLessThan(marketPay(1, 1998) * 0.7);
-    expect(jobMarket(s, { lvl: 1, remote: "remote", from: "DE" })).toBeGreaterThan(jobMarket(s, { lvl: 1, remote: "onsite" }));
+    expect(terms(s, { role: "backend", lvl: 1, remote: "onsite" }).pay).toBeLessThan(marketPay(1, 1998) * 0.7);
+    expect(terms(s, { role: "backend", lvl: 1, remote: "remote", from: "DE" }).pay).toBeGreaterThan(
+      terms(s, { role: "backend", lvl: 1, remote: "onsite" }).pay,
+    );
     const p = s.people[0];
     void p;
   });
@@ -2918,7 +2908,6 @@ describe("pay follows where people work", () => {
 });
 describe("asking price means yes", () => {
   it("offering an interviewed candidate their number, or a counter, is always accepted; same for promotions", async () => {
-    const { acceptP, askFor } = await import("./hiring");
     const s = newGame98(2400);
     company(s);
     act(s, { t: "postJob", role: "backend", lvl: 1, sal: 3000, remote: "hybrid", lang: "", chan: "board", team: "t0" });
@@ -2926,9 +2915,9 @@ describe("asking price means yes", () => {
     for (let i = 0; i < 30; i++) {
       const a = genApp(s, j);
       a.iv = true;
-      expect(acceptP(s, a, askFor(s, a, j.remote, true), j.remote, true)).toBe(1);
+      expect(reply(s, a, j.remote).odds).toBe(1);
       a.counter = 5000;
-      expect(acceptP(s, a, 5000, j.remote, true)).toBe(1);
+      expect(reply(s, a, j.remote, 5000).odds).toBe(1);
     }
     const p = hire(s, "backend");
     p.level = 1;
@@ -2962,7 +2951,6 @@ describe("asking price means yes", () => {
     expect(pl.amt).toBe(3 * 2000); // 3 months' notice after 3 years, no severance in a small firm
   });
   it("relocation: a fair offer is more likely accepted than a pay cut, and the founder sits only where they live", async () => {
-    const { relocP, fairOffer } = await import("./relocation");
     const s = newGame98(2402);
     company(s);
     s.offices.push({
@@ -2982,8 +2970,8 @@ describe("asking price means yes", () => {
     const p = hire(s, "backend");
     p.office = s.offices[0].id;
     p.mode = "onsite";
-    const fair = fairOffer(s, p, "t");
-    expect(relocP(s, p, "t", fair)).toBeGreaterThan(relocP(s, p, "t", fair * 0.8));
+    const { fair } = moveOffer(s, p.id, "t");
+    expect(moveOffer(s, p.id, "t", fair).odds).toBeGreaterThan(moveOffer(s, p.id, "t", fair * 0.8).odds);
     expect(act(s, { t: "assignOffice", person: p.id, office: "t" })).toMatch(/relocat/);
     const me = s.people.find((x) => x.founder)!;
     me.mode = "onsite";
@@ -2995,31 +2983,47 @@ describe("asking price means yes", () => {
 });
 describe("job market by role", () => {
   it("support pays less than development at the same level and place; ranges and positions are consistent", async () => {
-    const { marketRole, bandOf, percentileIn, forecast, meritPlan } = await import("./wages");
     const s = newGame98(2500);
     company(s);
-    const dev = marketRole(s, { cc: "ES" }, "backend", 1),
-      sup = marketRole(s, { cc: "ES" }, "support", 1);
-    expect(sup).toBeLessThan(dev * 0.8);
-    const b = bandOf(dev, 1);
-    expect(b.p10).toBeLessThan(b.p25);
-    expect(b.p25).toBeLessThan(b.p50);
-    expect(b.p75).toBeLessThan(b.p90);
-    expect(percentileIn(b.p50, dev, 1)).toBeCloseTo(0.5, 2);
-    expect(percentileIn(b.p90, dev, 1)).toBeCloseTo(0.9, 2);
-    const f = forecast(s, "PL", 12);
-    expect(f.lo).toBeLessThan(f.mid);
-    expect(f.mid).toBeLessThan(f.hi);
+    const m = markets(s, "backend", 1, 0, ["ES"]),
+      role = (id: string) => m.roles.find((r) => r.role === id)!.median;
+    expect(role("support")).toBeLessThan(role("backend") * 0.8);
+    const { next } = m.countries.find((c) => c.cc === "PL")!;
+    expect(next.lo).toBeLessThan(next.mid);
+    expect(next.mid).toBeLessThan(next.hi);
     const p = hire(s, "support");
     p.level = 1;
-    p.salary = Math.round(sup * 0.8);
+    p.salary = Math.round(role("support") * 0.8);
     const q = hire(s, "backend");
     q.level = 1;
-    q.salary = Math.round(dev * 1.3);
-    const plan = meritPlan(s, 4);
-    const rp = plan.rows.find((r) => r.p === p)!,
-      rq = plan.rows.find((r) => r.p === q)!;
-    expect(rp.pct).toBeGreaterThan(rq.pct); // underpaid gets more than overpaid at the same performance
+    const paid = () => pay(s).rows.find((r) => r.id === q.id)!;
+    const [p10, p25, p50, p75, p90] = paid().band;
+    expect([p10, p25, p50, p75, p90]).toEqual([p10, p25, p50, p75, p90].sort((a, b) => a - b));
+    for (const [salary, pc] of [
+      [p50, 0.5],
+      [p90, 0.9],
+    ]) {
+      q.salary = salary;
+      expect(paid().pc).toBeCloseTo(pc, 2);
+    }
+    q.salary = Math.round(role("backend") * 1.3);
+    const plan = raises(s, 4),
+      pct = (id: string) => plan.rows.find((r) => r.id === id)!.pct;
+    expect(pct(p.id)).toBeGreaterThan(pct(q.id)); // underpaid gets more than overpaid at the same performance
+  });
+  it("the raise planner grades people against others in their role", () => {
+    const s = newGame98(2501);
+    company(s);
+    const ps = [0, 1, 2, 3, 4].map(() => hire(s, "backend"));
+    ps.forEach((p, i) => {
+      p.workDays = 60;
+      p.salary = 2000;
+      p.rec = { Backend: i === 4 ? 60 : 10 + i } as never;
+    });
+    const rows = raises(s, 4).rows,
+      of = (i: number) => rows.find((r) => r.id === ps[i].id)!;
+    expect(of(4).perf).toBeGreaterThan(of(0).perf);
+    expect(of(4).pct).toBeGreaterThan(of(0).pct);
   });
 });
 describe("team duties", () => {
@@ -3062,17 +3066,16 @@ describe("team duties", () => {
     expect(s.teams[0].focus).toBeUndefined();
   });
   it("holiday allowance follows the law where people work", async () => {
-    const { vacAllow } = await import("./vacation");
     const s = newGame98(2601);
     company(s);
     const p = hire(s, "backend");
-    expect(vacAllow(s, p)).toBe(22);
+    expect(staffRow(s, p.id).vacAllow).toBe(22);
     p.cc = "MX";
     p.city = undefined as never;
     p.mode = "remote";
     const { workPlace } = await import("./people");
     expect(workPlace(s, p).cc).toBe("MX");
-    expect(vacAllow(s, p)).toBe(6);
+    expect(staffRow(s, p.id).vacAllow).toBe(6);
   });
 });
 describe("holiday requests", () => {
@@ -3110,11 +3113,10 @@ describe("calendar and pay review", () => {
     expect(msg).toMatch(/back earlier/);
   });
   it("a January review is offered and applying it raises pay within budget; skipping upsets the underpaid", async () => {
-    const { marketRole, payWhere } = await import("./wages");
     const s = newGame98(2604);
     company(s);
     const ps = [hire(s, "backend"), hire(s, "support"), hire(s, "designer")];
-    for (const p of ps) p.salary = Math.round((marketRole(s, payWhere(s, p), p.role, p.level) * 0.85) / 50) * 50;
+    for (const p of ps) p.salary = Math.round((marketOf(s, p) * 0.85) / 50) * 50;
     while (
       !(
         new Date(new Date(s.start).getTime() + s.day * 864e5).getMonth() === 0 &&
@@ -3156,7 +3158,7 @@ describe("the wider world", () => {
     const { WORLD } = await import("./data/world");
     const { CITIES } = await import("./data/offices");
     const { NAMES, CNAME } = await import("./data/people");
-    const { WAGE_COUNTRIES, payLevel } = await import("./wages");
+    const { PATH } = await import("./data/wagePaths");
     const { severance } = await import("./labour");
     const { holidaysIn } = await import("./holidays");
     const { countryOf } = await import("./data/countries");
@@ -3171,31 +3173,34 @@ describe("the wider world", () => {
       ).toBe(true);
       expect(NAMES[w.cc]?.[0].length, w.cc).toBeGreaterThan(1);
       expect(CNAME[w.cc]).toBe(w.l);
-      expect(WAGE_COUNTRIES).toContain(w.cc);
+      expect(PATH[w.cc], w.cc).toBeDefined();
       expect(countryOf(w.cc).cc).toBe(w.cc);
-      const pl = payLevel(s, { cc: w.cc });
+      const pl = payLevel(s, w.cc);
       expect(Number.isFinite(pl) && pl > 0, w.cc).toBe(true);
       p.cc = w.cc;
       p.mode = "onsite";
       p.office = undefined as never;
       const sev = severance(s, w.cc, p.salary, 900 / 365);
       expect(Number.isFinite(sev.amt), w.cc).toBe(true);
-      for (const y of [1998, 2010, 2024]) for (const k of holidaysIn(w.cc, y).keys()) expect(k, w.cc + y).toMatch(/^\d{1,2}-\d{1,2}$/);
+      for (const y of [1998, 2010, 2024]) for (const k of holidaysIn(s, w.cc, y).keys()) expect(k, w.cc + y).toMatch(/^\d{1,2}-\d{1,2}$/);
     }
   });
   it("Easter, Orthodox Easter and nth-weekday holidays land on the right days", async () => {
-    const { easter, orthodoxEaster, holidaysIn } = await import("./holidays");
-    expect(easter(2024)).toEqual([3, 31]);
-    expect(easter(2000)).toEqual([4, 23]);
-    expect(easter(2019)).toEqual([4, 21]);
-    expect(orthodoxEaster(2024)).toEqual([5, 5]);
-    expect(orthodoxEaster(2021)).toEqual([5, 2]);
-    expect(orthodoxEaster(2010)).toEqual([4, 4]);
-    expect(holidaysIn("US", 2024).has("11-28")).toBe(true); // Thanksgiving
-    expect(holidaysIn("GB", 2024).has("5-27")).toBe(true); // spring bank holiday
-    expect(holidaysIn("ES", 2024).has("3-29")).toBe(true); // Good Friday
-    expect(holidaysIn("CA", 2024).has("5-20")).toBe(true); // Victoria Day
-    expect(holidaysIn("UA", 2023).size).toBe(0); // martial law
+    const { holidaysIn } = await import("./holidays");
+    const s = newGame98(2702);
+    for (const [cc, y, goodFriday] of [
+      ["ES", 2024, "3-29"],
+      ["ES", 2000, "4-21"],
+      ["ES", 2019, "4-19"],
+      ["GR", 2024, "5-3"], // Orthodox
+      ["GR", 2021, "4-30"],
+      ["GR", 2010, "4-2"],
+    ] as const)
+      expect(holidaysIn(s, cc, y).has(goodFriday), `${cc} ${y}`).toBe(true);
+    expect(holidaysIn(s, "US", 2024).has("11-28")).toBe(true); // Thanksgiving
+    expect(holidaysIn(s, "GB", 2024).has("5-27")).toBe(true); // spring bank holiday
+    expect(holidaysIn(s, "CA", 2024).has("5-20")).toBe(true); // Victoria Day
+    expect(holidaysIn(s, "UA", 2023).size).toBe(0); // martial law
   });
   it("employees don't work on public holidays where they work", async () => {
     const s = newGame98(2701);
@@ -3264,14 +3269,14 @@ describe("offers from rivals and protected time", () => {
     expect(c).toBeLessThanOrEqual(0.51);
   });
   it("people are keener to relocate back to their own country", async () => {
-    const { homeTie } = await import("./relocation");
     const s = newGame98(2704);
     company(s);
     const p = hire(s, "backend");
+    s.offices.push({ ...s.offices[0], id: "k", city: "krk" });
     p.cc = "PL";
-    expect(homeTie(s, p, "krk")).toBeGreaterThan(0);
+    expect(moveOffer(s, p.id, "k").tie).toBe(1);
     p.cc = "ES";
-    expect(homeTie(s, p, "krk")).toBeLessThan(0);
+    expect(moveOffer(s, p.id, "k").tie).toBe(-1);
   });
 });
 describe("raise planner", () => {
@@ -3510,7 +3515,6 @@ describe("office search by country", () => {
 
 describe("moving a whole office", () => {
   it("moves everyone to another office: desks in the same city, relocation offers in another", async () => {
-    const { movePlan } = await import("./relocation");
     const s = newGame98(84);
     company(s, 900000);
     const mk = (id: string, city: string) =>
@@ -3542,8 +3546,10 @@ describe("moving a whole office", () => {
     expect(moveEveryone(s, "a", "k")).toMatch(/same country/);
     expect(moveEveryone(s, "a", "b")).toMatch(/4 moved desks/);
     expect(ppl.every((p) => p.office === "b")).toBe(true);
-    const pl = movePlan(s, "b", "c")!;
-    expect(pl.rows.filter((r) => !r.p.founder).every((r) => r.kind === "move" && r.cost > 0 && r.sal >= r.p.salary)).toBe(true);
+    const pl = moveAll(s, "b", "c")!;
+    expect(pl.moves).toBe(4);
+    expect(pl.cost).toBeGreaterThan(0);
+    expect(pl.raise).toBeGreaterThanOrEqual(0);
     // [#384] the same counts in every language
     const es = structuredClone(s);
     const m = moveEveryone(s, "b", "c");
@@ -3605,33 +3611,31 @@ describe("status of a new hire", () => {
 
 describe("raise budget slider", () => {
   it("a bigger budget always means bigger raises, even for a team already high in its ranges", async () => {
-    const { meritPlan, marketRole, payWhere } = await import("./wages");
     const s = newGame98(88);
     company(s);
     for (let i = 0; i < 4; i++) {
       const p = hire(s, "backend");
-      p.salary = Math.round(marketRole(s, payWhere(s, p), p.role, p.level) * 1.15); // high in range, under its top
+      p.salary = Math.round(marketOf(s, p) * 1.15); // high in range, under its top
     }
-    const cost = (b: number) => meritPlan(s, b).rows.reduce((a, r) => a + (r.p.salary * r.pct) / 100, 0);
+    const cost = (b: number) => raises(s, b).rows.reduce((a, r) => a + (s.people.find((p) => p.id === r.id)!.salary * r.pct) / 100, 0);
     const c3 = cost(3),
       c6 = cost(6),
       c10 = cost(10);
     expect(c6).toBeGreaterThan(c3);
     expect(c10).toBeGreaterThan(c6);
-    const pay = meritPlan(s, 6).payroll;
-    expect(Math.abs((c6 / pay) * 100 - 6)).toBeLessThan(0.6);
+    const { payroll } = raises(s, 6);
+    expect(Math.abs((c6 / payroll) * 100 - 6)).toBeLessThan(0.6);
   });
   it("[#216] someone paid above the top of their range gets no raise, however big the budget", async () => {
-    const { meritPlan, marketRole, payWhere } = await import("./wages");
     const s = newGame98(88);
     company(s);
     const fair = hire(s, "backend"),
       high = hire(s, "backend");
-    fair.salary = marketRole(s, payWhere(s, fair), fair.role, fair.level);
-    high.salary = Math.round(marketRole(s, payWhere(s, high), high.role, high.level) * 3);
-    const rows = meritPlan(s, 10).rows;
-    expect(rows.find((r) => r.p === high)!.pct).toBe(0);
-    expect(rows.find((r) => r.p === fair)!.pct).toBeGreaterThan(0);
+    fair.salary = marketOf(s, fair);
+    high.salary = Math.round(marketOf(s, high) * 3);
+    const rows = raises(s, 10).rows;
+    expect(rows.find((r) => r.id === high.id)!.pct).toBe(0);
+    expect(rows.find((r) => r.id === fair.id)!.pct).toBeGreaterThan(0);
   });
 });
 
@@ -3683,8 +3687,8 @@ describe("hiring odds by country", () => {
       iv: false,
       cmp: 1,
     } as never;
-    const home = acceptP(s, a, 500, "onsite", false, "EE"),
-      abroad = acceptP(s, a, 500, "onsite", false, "ES");
+    const home = reply(s, a, "onsite", 500, { office: "t" }).odds,
+      abroad = reply(s, a, "onsite", 500).odds;
     expect(home).toBeGreaterThan(abroad + 0.2);
   });
 });
@@ -4071,7 +4075,6 @@ describe("property history", () => {
 
 describe("work-mode negotiation", () => {
   it("a candidate is cheaper in the mode they want, offers carry the mode, and the recruiter uses allowed modes", async () => {
-    const { askFor, prefFit } = await import("./hiring");
     const s = newGame98(108);
     company(s, 400000);
     const a = {
@@ -4086,8 +4089,7 @@ describe("work-mode negotiation", () => {
       cmp: 1,
       pref: "remote",
     } as never as import("./types").Applicant;
-    expect(prefFit("remote", "remote")).toBeGreaterThan(prefFit("remote", "onsite"));
-    expect(askFor(s, a, "remote", true, "ES")).toBeLessThan(askFor(s, a, "onsite", true, "ES"));
+    expect(reply(s, a, "remote").ask).toBeLessThan(reply(s, a, "onsite").ask);
     // offer in a different mode than posted
     s.jobs.push({
       id: "j1",
@@ -4673,16 +4675,16 @@ describe("salesperson negotiates", () => {
 
 describe("deadlines in working days", () => {
   it("weekends and public holidays don't count", async () => {
-    const { calDaysFor } = await import("./holidays");
-    const s = newGame98(5);
-    let mon = s.day + 60;
-    while (dateOf(s, mon).getDay() !== 1) mon++; // a March Monday (Jan 6 is Epiphany in Spain)
-    expect(calDaysFor(s, mon, 5, "ES")).toBe(7); // Mon → next Mon: Sat and Sun skipped
-    let d = s.day;
-    while (!(dateOf(s, d).getMonth() === 11 && dateOf(s, d).getDate() === 23)) d++;
-    const plain = calDaysFor(s, d, 3, "XX"),
-      withXmas = calDaysFor(s, d, 3, "ES");
-    expect(withXmas).toBeGreaterThan(plain); // Christmas is a holiday in Spain
+    const { ask } = await import("./ask");
+    const s = newGame98(5),
+      due = (days: number) => ask<number>(s, { q: "due", days }) - s.day;
+    s.day += 60;
+    while (dateOf(s).getDay() !== 1) s.day++; // a March Monday (Jan 6 is Epiphany in Spain)
+    expect(due(5)).toBe(7); // Mon → next Mon: Sat and Sun skipped
+    while (!(dateOf(s).getMonth() === 11 && dateOf(s).getDate() === 23)) s.day++;
+    // Wednesday: Thursday, not Christmas on Friday, then Monday and Tuesday
+    expect(dateOf(s).getDay()).toBe(3);
+    expect(due(3)).toBe(6);
   });
 });
 
@@ -6458,11 +6460,10 @@ describe("lead suggestions (M120)", () => {
 describe("Head of People retention report (M120)", () => {
   it("an underpaid, unhappy person is listed with a raise to market; raising clears the pay reason", async () => {
     const H = await import("./hr");
-    const P = await import("./people");
     const s = newGame98(411);
     company(s, 900_000);
     const p = hire(s, "backend") as unknown as import("./types").Person;
-    p.salary = Math.round(P.localMarket(s, p) * 0.7);
+    p.salary = Math.round(marketOf(s, p) * 0.7);
     p.morale = 40;
     const r = H.peopleCare(s),
       it = r.items.find((x) => x.p.id === p.id)!;
@@ -6480,7 +6481,6 @@ describe("Head of People retention report (M120)", () => {
 describe("top performers (M120)", () => {
   it("the one who does the most work ranks first; underpaid ones get a raise fix", async () => {
     const H = await import("./hr");
-    const P = await import("./people");
     const s = newGame98(412);
     company(s, 900_000);
     const ps = [0, 1, 2, 3, 4].map(() => hire(s, "backend") as unknown as import("./types").Person);
@@ -6489,7 +6489,7 @@ describe("top performers (M120)", () => {
       p.rec = { Backend: 10 + i * 2 } as never;
     });
     ps[4].rec = { Backend: 60 } as never;
-    ps[4].salary = Math.round(P.localMarket(s, ps[4]) * 0.8);
+    ps[4].salary = Math.round(marketOf(s, ps[4]) * 0.8);
     const xs = H.topPerformers(s);
     expect(xs[0].p.id).toBe(ps[4].id);
     expect(H.raiseIn(xs[0].fixes)).toBeGreaterThan(0);
@@ -7795,11 +7795,11 @@ describe("[M144] low-wage countries never ask for €0 (fixes #41)", () => {
     for (let i = 0; i < 20; i++) {
       const a = genApp(s, j);
       expect(a.ask).toBeGreaterThan(0);
-      const p = acceptP(s, a, a.ask, j.remote);
+      const p = reply(s, a, j.remote, a.ask).odds;
       expect(Number.isFinite(p)).toBe(true);
     }
     const a = genApp(s, j);
-    expect(acceptP(s, a, 0, j.remote)).toBe(0);
+    expect(reply(s, a, j.remote, 0).odds).toBe(0);
   });
 });
 

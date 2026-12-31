@@ -12,13 +12,13 @@ import { hypeFactor, ratingNow, ticketRate, THETA, expectedFeatures, deliveredVa
 import { lending } from "./finance";
 import { gigLambda, projectLambda } from "./contracts";
 import { personCard, rested, staffRow } from "./people";
-import { inboundLambda } from "./hiring";
+import { hiring } from "./jobMarket";
 import { graicunas } from "./leadership";
 import { advisor } from "./advisor";
 import { pcSpeed } from "./gear";
 import { demand, gdpAt } from "./macro";
 import { livingCost } from "./people";
-import { passP } from "./career";
+import { chances } from "./career";
 import { TOP_MGR } from "./data/people";
 import { financeTier, forecast } from "./forecast";
 
@@ -574,8 +574,8 @@ export const DOCS: Doc[] = [
     p: [["requires", "a limited company or corporation"]],
     ref: "Poisson arrival process (see Knuth's sampler). Length: inside the six-month caps of Spain's Real Decreto 592/2014 and France's Code de l'éducation, art. L124-5.",
     live: (s) => {
-      const l = inboundLambda(s);
-      return `λ jobs ${l.job.toFixed(3)} · interns ${l.intern.toFixed(3)} per weekday`;
+      const [job, intern] = hiring(s).letters;
+      return `λ jobs ${job.toFixed(3)} · interns ${intern.toFixed(3)} per weekday`;
     },
   },
   {
@@ -728,7 +728,7 @@ export const DOCS: Doc[] = [
     f: "openings per week ~ Poisson(0.6 × demand × (1 + rep/100))\nP(pass interview) = logistic(0.18 × (skill − level bar + rep/20))\nto poach you, an employer offers 10–25% more than you earn, up to the top of its pay range: 120% of the going rate for the level where the job is (compa-ratio 1.2); if that doesn't beat your pay, no offer comes. “Ask for 15% more” stops at the same top\nannual review: promoted if skill ≥ next bar (pay × band ratio), else +3%\nlayoff hazard per month = 0.4% × max(0, 2 − demand)²",
     p: [],
     ref: "Logit choice as in McFadden (1974); discrete-time hazard as in Allison (1982). Pay ranges of 80–120% of the midpoint: Milkovich, Newman & Gerhart, Compensation. Moving only for better pay from a fixed spread of offers: Burdett & Mortensen (1998), Wage Differentials, Employer Size, and Unemployment, International Economic Review 39(2).",
-    live: (s) => (s.jobBoard[0] ? `best opening: pass ${Math.round(passP(s, s.jobBoard[0]) * 100)}%` : "no openings this week"),
+    live: (s) => (s.jobBoard[0] ? `best opening: pass ${Math.round(chances(s)[0].odds * 100)}%` : "no openings this week"),
   },
   {
     id: "macro",

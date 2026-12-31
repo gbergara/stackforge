@@ -14,7 +14,7 @@ import { teamAsks } from "../src/engine/teamPage";
 import { feedMsg, type FeedText } from "../src/i18n/messages";
 import { workPlace } from "../src/engine/people";
 import { probation } from "../src/engine/data/probation";
-import { marketRole, payWhere } from "../src/engine/wages";
+import { staffRow } from "../src/engine/people";
 import { dayRate } from "../src/engine/data/gigs";
 import { CARS, HOMES } from "../src/engine/data/life";
 import { CITIES } from "../src/engine/data/offices";
@@ -592,7 +592,7 @@ export function scrambleStaff(s: GameState, seed: number, step: number) {
     }
     if (r.chance(0.6)) p.notice = undefined;
     // pay near the market, so every part of the range is used
-    if (r.chance(0.7)) p.salary = Math.round((marketRole(s, payWhere(s, p), p.role, p.level) * r.range(0.7, 1.4)) / 50) * 50;
+    if (r.chance(0.7)) p.salary = Math.round((staffRow(s, p.id).market * r.range(0.7, 1.4)) / 50) * 50;
   }
   for (const k of ["vacation", "payReview", "poach"])
     if (r.chance(0.5))

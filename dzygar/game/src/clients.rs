@@ -5,7 +5,7 @@ use crate::actions::Reply;
 use crate::contracts::{eta, profile, share_of, total_share};
 use crate::crew::{Crew, TOP_MANAGER, can_do, department, is_founder, pace_on};
 use crate::feed::{feed, msg};
-use crate::holidays::holidays_in;
+use crate::holidays::{Holidays, holidays_in};
 use crate::js::{Date, euros, exp, pow, round, text};
 use crate::json::Num;
 use crate::leavers::first_word;
@@ -227,11 +227,11 @@ pub fn add(t: &mut Team, target: ActivityTarget, share: f64) {
 }
 
 /// Calendar days until some working days have passed in a country.
-fn calendar_days(s: &GameState, workdays: f64, cc: &str) -> f64 {
+pub fn calendar_days(s: &GameState, workdays: f64, cc: &str) -> f64 {
     let Some(today) = Date::new(&s.start, *s.day) else {
         return workdays;
     };
-    let mut off: Option<(i64, HashSet<(i64, i64)>)> = None;
+    let mut off: Option<(i64, Holidays)> = None;
     let (mut days, mut worked) = (0i64, 0.0);
     while worked < workdays && (days as f64) < workdays * 3.0 + 30.0 {
         days += 1;
@@ -243,7 +243,10 @@ fn calendar_days(s: &GameState, workdays: f64, cc: &str) -> f64 {
         if off.as_ref().is_none_or(|(year, _)| *year != y) {
             off = Some((y, holidays_in(cc, y)));
         }
-        if off.as_ref().is_some_and(|(_, all)| !all.contains(&(m, d))) {
+        if off
+            .as_ref()
+            .is_some_and(|(_, all)| !all.contains_key(&(m, d)))
+        {
             worked += 1.0;
         }
     }

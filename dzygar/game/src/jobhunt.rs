@@ -1,4 +1,5 @@
 //! Looking for a job, reviews, promotions and layoffs in your day job (`src/engine/career.ts`).
+use serde::Serialize;
 use serde_json::json;
 
 use crate::actions::Reply;
@@ -12,7 +13,9 @@ use crate::json::Num;
 use crate::living::{band, market_pay};
 use crate::money::demand;
 use crate::payreview::pay_draw;
-use crate::state::{Client, CvJobRole, GameState, GameStateApplication, JobOffer, Opening, Person};
+use crate::state::{
+    Client, CvJobRole, Employment, GameState, GameStateApplication, JobOffer, Opening, Person,
+};
 use crate::tables::{City, tables};
 
 /// The skill each level asks for.
@@ -336,15 +339,39 @@ fn opening(s: &mut GameState, me: usize) -> Option<Opening> {
     })
 }
 
+/// What a client who knows your work adds to your skill: how happy they are, and up to three jobs together.
+pub fn known(s: &GameState, company: &str) -> f64 {
+    let client = s.clients.get(company).filter(|c| *c.gigs > 0.0);
+    client.map_or(0.0, |c| {
+        ((*c.sat - 50.0) / 3.0).max(0.0) + 3.0 * c.gigs.min(3.0)
+    })
+}
+/// The next step of the ladder in your job: its level, the skill it asks for and yours.
+#[derive(Serialize)]
+pub struct Step {
+    to: f64,
+    need: f64,
+    have: f64,
+    /// there is none
+    top: bool,
+}
+pub fn next_step(s: &GameState, e: &Employment) -> Option<Step> {
+    let (intern, level) = (e.intern == Some(true), e.lvl.map_or(1.0, |v| v.0));
+    let track = e.track.map_or(0.0, |t| t.0) as usize;
+    let to = if intern { 0.0 } else { level + 1.0 };
+    Some(Step {
+        to,
+        need: NEED[to.min(TOP) as usize],
+        have: skill(&s.people[s.founder()?], track),
+        top: !intern && level >= TOP,
+    })
+}
 /// The chance of getting a job: your skill against the level, your name, and the technologies you know.
-fn passes(s: &GameState, me: usize, o: &Opening) -> f64 {
+pub fn passes(s: &GameState, me: usize, o: &Opening) -> f64 {
     let p = &s.people[me];
     let have = o.track.map_or_else(|| best(p), |t| skill(p, *t as usize));
     let intern = o.intern == Some(true);
-    let known = s.clients.get(&o.company).filter(|c| *c.gigs > 0.0);
-    let known = known.map_or(0.0, |c| {
-        ((*c.sat - 50.0) / 3.0).max(0.0) + 3.0 * c.gigs.min(3.0)
-    });
+    let known = known(s, &o.company);
     let techs = o.techs.iter().flatten();
     let (n, sum) = techs.fold((0.0, 0.0), |(n, a), t| (n + 1.0, a + tech_level(p, t)));
     let stack = if n == 0.0 {

@@ -1,6 +1,6 @@
 //! Job offers: what a candidate says, on what terms they join, and their first day (`src/engine/hiring.ts`,
 //! `src/engine/clauses.ts`, `src/engine/employment.ts`).
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::applicants::applicant;
 use crate::careers::{LEVEL_BAR, title};
@@ -30,6 +30,8 @@ use crate::visits::{away, key};
 /// Four months, the same as src/engine/data/internLaw.ts (ES/FR legal caps are six months, so the default stands).
 const INTERNSHIP: f64 = 120.0;
 const FREELANCE: f64 = 182.0;
+/// How much likelier someone who wrote to you is to say yes.
+const KEEN: f64 = 0.15;
 /// A recruitment agency's fee, as a part of the yearly salary.
 const AGENCY: f64 = 0.15;
 
@@ -176,14 +178,15 @@ pub fn ask_for(s: &GameState, a: &Applicant, mode: &str, real: bool, place: &str
 fn named(a: &Applicant) -> Option<f64> {
     a.counter.map(|v| v.0).filter(|v| *v != 0.0)
 }
-fn accepts(s: &GameState, a: &Applicant, pay: f64, mode: &str, place: &str) -> f64 {
+/// The chance they say yes; `real` counts what you only learn in an interview too.
+fn accepts(s: &GameState, a: &Applicant, pay: f64, mode: &str, real: bool, place: &str) -> f64 {
     if named(a).is_some_and(|c| pay >= c) {
         return 1.0;
     }
     if pay >= ask_for(s, a, mode, a.iv || named(a).is_some(), place) {
         return 1.0;
     }
-    let (outside, other) = choice(s, a, mode, true, place);
+    let (outside, other) = choice(s, a, mode, real, place);
     if pay <= 0.0 {
         return 0.0;
     }
@@ -192,6 +195,74 @@ fn accepts(s: &GameState, a: &Applicant, pay: f64, mode: &str, place: &str) -> f
     }
     let feel = pay / (1.0 + noncompete_cost(s, place));
     1.0 / (1.0 + exp(-(14.0 * ln(feel / outside) + other)))
+}
+
+/// What a candidate says about working for you one way.
+#[derive(Serialize)]
+pub struct Answer {
+    /// the country they'd work for
+    cc: String,
+    /// what they'd surely sign for, and whether they said so
+    ask: f64,
+    said: bool,
+    /// the chance of a yes at the pay on offer
+    odds: f64,
+    /// the work permit they'd need first
+    permit: Option<FeedMessage>,
+}
+/// Someone who applied or wrote to you, by how they'd work and, if you have one in mind, a salary.
+pub fn answer(s: &GameState, id: &str, mode: &str, pay: Option<f64>) -> Option<Answer> {
+    let post = |j: &'_ &JobPost| j.apps.iter().any(|a| a.id == id);
+    let post = s.jobs.iter().find(post);
+    let wrote = s.inbound.iter().find(|a| a.id == id);
+    let at = |o: Option<&str>| match city(s, o) {
+        Some(c) => tables().city_country(c),
+        None => s.head_country(),
+    };
+    let (a, role, cc, here) = if let Some(j) = post {
+        let a = j.apps.iter().find(|a| a.id == id)?.clone();
+        let there = JobPost {
+            remote: mode.into(),
+            from: j.from.clone(),
+            office: j.office.clone(),
+            ..JobPost::default()
+        };
+        let cc = country(s, &there).to_owned();
+        (a, &j.role, cc, at(j.office.as_deref()))
+    } else {
+        let a = wrote?;
+        let own = usual_office(s, mode).filter(|_| mode != "remote");
+        let cc = at(own.map(|o| o.id.as_str()));
+        (as_applicant(a), &a.role, cc.to_owned(), cc)
+    };
+    let said = a.iv || named(&a).is_some();
+    let ask = named(&a).unwrap_or_else(|| ask_for(s, &a, mode, said, &cc));
+    let pay = pay.unwrap_or(ask);
+    let odds = accepts(s, &a, pay, mode, false, &cc);
+    let asks = Worker {
+        cc: &a.cc,
+        role,
+        salary: pay,
+        tenure: 0.0,
+    };
+    let free = mode == "remote" || wrote.is_some_and(|a| a.intern);
+    let way = if free {
+        None
+    } else {
+        permits::needed(s, &asks, here, false)
+    };
+    Some(Answer {
+        ask,
+        said,
+        // whoever writes to you wants the job
+        odds: if odds < 1.0 && post.is_none() {
+            (odds + KEEN).min(0.99)
+        } else {
+            odds
+        },
+        permit: way.map(|w| permits::line(&w, here)),
+        cc,
+    })
 }
 
 /// Contractors ask for the social security they pay themselves; freelancers for a bit more.
@@ -313,8 +384,8 @@ pub fn take_in(s: &mut GameState, id: &str, team: String, terms: Terms) -> Optio
             &[("v0", first()), ("v1", euros(c).into())],
         ));
     }
-    let odds = accepts(s, &who, pay, mode, &place);
-    if odds < 1.0 && !s.rng().chance((odds + 0.15).min(0.99)) {
+    let odds = accepts(s, &who, pay, mode, true, &place);
+    if odds < 1.0 && !s.rng().chance((odds + KEEN).min(0.99)) {
         let want = ask_for(s, &who, mode, a.iv || named(&who).is_some(), &place);
         if named(&who).is_none() && want > pay {
             for x in s.inbound.iter_mut().filter(|x| x.id == id) {
@@ -534,7 +605,7 @@ pub fn offer_as(s: &mut GameState, id: &str, who: &str, terms: Terms) -> Result<
             &[("v0", first()), ("v1", euros(c).into())],
         ));
     }
-    let odds = accepts(s, &a, pay, mode, &place);
+    let odds = accepts(s, &a, pay, mode, true, &place);
     if !s.rng().chance(odds) {
         let want = ask_for(s, &a, mode, a.iv || named(&a).is_some(), &place);
         let Some(now) = job(s, id) else { return Ok(()) };

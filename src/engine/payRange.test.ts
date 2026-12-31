@@ -2,7 +2,7 @@
 import { act, careerTick, newGame, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import type { GameState } from "./index";
-import { rangeTop } from "./career";
+import { myJob } from "./career";
 
 const working = (seed: number, salary: number) => {
   const s = newGame(seed);
@@ -35,9 +35,10 @@ describe("[#389] pay ranges when you change jobs", () => {
     const s = working(7, 1000);
     for (let i = 0; i < 200; i++) {
       s.jobOffer ??= { id: "j", client: "Otherco", ctype: "shop", salary: 2000, expires: 9999, sideShare: 0.2, lvl: 2, track: 0 };
-      const before = s.jobOffer.salary;
+      const before = s.jobOffer.salary,
+        top = myJob(s).job!.top; // the same level and city as the offer
       act(s, { t: "counterJob" });
-      if (s.jobOffer) expect(s.jobOffer.salary).toBeLessThanOrEqual(Math.max(before, rangeTop(s, s.jobOffer)));
+      if (s.jobOffer) expect(s.jobOffer.salary).toBeLessThanOrEqual(Math.max(before, top));
     }
   });
   it("five years of taking every better offer ends near the going rate, not at €248,850 a month", () => {
@@ -50,7 +51,7 @@ describe("[#389] pay ranges when you change jobs", () => {
       }
       const e = s.employment!;
       expect(e.salary).toBeGreaterThan(500);
-      expect(e.salary).toBeLessThan(rangeTop(s, e) * 1.5);
+      expect(e.salary).toBeLessThan(myJob(s).job!.top * 1.5);
     }
   });
 });

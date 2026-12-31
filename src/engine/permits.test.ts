@@ -1,11 +1,13 @@
 // [#18] Work permits: EU free movement by real dates, transitional periods, future accessions, and the hire/move flows.
-import { act, briefTick, genApp, makePerson, newGame, registerNow, tick } from "../testPlay";
+import { act, briefTick, genApp, makePerson, newGame, registerNow, reply, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { serialize, deserialize, type GameState } from "./index";
-import { accession, freeToWork, hireNeed, inEea, moveNeed, permitLine, permitNeed, blueMin } from "./permits";
-import { CANDIDATES } from "./data/permits";
+import { accession, freeToWork, inEea, permitRoutes, type PermitRoute } from "./permits";
+import { moveOffer } from "./relocation";
+import { CANDIDATES, routesOf } from "./data/permits";
 import { DOCS } from "./docs";
 import { setLang, tr } from "../i18n/core";
+import { say } from "../i18n/messages";
 
 function company(s: GameState, cash = 900000) {
   s.savings += 2000;
@@ -66,16 +68,26 @@ describe("[#18] who may work where", () => {
     expect(freeToWork(s, "ME", "DE", acc + 70000)).toBe(true);
   });
   it("picks the best route open that year and tests salary and job", () => {
-    const dev = (salary: number) => ({ cc: "IN", role: "backend", salary });
-    expect(permitNeed(s, dev(3000), "ES", false, 20050101)!.route.id).toBe("national");
-    expect(permitNeed(s, dev(3500), "ES", false, 20140101)!.route.id).toBe("hqp"); // Ley 14/2013, above the Blue Card line
-    expect(permitNeed(s, dev(1500), "ES", false, 20140101)!.route.id).toBe("national");
-    expect(permitNeed(s, dev(2500), "DE", false, 20010101)!.route.id).toBe("greencard");
-    expect(permitNeed(s, { cc: "IN", role: "sales", salary: 2500 }, "DE", false, 20010101)!.route.id).toBe("national");
-    expect(permitNeed(s, dev(6000), "US", false, 20230501)!.route.id).toBe("h1b");
-    expect(permitNeed(s, dev(6000), "US", false, 20230501)!.refuse).toBeCloseTo(0.71, 2); // 2024 lottery
-    expect(blueMin(s, "DE", 2015)).toBe(48400);
-    expect(blueMin(s, "ES", 2015)).toBeLessThan(48400); // scaled by pay level
+    const best = (dest: string, y: number, salary: number, role = "backend") => {
+      const cost = (r: PermitRoute) => r.refuse * 365 + r.days;
+      const [r] = permitRoutes(s, { cc: "IN", role, salary }, dest, y).sort((a, b) => cost(a) - cost(b));
+      return { ...r, id: routesOf(dest, inEea(s, dest)).find((x) => x.name === r.name)?.id };
+    };
+    expect(best("ES", 2005, 3000).id).toBe("national");
+    expect(best("ES", 2014, 3500).id).toBe("hqp"); // Ley 14/2013, above the Blue Card line
+    expect(best("ES", 2014, 1500).id).toBe("national");
+    expect(best("DE", 2001, 2500).id).toBe("greencard");
+    expect(best("DE", 2001, 2500, "sales").id).toBe("national");
+    expect(best("US", 2023, 6000).id).toBe("h1b");
+    expect(best("US", 2023, 6000).refuse).toBeCloseTo(0.71, 2); // 2024 lottery
+    // the Blue Card asks for €48,400 a year in Germany in 2015, and less where pay is lower
+    const blue = (dest: string, year: number) => {
+      const all = permitRoutes(s, { cc: "IN", role: "sales", salary: year / 12 }, dest, 2015);
+      return all.some((r) => r.name === "EU Blue Card");
+    };
+    expect(blue("DE", 48_500)).toBe(true);
+    expect(blue("DE", 48_300)).toBe(false);
+    expect(blue("ES", 48_300)).toBe(true);
   });
   it("has an Engine entry with its references", () => {
     const d = DOCS.find((x) => x.id === "permits")!;
@@ -95,8 +107,8 @@ describe("[#18] hires and moves wait for their permit", () => {
     a.cc = "IN";
     a.name = "Ravi Kumar";
     j.apps.push(a);
-    expect(hireNeed(s, a, "backend", 4000, "onsite", "ES")).not.toBeNull();
-    expect(hireNeed(s, a, "backend", 4000, "remote", "ES")).toBeNull();
+    expect(reply(s, a, "onsite", 4000).permit).not.toBeNull();
+    expect(reply(s, a, "remote", 4000).permit).toBeNull();
     const n = s.people.length,
       cash = s.cash;
     let msg = "";
@@ -199,13 +211,13 @@ describe("[#18] hires and moves wait for their permit", () => {
     s.people.push(p);
     s.teams[0].members.push(p.id);
     p.office = s.offices[0].id;
-    expect(moveNeed(s, p, "ES")).toBeNull(); // already works in Spain
-    const need = moveNeed(s, p, "DE");
-    expect(need).not.toBeNull();
-    expect(need!.route.id).toBe("ict"); // their own employee for over a year: an intra-corporate transfer
     s.entities = [...(s.entities ?? []), { cc: "DE", kind: "sub", opened: s.day - 100, ready: s.day - 1 }];
     const o = { ...s.offices[0], id: "oBer", city: "ber", name: "Berlin loft", sublet: undefined };
     s.offices.push(o);
+    s.offices.push({ ...s.offices[0], id: "oMad", city: "mad", name: "Madrid" });
+    expect(moveOffer(s, p.id, "oMad").permit).toBeNull(); // already works in Spain
+    // their own employee for over a year: an intra-corporate transfer
+    expect(JSON.stringify(moveOffer(s, p.id, o.id, 4000).permit)).toContain(routesOf("DE", true).find((r) => r.id === "ict")!.name);
     let msg = "";
     for (let i = 0; i < 30 && !s.permits?.length; i++) {
       p.relocAsk = undefined;
@@ -327,12 +339,16 @@ describe("[#18] hires and moves wait for their permit", () => {
     }).not.toThrow();
   });
   it("route names and the permit line are translated", () => {
-    const s = newGame(36),
-      o = permitNeed(s, { cc: "IN", role: "backend", salary: 3000 }, "ES", false, 20050101)!;
+    const s = newGame(36, "bcn", undefined, 2005);
+    company(s);
+    act(s, { t: "postJob", role: "backend", lvl: 1, sal: 3000, remote: "onsite", lang: "", chan: "board", team: "t0" });
+    const a = genApp(s, s.jobs[0]);
+    a.cc = "IN";
+    const line = reply(s, a, "onsite", 3000).permit!;
     setLang("es");
     try {
       expect(tr("EU Blue Card")).toBe("Tarjeta azul UE");
-      expect(permitLine(o, "España")).toMatch(/^Necesita permiso de trabajo en España: Autorización de residencia/);
+      expect(say(line)).toMatch(/^Necesita permiso de trabajo en España: Autorización de residencia/);
     } finally {
       setLang("en");
     }

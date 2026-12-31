@@ -1,7 +1,7 @@
 // [#78] The Countries page: everything the game knows about a country, for a given year, gathered from the systems that
 // use it (taxes, companies, employment, permits, offices, pay). Pure data; amounts in euros, with the local currency
 // alongside for display (data/currency.ts). No new formulas: each figure comes from the function the game itself uses.
-import type { GameState, Person } from "./types";
+import type { GameState } from "./types";
 import { fmt$, year } from "./core";
 import { COUNTRIES, countryOf, citRate, ssRate } from "./data/countries";
 import { citiesIn } from "./data/offices";
@@ -12,9 +12,9 @@ import { regFee } from "./incorporation";
 import { regInfo, type Form } from "./registry";
 import { entityMonthly, probation } from "./employment";
 import { severance } from "./labour";
-import { vacAllow } from "./vacation";
 import { ncLaw } from "./data/clauses";
-import { inEea, routesFor } from "./permits";
+import { inEea, permitRoutes } from "./permits";
+import { ask } from "./ask";
 import { BAND } from "./data/people";
 import { deskRent, priceM2, rentM2 } from "./offices";
 
@@ -70,19 +70,12 @@ export interface CountryRow {
   eu: boolean;
 }
 const firm = (s: GameState) => s.people.length;
-/** a stand-in employee for "what the law says": works in cc, through the local entity */
-const probe = (s: GameState, cc: string, salary: number, yrs: number) =>
-  ({
-    id: "probe",
-    name: "",
-    cc,
-    eng: "eor",
-    mode: "remote",
-    role: "backend",
-    salary,
-    hired: s.day - Math.round(yrs * 365),
-    founder: false,
-  }) as unknown as Person;
+/** [M84] Paid holiday by law after some years in a job, in working days on a 5-day week (calendar-day laws × 5/7).
+ * ES Estatuto art. 38 (30 cal.) · PT Código do Trabalho art. 238 · FR Code du travail L3141-3 (5 weeks) · DE BUrlG §3 (24 Werktage)
+ * · GB Working Time Regs 1998 (3 weeks, 4 from 1999; bank holidays on top) · IT D.Lgs 66/2003 · PL Kodeks pracy art. 154 (20; 26 after 10 years)
+ * · EE Töölepingu seadus (28 cal.) · UA Law on Leave 1996 (24 cal.) · RO Codul muncii · IN Shops & Establishments Acts (~15)
+ * · MX LFT art. 76 (6 days, 12 from 2023) · AR LCT art. 150 (14 cal.) · BR CLT art. 130 (30 cal.) · NG Labour Act s.18 (6). */
+const vacLaw = (s: GameState, cc: string, years: number) => ask<number>(s, { q: "holidayLaw", cc, years });
 
 /** one line per country for the overview and comparisons */
 export function countryRows(s: GameState, y = year(s)): CountryRow[] {
@@ -102,7 +95,7 @@ export function countryRows(s: GameState, y = year(s)): CountryRow[] {
       net: Math.round(personalTax(c.cc, y, dev * 12).net / 12),
       setup: at(c.setup, y),
       rent: cities.length ? Math.round(Math.min(...cities.map((x) => x.rent))) : 0,
-      vac: vacAllow(s, probe(s, c.cc, dev, 3)),
+      vac: vacLaw(s, c.cc, 3),
       eu: inEea(s, c.cc, y * 10000 + 701),
     };
   });
@@ -151,7 +144,7 @@ export function countryFacts(s: GameState, cc: string, y = year(s)) {
     },
     employment: {
       probation: probation(cc),
-      vac: vacAllow(s, probe(s, cc, dev, 3)),
+      vac: vacLaw(s, cc, 3),
       /** letting a regular developer go after 1, 3 and 10 years */
       sev: [1, 3, 10].map((yrs) => {
         const v = severance(s, cc, dev, yrs);
@@ -163,15 +156,7 @@ export function countryFacts(s: GameState, cc: string, y = year(s)) {
     permits: {
       eu: inEea(s, cc, d),
       /** routes for a senior developer from outside the EU (India) */
-      routes:
-        cc === "IN"
-          ? []
-          : routesFor(s, { cc: "IN", role: "backend", salary: Math.round((dev * BAND[2]) / BAND[1]) }, cc, false, d).map((r) => ({
-              name: r.route.name,
-              days: r.days,
-              fee: r.fee,
-              refuse: r.refuse,
-            })),
+      routes: cc === "IN" ? [] : permitRoutes(s, { cc: "IN", role: "backend", salary: Math.round((dev * BAND[2]) / BAND[1]) }, cc, y),
     },
     prices: cities
       .map((x) => ({

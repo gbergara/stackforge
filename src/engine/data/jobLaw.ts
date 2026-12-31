@@ -4,42 +4,38 @@ import { tr } from "../../i18n/core";
 // law leaves it to collective agreements, the usual figure in them. Payments: the number of monthly pays a year by law or
 // near-universal agreement (Spain's two "pagas extra", Italy's "tredicesima", Brazil's "13º salário"…).
 
-/** notice you give when you resign, in days, after `yrs` years in the job */
-type Notice = (yrs: number) => number;
-const NOTICE: Record<string, { n: Notice; law: string }> = {
-  ES: { n: () => 15, law: "Estatuto de los Trabajadores art. 49.1.d (15 days in most collective agreements)" },
-  DE: { n: () => 28, law: "BGB §622(1): four weeks" },
-  FR: { n: () => 30, law: "Code du travail L1237-1: set by the collective agreement, usually one month" },
-  IT: { n: () => 30, law: "Codice civile art. 2118: set by the CCNL, usually about a month" },
-  PT: { n: (y) => (y < 2 ? 30 : 60), law: "Código do Trabalho art. 400: 30 days, 60 after two years" },
-  GB: { n: () => 7, law: "Employment Rights Act 1996 s.86(2): one week" },
-  IE: { n: () => 7, law: "Minimum Notice and Terms of Employment Act 1973: one week" },
-  NL: { n: () => 30, law: "Burgerlijk Wetboek 7:672: one month" },
-  BE: { n: (y) => (y < 0.25 ? 7 : y < 2 ? 14 : 28), law: "Loi sur les contrats de travail (2014 single status): one to four weeks" },
-  AT: { n: () => 30, law: "Angestelltengesetz §20(4): one month" },
-  CH: { n: (y) => (y < 1 ? 30 : 60), law: "Code des obligations art. 335c: one month, then two" },
-  PL: { n: (y) => (y < 0.5 ? 14 : y < 3 ? 30 : 90), law: "Kodeks pracy art. 36: two weeks, one month, three months after three years" },
-  RO: { n: () => 28, law: "Codul muncii art. 81: 20 working days" },
-  EE: { n: () => 30, law: "Töölepingu seadus §85: 30 calendar days" },
-  SE: { n: () => 30, law: "Lagen om anställningsskydd §11: one month" },
-  DK: { n: () => 30, law: "Funktionærloven §2(3): one month" },
-  FI: { n: (y) => (y < 5 ? 14 : 30), law: "Työsopimuslaki 6:4: 14 days, one month after five years" },
-  NO: { n: () => 30, law: "Arbeidsmiljøloven §15-3: one month" },
-  CZ: { n: () => 60, law: "Zákoník práce §51: two months" },
-  HU: { n: () => 30, law: "Munka Törvénykönyve §69: 30 days" },
-  GR: { n: () => 30, law: "Law 4808/2021 and before: usually one month" },
-  US: { n: () => 0, law: "At-will employment: no notice by law (two weeks is the custom)" },
-  CA: { n: () => 14, law: "Provincial employment standards: two weeks is the usual expectation" },
-  UA: { n: () => 14, law: "Labour Code art. 38: two weeks" },
-  BR: { n: () => 30, law: "CLT art. 487: 30 days" },
-  MX: { n: () => 0, law: "Ley Federal del Trabajo: no notice required to resign" },
-  AR: { n: () => 15, law: "Ley de Contrato de Trabajo art. 231: 15 days" },
-  IN: { n: () => 30, law: "Set by the contract: usually 30 to 90 days" },
+/** the law behind the notice you give when you resign; the days are in dzygar/game/src/dayjob.rs */
+const NOTICE: Record<string, string> = {
+  ES: "Estatuto de los Trabajadores art. 49.1.d (15 days in most collective agreements)",
+  DE: "BGB §622(1): four weeks",
+  FR: "Code du travail L1237-1: set by the collective agreement, usually one month",
+  IT: "Codice civile art. 2118: set by the CCNL, usually about a month",
+  PT: "Código do Trabalho art. 400: 30 days, 60 after two years",
+  GB: "Employment Rights Act 1996 s.86(2): one week",
+  IE: "Minimum Notice and Terms of Employment Act 1973: one week",
+  NL: "Burgerlijk Wetboek 7:672: one month",
+  BE: "Loi sur les contrats de travail (2014 single status): one to four weeks",
+  AT: "Angestelltengesetz §20(4): one month",
+  CH: "Code des obligations art. 335c: one month, then two",
+  PL: "Kodeks pracy art. 36: two weeks, one month, three months after three years",
+  RO: "Codul muncii art. 81: 20 working days",
+  EE: "Töölepingu seadus §85: 30 calendar days",
+  SE: "Lagen om anställningsskydd §11: one month",
+  DK: "Funktionærloven §2(3): one month",
+  FI: "Työsopimuslaki 6:4: 14 days, one month after five years",
+  NO: "Arbeidsmiljøloven §15-3: one month",
+  CZ: "Zákoník práce §51: two months",
+  HU: "Munka Törvénykönyve §69: 30 days",
+  GR: "Law 4808/2021 and before: usually one month",
+  US: "At-will employment: no notice by law (two weeks is the custom)",
+  CA: "Provincial employment standards: two weeks is the usual expectation",
+  UA: "Labour Code art. 38: two weeks",
+  BR: "CLT art. 487: 30 days",
+  MX: "Ley Federal del Trabajo: no notice required to resign",
+  AR: "Ley de Contrato de Trabajo art. 231: 15 days",
+  IN: "Set by the contract: usually 30 to 90 days",
 };
-export function resignNotice(cc: string, yrs: number) {
-  const r = NOTICE[cc];
-  return r ? { days: r.n(yrs), law: r.law } : { days: 30, law: "Usual local practice: about a month" };
-}
+export const noticeLaw = (cc: string) => NOTICE[cc] ?? "Usual local practice: about a month";
 /** monthly payments a year: 14 where two extra pays are the law or near-universal, 13 with a 13th month */
 const PAYS: Record<string, number> = { ES: 14, PT: 14, AT: 14, GR: 14, IT: 13, BR: 13, PH: 13, BE: 13, NL: 12, MX: 12 };
 export const paysAYear = (cc: string) => PAYS[cc] ?? 12;

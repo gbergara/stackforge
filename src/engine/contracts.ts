@@ -1,4 +1,3 @@
-import { vacAllow } from "./vacation";
 import { sv } from "./data/skills";
 import { tr } from "../i18n/core";
 import { priceLevel } from "./data/offices";
@@ -13,7 +12,7 @@ import { adbudg, clamp } from "./models";
 import { fnv } from "./rng";
 import { demand } from "./macro";
 import { TOP_MGR, roleOf } from "./data/people";
-import { SCHED_DAYS } from "./people";
+import { SCHED_DAYS, staffRow } from "./people";
 import { TECH_K, techLevel } from "./work";
 import { taskFit, canDo, paceOn, rate, switchKeep, projectsOf, nextJobShare } from "./work";
 
@@ -195,7 +194,7 @@ export function offerEta(s: GameState, o: Offer, teamId: string, share: number) 
 /** [#164] Share of working days someone is at work: an employee is away for their yearly paid leave (vacAllow, the
  *  country's statutory minimum or your policy) out of ~252 working days; public holidays are already left out of the
  *  deadline's working days, and the founder takes holidays only when booked. */
-export const availability = (s: GameState, p: Person) => (p.founder ? 1 : Math.max(0.75, 1 - vacAllow(s, p) / 252));
+export const availability = (s: GameState, p: Person) => (p.founder ? 1 : Math.max(0.75, 1 - staffRow(s, p.id).vacAllow / 252));
 export const salesLead = (s: GameState): Person | undefined => {
   let best: Person | undefined,
     most = Number.NEGATIVE_INFINITY;

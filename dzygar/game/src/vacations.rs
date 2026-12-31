@@ -14,6 +14,8 @@ use crate::tables::tables;
 
 /// A day job's holidays a year, and everyone's where the law isn't known.
 const DAYS: f64 = 22.0;
+/// [#407] The most working days you can take off at once: two weeks.
+pub const DAYS_OFF: f64 = 10.0;
 /// About three requests a year.
 const REQUESTS: f64 = 3.2 / 250.0;
 /// How much more or less people ask each month.
@@ -28,10 +30,11 @@ pub fn first_name(p: &Person) -> String {
         first_word(&p.name)
     }
 }
-/// Paid holidays a year by law, in working days.
+/// Paid holidays a year by law where someone works, in working days.
 pub fn allowance(s: &GameState, p: &Person) -> f64 {
-    let (cc, y) = (work_country(s, p), s.year());
-    let years = (*s.day - *p.hired) / 365.0;
+    by_law(work_country(s, p), s.year(), (*s.day - *p.hired) / 365.0)
+}
+pub fn by_law(cc: &str, y: f64, years: f64) -> f64 {
     match cc {
         "ES" | "PT" | "BR" => 22.0,
         "FR" => 25.0,
@@ -63,10 +66,22 @@ pub fn left(s: &GameState, p: &Person) -> f64 {
 pub fn calendar(work: f64) -> f64 {
     ((work * 7.0) / 5.0).ceil()
 }
-/// The day job's holidays, this year and still left, as of `day`.
+/// The day job's holidays still left this year, as of `day`.
 pub fn job_holidays(s: &GameState, day: f64) -> f64 {
+    job_days(s, day).1
+}
+/// The most working days you can take off at once now.
+pub fn days_off(s: &GameState) -> f64 {
+    let max = DAYS_OFF;
+    match s.employment {
+        Some(_) => max.min(job_holidays(s, *s.day).floor()),
+        None => max,
+    }
+}
+/// The day job's holidays, this year and still left.
+pub fn job_days(s: &GameState, day: f64) -> (f64, f64) {
     let (Some(e), Some(me)) = (&s.employment, s.founder()) else {
-        return 0.0;
+        return (0.0, 0.0);
     };
     let p = &s.people[me];
     let date = crate::js::Date::new(&s.start, day);
@@ -75,7 +90,8 @@ pub fn job_holidays(s: &GameState, day: f64) -> f64 {
     });
     let days = new_year + 365.0 - e.since.max(new_year);
     let total = crate::js::round((DAYS * days) / 365.0);
-    (total - zero(p.vac_used) - p.vac.as_ref().map_or(0.0, |v| *v.days)).max(0.0)
+    let left = total - zero(p.vac_used) - p.vac.as_ref().map_or(0.0, |v| *v.days);
+    (total, left.max(0.0))
 }
 
 pub fn close(s: &mut GameState, id: &str) {

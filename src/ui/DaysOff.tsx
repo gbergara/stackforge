@@ -1,14 +1,14 @@
 // [#407] Your own days off: choose how many working days (1 to min(10, days left)) and book them all at once.
 import { useEffect, useId, useState } from "react";
 import { shortDate, type GameState } from "../engine";
-import { daysOffMax } from "../engine/vacation";
+import { myJob } from "../engine/career";
 import { tr } from "../i18n";
 import { Pill } from "./kit";
 import { dispatch } from "./store";
 
 export function DaysOff({ s }: { s: GameState }) {
   const me = s.people.find((p) => p.founder),
-    max = daysOffMax(s),
+    max = myJob(s).daysOff,
     [draft, setDraft] = useState(() => String(Math.min(5, Math.max(1, max))));
   const id = useId(),
     hintId = `${id}-hint`,

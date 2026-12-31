@@ -9,7 +9,6 @@ import { SortableTable } from "../SortableTable";
 import { tr, perLang, tx } from "../../i18n";
 import { leaderPlace } from "../../engine/placement";
 import { engOptions, ENG_L, type Eng } from "../../engine/employment";
-import { hireNeed, permitLine } from "../../engine/permits";
 const offCcOf = (s: GameState, office?: string) => {
   const of = s.offices.find((o) => o.id === office) ?? s.offices.find((o) => o.id === s.hq);
   return of ? cityById(of.city).cc : undefined;
@@ -57,25 +56,13 @@ import {
 import { CHANNELS, CNAME, LV, MG, NAMES, TOP_MGR, flag, roleOf, topRole } from "../../engine/data/people";
 import { CITIES, cityById, homeCc } from "../../engine/data/offices";
 import { ToolOptions } from "../ToolOptions";
-import {
-  acceptP,
-  askFor,
-  hireBlock,
-  jobMarket,
-  knowsAsk,
-  ROLE_OPTIONS,
-  jobCountry,
-  inboundCountry,
-  hiringManager,
-  hireBar,
-  workCc,
-} from "../../engine/hiring";
+import { ROLE_OPTIONS } from "../../engine/hiring";
+import { candidate, hiring, terms } from "../../engine/jobMarket";
 import { mgrTitle, paces, personCard, postTitle, workPlace, nextRound, promoRounds, staffRow } from "../../engine/people";
 import { backOfficeLead } from "../../engine/leadership";
 import { person } from "../../engine/core";
 import { teamAsks, teamForRole, teamNeeds, teamPage, teamState } from "../../engine/teamPage";
 import { teamFreeIn } from "../../engine/contracts";
-import { vacLeft, vacAllow } from "../../engine/vacation";
 import { applicantSkills, leadShare } from "../../engine/people";
 import { adSkills, SKILL_DEF } from "../../engine/data/skills";
 import { core, SCHED_DAYS, statusText, titleOf, SUSTAIN, nextTitle, LEAD_MIN } from "../../engine/people";
@@ -126,7 +113,7 @@ function Record({ s, p }: { s: GameState; p: GameState["people"][number] }) {
         <span>
           <span className="mute">{tr("Holiday left")}</span>{" "}
           <b className="num">
-            {vacLeft(p, s)}/{vacAllow(s, p)}
+            {staffRow(s, p.id).vacLeft}/{staffRow(s, p.id).vacAllow}
           </b>
           {p.vac ? <span className="dim"> {tr("· booked {{days}}d", { days: p.vac.days })}</span> : null}
         </span>
@@ -320,7 +307,7 @@ function People({ s }: { s: GameState }) {
                           {tr("Make Team Lead")}
                         </button>
                       )}
-                      <RaiseButton id={p.id} pct={10} salary={p.salary} label={tr("Raise 10%")} title={tr("+10% salary")} />
+                      <RaiseButton s={s} id={p.id} pct={10} label={tr("Raise 10%")} title={tr("+10% salary")} />
                       <button
                         className={"btn sm" + (armed === p.id ? " primary" : " ghost")}
                         onClick={() => {
@@ -362,13 +349,9 @@ function OfferBox({
   base,
   label,
   onOffer,
-  where,
   negotiate,
   offCc,
-  role,
-  office,
   onModeChange,
-  acceptBonus = 0,
 }: {
   s: GameState;
   a: Applicant & { intern?: boolean };
@@ -376,13 +359,9 @@ function OfferBox({
   base: number;
   label: string;
   onOffer: (sal: number, mode: JobPost["remote"], eng?: Eng, provider?: string) => void;
-  where?: string;
   negotiate?: boolean;
   offCc?: string;
-  role?: RoleId;
-  office?: string;
   onModeChange?: (mode: JobPost["remote"]) => void;
-  acceptBonus?: number;
 }) {
   const [sal, setSal] = useState(a.counter ?? base),
     [remote, setRemote] = useState<JobPost["remote"]>(post),
@@ -393,11 +372,9 @@ function OfferBox({
   const opts = offCc !== undefined || negotiate ? engOptions(s, a.cc, remote, sal, offCc) : [];
   const eng = (eng0 && opts.find((o) => o.eng === eng0)?.ok ? eng0 : opts.find((o) => o.ok)?.eng) as Eng | undefined,
     opt = opts.find((o) => o.eng === eng);
-  const p = Math.min(1, acceptP(s, a, sal, remote, false, where) + acceptBonus);
-  const c = p > 0.7 ? "var(--good)" : p > 0.4 ? "var(--warn)" : "var(--bad)";
   // [#18] coming to live here from a country without free movement: a work permit first
-  const dest = workCc(s, office),
-    need = role ? hireNeed(s, a, role, sal, remote, dest) : null;
+  const { odds: p, permit: need } = candidate(s, a.id, remote, sal);
+  const c = p > 0.7 ? "var(--good)" : p > 0.4 ? "var(--warn)" : "var(--bad)";
   return (
     <div className="offerbox">
       <div className="offerbox-primary">
@@ -472,7 +449,7 @@ function OfferBox({
       )}
       {need && (
         <span className="tiny warn">
-          {permitLine(need, countryLabel(dest))} {tr("If they say yes, they join when it's granted.")}
+          {say(need)} {tr("If they say yes, they join when it's granted.")}
         </span>
       )}
     </div>
@@ -982,7 +959,7 @@ function mgrPositions(s: GameState): { v: string; l: string; taken?: string }[] 
 function BriefLine({ s, j }: { s: GameState; j: JobPost }) {
   const { people: hr, recruiting } = backOffice(s),
     [edit, setEdit] = useState(false),
-    [minSk, setMinSk] = useState(j.brief?.minSk ?? hireBar(j.role, j.lvl, !!j.mgr)),
+    [minSk, setMinSk] = useState(j.brief?.minSk ?? terms(s, j).bar),
     [maxSal, setMaxSal] = useState(j.brief?.maxSal ?? Math.round((j.sal * 1.1) / 50) * 50),
     [modes, setModes] = useState<JobPost["remote"][]>(j.brief?.modes ?? [j.remote]),
     [office, setOffice] = useState(j.office ?? s.hq ?? "");
@@ -993,7 +970,7 @@ function BriefLine({ s, j }: { s: GameState; j: JobPost }) {
     };
   const bym = j.brief?.by ? s.people.find((p) => p.id === j.brief!.by) : undefined;
   if (!hr.cap && !bym)
-    return s.delegate.hiring && !hiringManager(s, j) ? (
+    return s.delegate.hiring && !hiring(s).deciders[j.id] ? (
       <div className="small warn" style={{ marginTop: 4 }}>
         {tr("No team lead: you choose who to hire.")}
       </div>
@@ -1112,8 +1089,7 @@ function JobApplicants({ s, j }: { s: GameState; j: JobPost }) {
     <div className="stack" style={{ gap: 12 }}>
       {j.apps.map((a) => {
         const mode = modes[a.id] ?? j.remote,
-          where = jobCountry(s, { ...j, remote: mode }),
-          ask = a.counter ?? askFor(s, a, mode, knowsAsk(a), where);
+          { ask, said } = candidate(s, a.id, mode);
         return (
           <div key={a.id} className="candidate">
             <div className="candidate-head">
@@ -1164,7 +1140,7 @@ function JobApplicants({ s, j }: { s: GameState; j: JobPost }) {
                       <>
                         {tr("would sign for")} <b>{fmt$(ask)}</b>
                       </>
-                    ) : knowsAsk(a) ? (
+                    ) : said ? (
                       <>
                         {tr("asks")} <b>{fmt$(ask)}</b>
                       </>
@@ -1191,13 +1167,10 @@ function JobApplicants({ s, j }: { s: GameState; j: JobPost }) {
               s={s}
               a={a}
               remote={mode}
-              where={where}
               base={ask}
               label={tr("Make offer")}
               negotiate
               offCc={offCcOf(s, j.office)}
-              role={j.role}
-              office={j.office}
               onModeChange={(m) => setModes((x) => ({ ...x, [a.id]: m }))}
               onOffer={(sal, mode, eng, provider) => dispatch({ t: "hire", job: j.id, app: a.id, salary: sal, mode, eng, provider })}
             />
@@ -1401,7 +1374,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
       mgr: pre?.mgr ?? false,
       role,
       lvl,
-      sal: jobMarket(s, { lvl, remote, role, office: office || undefined }),
+      sal: terms(s, { lvl, remote, role, office: office || undefined }).pay,
       remote,
       lang: pre?.lang ?? "",
       chan: backOffice(s).people.cap ? "inhouse" : "board",
@@ -1417,7 +1390,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
     const cur = s.offices.find((o) => o.id === f.office);
     const ok = officesWithRoom(s, f.remote);
     if ((!cur || roomIn(s, cur) < deskNeed(f.remote) - 1e-9) && ok.length && ok[0].id !== f.office)
-      setF((x) => ({ ...x, office: ok[0].id, sal: jobMarket(s, { ...x, office: ok[0].id }) }));
+      setF((x) => ({ ...x, office: ok[0].id, sal: terms(s, { ...x, office: ok[0].id }).pay }));
   }, [f.remote, f.office]);
   const [count, setCount] = useState(1);
   const { people: hr, recruiting } = backOffice(s),
@@ -1425,10 +1398,10 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
     [minSk, setMinSk] = useState(pre?.minSk ?? 0),
     [maxSal, setMaxSal] = useState(0),
     [also, setAlso] = useState<JobPost["remote"][]>([]);
-  const bar = minSk || hireBar(f.role, f.mgr ? Math.max(2, f.lvl - 1) : f.lvl, !!f.mgr),
+  const bar = minSk || terms(s, { ...f, lvl: f.mgr ? Math.max(2, f.lvl - 1) : f.lvl }).bar,
     cap = maxSal || Math.round((f.sal * 1.1) / 50) * 50;
-  const mk = jobMarket(s, { lvl: f.lvl, remote: "onsite", role: f.role, office: f.office || undefined }),
-    mkFrom = jobMarket(s, f),
+  const mk = terms(s, { lvl: f.lvl, remote: "onsite", role: f.role, office: f.office || undefined }).pay,
+    mkFrom = terms(s, f).pay,
     d = Math.round((f.sal / mkFrom - 1) * 100),
     ch = CHANNELS.find((c) => c[0] === f.chan)!;
   return (
@@ -1464,7 +1437,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
                 role = r as RoleId,
                 mgr = !!l,
                 lvl = mgr ? +l : f.mgr ? 1 : f.lvl;
-              setF({ ...f, role, mgr, lvl, lang: role === f.role ? f.lang : "", sal: jobMarket(s, { ...f, role, lvl }) });
+              setF({ ...f, role, mgr, lvl, lang: role === f.role ? f.lang : "", sal: terms(s, { ...f, role, lvl }).pay });
             }}
           >
             {JOB_GROUPS.map(([g, ds]) => {
@@ -1504,7 +1477,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
               value={f.lvl}
               onChange={(e) => {
                 const l = +e.target.value;
-                setF({ ...f, lvl: l, sal: jobMarket(s, { ...f, lvl: l }) });
+                setF({ ...f, lvl: l, sal: terms(s, { ...f, lvl: l }).pay });
               }}
             >
               {LV.map((l, i) => (
@@ -1546,14 +1519,14 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
             <label htmlFor="jf">{tr("Hire from")}</label>
             <PlaceSearch
               allowed={Object.keys(NAMES).filter((c) => c !== homeCc(s))}
-              pick={(cc) => setF({ ...f, from: cc, sal: jobMarket(s, { ...f, from: cc }) })}
+              pick={(cc) => setF({ ...f, from: cc, sal: terms(s, { ...f, from: cc }).pay })}
             />
             <select
               id="jf"
               value={f.from}
               onChange={(e) => {
                 const cc = e.target.value;
-                setF({ ...f, from: cc, sal: jobMarket(s, { ...f, from: cc }) });
+                setF({ ...f, from: cc, sal: terms(s, { ...f, from: cc }).pay });
               }}
             >
               <option value="">{tr("Anywhere")}</option>
@@ -1576,7 +1549,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
               value={f.office}
               onChange={(e) => {
                 const office = e.target.value;
-                setF({ ...f, office, sal: jobMarket(s, { ...f, office }) });
+                setF({ ...f, office, sal: terms(s, { ...f, office }).pay });
               }}
             >
               {s.offices
@@ -2003,7 +1976,7 @@ function RecruitingCapacity({ s, onHire }: { s: GameState; onHire: () => void })
 }
 
 function Hiring({ s }: { s: GameState }) {
-  const why = hireBlock(s, "remote"); // no desk free? you can still offer remote
+  const why = say(hiring(s).remote); // no desk free? you can still offer remote
   const [form, setForm] = useState(() => !!sessionStorage.getItem("sf.jobpos"));
   const [team, setTeam] = useState("");
   // [M120] the inbox of applications folds away (remembered between visits)
@@ -2063,8 +2036,7 @@ function Hiring({ s }: { s: GameState }) {
           <div className="stack">
             {s.inbound.map((a) => {
               const mode = inModes[a.id] ?? "onsite",
-                where = inboundCountry(s, mode),
-                ask = a.counter ?? askFor(s, a, mode, knowsAsk(a), where);
+                { cc: where, ask, said } = candidate(s, a.id, mode);
               return (
                 <div key={a.id} className="candidate">
                   <div className="candidate-head">
@@ -2100,7 +2072,7 @@ function Hiring({ s }: { s: GameState }) {
                               {tr("would sign for")} <b>{fmt$(ask)}</b>
                               {tr("/mo")}
                             </>
-                          ) : knowsAsk(a) ? (
+                          ) : said ? (
                             <>
                               {tr("asks")} <b>{fmt$(ask)}</b>
                               {tr("/mo")}
@@ -2154,14 +2126,10 @@ function Hiring({ s }: { s: GameState }) {
                       s={s}
                       a={a}
                       remote={mode}
-                      where={where}
                       base={ask}
                       label={a.intern ? tr("Offer internship") : tr("Make offer")}
                       negotiate
                       offCc={offCcOf(s, defaultHireOffice(s, mode))}
-                      role={a.role}
-                      office={mode === "remote" ? undefined : defaultHireOffice(s, mode)}
-                      acceptBonus={0.15}
                       onModeChange={(m) => setInModes((x) => ({ ...x, [a.id]: m }))}
                       onOffer={(sal, mode, eng, provider) =>
                         dispatch({ t: "hireInbound", id: a.id, team: team || teamForRole(s, a.role), salary: sal, mode, eng, provider })
@@ -2286,7 +2254,7 @@ function Hiring({ s }: { s: GameState }) {
                   </div>
                   {s.delegate.hiring &&
                     (() => {
-                      const mine = js.filter((j) => !hiringManager(s, j));
+                      const mine = js.filter((j) => !hiring(s).deciders[j.id]);
                       const ts = [
                         ...new Set(
                           mine.map((j) => {
@@ -3202,7 +3170,7 @@ function TeamAsks({ s }: { s: GameState }) {
                               lvl: 3,
                               mgr: true,
                               auto: true,
-                              sal: jobMarket(s, { lvl: 3, remote: "hybrid", role }),
+                              sal: terms(s, { lvl: 3, remote: "hybrid", role }).pay,
                               remote: "hybrid",
                               lang: "",
                               chan: "board",
@@ -3339,7 +3307,7 @@ function PeopleCare({ s }: { s: GameState }) {
                 </b>
                 {x.fixes.map((f) =>
                   f.act?.t === "raise" ? (
-                    <RaiseButton key={f.kind} id={x.id} pct={f.act.pct} salary={x.p.salary} label={say(f.l)} />
+                    <RaiseButton key={f.kind} s={s} id={x.id} pct={f.act.pct} label={say(f.l)} />
                   ) : (
                     <button
                       key={f.kind}
@@ -3518,7 +3486,7 @@ function TopPerformers({ s }: { s: GameState }) {
                 </div>
                 {x.fixes.map((f) =>
                   f.act?.t === "raise" ? (
-                    <RaiseButton key={f.kind} id={x.id} pct={f.act.pct} salary={x.p.salary} label={say(f.l)} />
+                    <RaiseButton key={f.kind} s={s} id={x.id} pct={f.act.pct} label={say(f.l)} />
                   ) : (
                     <button
                       key={f.kind}

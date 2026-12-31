@@ -5,8 +5,7 @@ import { teamLabel } from "../../engine/teamNames";
 import { SortableTable } from "../SortableTable";
 import { dateLoc } from "../../engine/core";
 import { tr, tx } from "../../i18n";
-import { calDaysFor } from "../../engine/holidays";
-import { hqCountry } from "../../engine/ledger";
+import { ask } from "../../engine/ask";
 import { ClientStats } from "./ClientStats";
 import { Invoices } from "./Finance";
 import { CollectionTimeline } from "../CollectionHistory";
@@ -15,7 +14,6 @@ import { adbudg } from "../../engine/models";
 import { owedBy } from "../../engine/collections";
 import { useEffect, useState } from "react";
 import { fmt$, isSolo, shortDate, year, type GameState, type Offer } from "../../engine";
-import { jobHolidays } from "../../engine/vacation";
 import { DaysOff } from "../DaysOff";
 import { internMonths } from "../../engine/data/internLaw";
 import { netPay, salaryStr } from "../../engine/life";
@@ -40,11 +38,10 @@ import { cityById, homeCityOf } from "../../engine/data/offices";
 import { openDeep } from "../kit";
 import { Av, Bar, Pill, Tabs, type Props } from "../kit";
 import { careerTabOf } from "../careerTabs";
-import { passP } from "../../engine/career";
 import { slowdown, etaAt, contractShare, penRate, PEN_CAP, teamFreeIn, jobNeeds } from "../../engine/contracts";
 import { LV, flag } from "../../engine/data/people";
 import { SKILL_DEF, SKILL_IDS, skillsOf } from "../../engine/data/skills";
-import { knowsYou, nextStep, rangeTop } from "../../engine/career";
+import { chances, myJob, nextStep } from "../../engine/career";
 export const roleLabel = (x: { role?: string; lvl?: number; track?: number }) =>
   x.track != null ? (x.role ?? "") : `${LV[x.lvl ?? 1]} ${x.role ?? "developer"}`;
 import { core, titleOf } from "../../engine/people";
@@ -531,7 +528,7 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
         {tr("{{dl}} working days", { dl: o.dl })}{" "}
         <span className="dim">
           {tr("(due {{v0}} if you sign today; weekends and holidays don't count)", {
-            v0: shortDate(s, s.day + calDaysFor(s, s.day, o.dl, hqCountry(s))),
+            v0: shortDate(s, ask<number>(s, { q: "due", days: o.dl })),
           })}
         </span>{" "}
         · <FlexLine s={s} client={o.client} type={o.ctype} big={o.big} />{" "}
@@ -633,7 +630,7 @@ export function JobTime({ s }: { s: GameState }) {
   return (
     <>
       {(() => {
-        const h = jobHolidays(s),
+        const h = myJob(s).job!.holidays,
           me = s.people.find((p) => p.founder)!;
         return (
           <div className="row small" style={{ marginTop: 10, gap: 8 }}>
@@ -679,7 +676,7 @@ export function MyJob({ s }: { s: GameState }) {
                 {(() => {
                   // whole sentences, so each language can word them its own way
                   const months = Math.round((s.day - e.since) / 30),
-                    n = nextStep(s),
+                    n = nextStep(s, myJob(s).job!),
                     days = e.raiseAt - s.day,
                     when =
                       days > 0
@@ -760,7 +757,9 @@ export function MyJob({ s }: { s: GameState }) {
 
 /** Companies hiring someone like you (Career → Jobs for you). */
 export function JobsForYou({ s }: { s: GameState }) {
-  const me = core(s.people.find((p) => p.founder)!);
+  const me = core(s.people.find((p) => p.founder)!),
+    top = myJob(s).job?.top,
+    chance = new Map(chances(s).map((c) => [c.id, c]));
   return (
     <div className="stack">
       <MyJob s={s} />
@@ -779,10 +778,10 @@ export function JobsForYou({ s }: { s: GameState }) {
           },
         )}
       </p>
-      {s.employment && s.employment.salary >= rangeTop(s, s.employment) && (
+      {s.employment && top && s.employment.salary >= top && (
         <p className="mute small">
           {tr("You already earn the most employers pay for your level here ({{pay}}), so few will call. A higher level pays more.", {
-            pay: salaryStr(rangeTop(s, s.employment), s),
+            pay: salaryStr(top, s),
           })}
         </p>
       )}
@@ -831,7 +830,7 @@ export function JobsForYou({ s }: { s: GameState }) {
                         {tr("{{n}}-month internship", { n: internMonths(cityById(o.city ?? homeCityOf(s)).cc) })}
                       </div>
                     )}
-                    {knowsYou(s, o.company) > 0 && (
+                    {chance.get(o.id)?.known && (
                       <>
                         {" "}
                         <Pill k="good">{tr("knows your work")}</Pill>
@@ -864,7 +863,7 @@ export function JobsForYou({ s }: { s: GameState }) {
                     {fmt$(o.salary * 12)}
                     <div className="dim tiny">{tr("≈ {{v0}} net/mo", { v0: fmt$(netPay(o.salary, s)) })}</div>
                   </td>
-                  <td className="r num">{Math.round(passP(s, o) * 100)}%</td>
+                  <td className="r num">{Math.round((chance.get(o.id)?.odds ?? 0) * 100)}%</td>
                   <td className="r">
                     <button
                       className="btn sm primary"

@@ -11,15 +11,18 @@ use crate::careers::{
 };
 use crate::crew::{Roster, is_c_level, is_founder, role_of};
 use crate::data::schedule_days;
-use crate::fatigue::{Day, TAU};
+use crate::fatigue::{Day, TAU, work_country};
 use crate::feed::{Value, join, msg};
+use crate::holidays::holidays_in;
 use crate::hr::{capacity, coverage, keeps};
 use crate::js::{euros, exp, pow, round};
 use crate::json::Json;
 use crate::learn::learning_speed;
 use crate::morale;
+use crate::payreview::percentile;
 use crate::severance::{Severance, explain};
 use crate::state::{FeedMessage, GameState, Person};
+use crate::vacations::{allowance, calendar, left};
 
 /// Someone counts as a top performer above this share of their colleagues.
 const TOP: f64 = 0.8;
@@ -107,17 +110,31 @@ fn status(s: &GameState, today: &mut Option<Day>, p: &Person) -> Option<FeedMess
     None
 }
 
+/// The public holiday today where someone works.
+fn today_off(s: &GameState, p: &Person) -> Option<&'static str> {
+    let (y, m, d) = s.date()?.parts();
+    let all = holidays_in(work_country(s, p), y);
+    all.get(&(m, d)).copied().filter(|_| !is_founder(p))
+}
+
 /// Someone in a list of the staff.
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Row {
     id: String,
     status: Option<FeedMessage>,
-    /// off today for a public holiday where they work
-    holiday: bool,
+    /// the rule of the public holiday they are off for today
+    holiday: Option<&'static str>,
     /// chance of leaving within a year
     risk: f64,
     /// what the market pays for their level where they work
     market: f64,
+    /// share of the market they earn more than
+    pos: f64,
+    /// paid holidays a year and still left, in working days, and the last day of those they ask for
+    vac_allow: f64,
+    vac_left: f64,
+    req_to: Option<f64>,
     eligible: bool,
     probation: bool,
     craft: Craft,
@@ -127,12 +144,17 @@ pub struct Row {
 fn row(s: &GameState, today: &mut Option<Day>, kept: f64, p: &Person, pct: Option<f64>) -> Row {
     let status = status(s, today, p);
     let off = status.as_ref().is_some_and(|m| m.key == "Day off");
+    let (market, req) = (s.local_market(p, *p.level), p.vac_req.as_ref());
     Row {
         id: p.id.clone(),
-        holiday: off && today.as_mut().is_some_and(|t| t.holiday(s, p)),
+        holiday: off.then(|| today_off(s, p)).flatten(),
         status,
         risk: a_year(quit_chance(s, p, kept)),
-        market: s.local_market(p, *p.level),
+        market,
+        pos: percentile(p, market),
+        vac_allow: allowance(s, p),
+        vac_left: left(s, p),
+        req_to: req.map(|v| *v.from + calendar(*v.days) - 1.0),
         eligible: eligible(p),
         probation: on_probation(s, p),
         craft: craft_of(p),

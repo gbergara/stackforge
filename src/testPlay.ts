@@ -16,6 +16,9 @@ import type { Form } from "./engine/registry";
 import type { Applicant, JobPost, Offer, OfficeListing, Person, Product, RoleId, Sk } from "./engine/types";
 import { HOME_CITY } from "./engine/data/offices";
 import { answerWith, ask } from "./engine/ask";
+import { chances } from "./engine/career";
+import { candidate } from "./engine/jobMarket";
+import { staffRow } from "./engine/people";
 import { rng, touchPeople } from "./engine/core";
 import { agenda, type GoalNow, type Okr, type Step, type Strategy, syncTitles } from "./engine/exec";
 import { serialize, START_YEAR } from "./engine/state";
@@ -379,3 +382,39 @@ export const advisorReport = (s: GameState) => {
 
 /** the alerts as the player reads them */
 export const alerts = (s: GameState) => insights(s).map((i) => ({ ...i, title: say(i.title), text: say(i.text) }));
+
+/** What an applicant says to a mode and a salary (or what they ask), whether or not they applied to a post yet. */
+export function reply(s: GameState, a: Applicant, mode: JobPost["remote"], salary?: number, post: Partial<JobPost> = s.jobs[0] ?? {}) {
+  if (s.jobs.some((j) => j.apps.includes(a)) || s.inbound.some((x) => x.id === a.id)) return candidate(s, a.id, mode, salary);
+  const j = {
+    role: "backend",
+    lvl: 1,
+    sal: 3000,
+    lang: "",
+    chan: "board",
+    team: "",
+    posted: s.day,
+    ...post,
+    id: "asked",
+    remote: mode,
+    apps: [a],
+  };
+  s.jobs.push(j as JobPost);
+  try {
+    return candidate(s, a.id, mode, salary);
+  } finally {
+    s.jobs.pop();
+  }
+}
+/** Your chance at a job, whether or not it's on the board. */
+export function chanceAt(s: GameState, o: GameState["jobBoard"][number]) {
+  const board = s.jobBoard;
+  s.jobBoard = [o];
+  try {
+    return chances(s)[0].odds;
+  } finally {
+    s.jobBoard = board;
+  }
+}
+/** What the market pays for someone's job. */
+export const marketOf = (s: GameState, p: Person) => staffRow(s, p.id).market;

@@ -43,7 +43,8 @@ describe("[#176] an overbooked team", () => {
     const s = newGame(4, "mad"),
       me = s.people.find((p) => p.founder)!;
     expect(availability(s, me)).toBe(1);
-    const emp = { ...me, founder: false, id: "e1" } as never;
+    const emp = { ...me, founder: false, id: "e1" };
+    s.people.push(emp);
     expect(availability(s, emp)).toBeLessThan(0.95);
     expect(availability(s, emp)).toBeGreaterThan(0.8);
   });

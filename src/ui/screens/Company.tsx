@@ -26,7 +26,7 @@ import { useDeepTab } from "../kit";
 import { useRef, useState } from "react";
 import { fmt$ } from "../../engine";
 import { FORMS, LAYOUTS } from "../../engine/data/finance";
-import { hireBlock } from "../../engine/hiring";
+import { hiring } from "../../engine/jobMarket";
 import { Pill, Tabs, Av, type Props } from "../kit";
 import { GEAR, PERKS, gearById, gearInYear, type GearCat, type Gear } from "../../engine/data/gear";
 import {
@@ -946,7 +946,7 @@ export function Company({ s, go }: Props) {
                 </button>
               </Step>
               <Step done={s.people.length > 1} title={tr("Hire your first person")}>
-                <span className="mute small">{hireBlock(s) || tr("Post a job, or answer someone who wrote to you.")}</span>
+                <span className="mute small">{say(hiring(s).onsite) || tr("Post a job, or answer someone who wrote to you.")}</span>
                 <button className="btn sm" onClick={() => go("team")}>
                   {tr("Hiring")}
                 </button>

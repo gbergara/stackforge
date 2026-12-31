@@ -16,13 +16,12 @@ import { openable } from "../src/engine/accounts";
 import { marketReading } from "../src/engine/productAdvice";
 import { ceoOf, ceoSkill, hasExecTeam, mySeat } from "../src/engine/exec";
 import { advisor } from "../src/engine/advisor";
-import { marketRole } from "../src/engine/wages";
 import { TOP_MGR, topRole } from "../src/engine/data/people";
 // Monkey test: random valid actions every day + invariant checks. Bug hunting only.
 import { dateStr, type Action, type GameState } from "../src/engine";
 import { act as actAhead, listCompany, makePerson, newGame, registerNow, tick as dayAhead, veteran, windUp } from "../src/testPlay";
 import { changedByHand, pass, play, startRules } from "../src/ui/rules";
-import { jobMarket } from "../src/engine/hiring";
+import { terms } from "../src/engine/jobMarket";
 import { deskNeed, roomIn } from "../src/engine/offices";
 import { serialize, deserialize } from "../src/engine/state";
 import { desksUsed, officeCap } from "../src/engine/offices";
@@ -227,7 +226,7 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
         t: "postJob",
         role: "fullstack",
         lvl: 1,
-        sal: Math.round(jobMarket(s, { lvl: 1, remote: "hybrid", role: "fullstack", office: s.hq })),
+        sal: Math.round(terms(s, { lvl: 1, remote: "hybrid", role: "fullstack", office: s.hq }).pay),
         remote: deskMode(s),
         lang: "en",
         chan: "board",
@@ -269,7 +268,7 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
     if (lead && s.people.length >= 12) A(s, { t: "appointCso", id: lead.id } as never);
     else if (
       s.people.length >= 12 &&
-      s.cash > 12 * marketRole(s, { cc: s.people[0].cc }, "cso", TOP_MGR, s.day, false, true) &&
+      s.cash > 12 * terms(s, { role: "cso", lvl: TOP_MGR, remote: "remote", from: s.people[0].cc, mgr: true }).pay &&
       !s.jobs.some((j) => j.role === "cso")
     )
       A(s, {
@@ -277,7 +276,7 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
         role: "cso",
         lvl: TOP_MGR,
         mgr: true,
-        sal: marketRole(s, { cc: s.people[0].cc }, "cso", TOP_MGR, s.day, false, true),
+        sal: terms(s, { role: "cso", lvl: TOP_MGR, remote: "remote", from: s.people[0].cc, mgr: true }).pay,
         remote: "remote",
         lang: "",
         chan: "board",
@@ -331,7 +330,7 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
             t: "postJob",
             role,
             lvl: 1,
-            sal: Math.round(jobMarket(s, { lvl: 1, remote: "hybrid", role, office: s.hq })),
+            sal: Math.round(terms(s, { lvl: 1, remote: "hybrid", role, office: s.hq }).pay),
             remote: deskMode(s),
             lang: "en",
             chan: "board",
@@ -407,7 +406,7 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
           t: "postJob",
           role: "accountant",
           lvl: 1,
-          sal: Math.round(jobMarket(s, { lvl: 1, remote: "hybrid", role: "accountant", office: s.hq })),
+          sal: Math.round(terms(s, { lvl: 1, remote: "hybrid", role: "accountant", office: s.hq }).pay),
           remote: deskMode(s),
           lang: "en",
           chan: "board",
@@ -465,7 +464,7 @@ function utility(s: GameState, l: string) {
     months = s.cash / b,
     last3 = s.monthly.slice(-3),
     rev = last3.length ? last3.reduce((a, m) => a + m.rev, 0) / last3.length : 0,
-    pay = jobMarket(s, { lvl: 1, remote: "hybrid", role: "fullstack", office: s.hq }) * 1.3;
+    pay = terms(s, { lvl: 1, remote: "hybrid", role: "fullstack", office: s.hq }).pay * 1.3;
   if (l.startsWith("hire")) return logistic((6 * (rev + s.cash / 36 - b - pay)) / b); // room in the budget for one more
   if (l.startsWith("let go")) return logistic(6 - months); // short runway
   if (l.startsWith("pitch")) return logistic((12 - months) / 3); // under a year of cash
@@ -607,7 +606,7 @@ for (const seed of seeds) {
           t: "postJob",
           role,
           lvl,
-          sal: Math.round(jobMarket(s, { lvl, remote, role, office }) * (0.8 + rnd() * 0.4)),
+          sal: Math.round(terms(s, { lvl, remote, role, office }).pay * (0.8 + rnd() * 0.4)),
           remote,
           lang: "en",
           chan: "board",

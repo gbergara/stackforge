@@ -46,7 +46,7 @@ import { GDP, NEWS, TECH as TECH_MOOD } from "../src/engine/macro";
 import { BASE as SELF_BASE, SMI } from "../src/engine/tax";
 import { SELF } from "../src/engine/data/selfemp";
 import { SKILL_DEF } from "../src/engine/data/skills";
-import { BASE, PATH } from "../src/engine/wages";
+import { BASE, PATH } from "../src/engine/data/wagePaths";
 import { WORLD } from "../src/engine/data/world";
 import { MORE } from "../src/engine/career";
 import { BANKS } from "../src/engine/data/banks";
@@ -76,7 +76,6 @@ import { ONLINE } from "../src/engine/gestoria";
 import { EXCHANGES } from "../src/engine/market";
 import { GENERIC, REG } from "../src/engine/registry";
 import { holidayList } from "../src/engine/holidays";
-import { MAX_DAYS_OFF } from "../src/engine/vacation";
 
 /** a holiday as [code, first year, last year] */
 const hol = (cc: string) => holidayList(cc).map((h) => (typeof h === "string" ? [h, 0, 9999] : [h[0], h[1], h[2] ?? 9999]));
@@ -406,6 +405,5 @@ const tables = {
     h1b: Array.from({ length: 60 }, (_, i) => [1990 + i, permits.h1bOdds(1990 + i)]),
   },
   female: [...FEMALE],
-  daysOffMax: MAX_DAYS_OFF,
 };
 writeFileSync(fileURLToPath(new URL("../dzygar/game/src/tables.json", import.meta.url)), JSON.stringify(tables));

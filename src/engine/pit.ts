@@ -5,7 +5,7 @@
 import { tr } from "../i18n/core";
 import { PIT, PIT_YEAR, type Brackets, type Pit } from "./data/pit";
 import { SELF } from "./data/selfemp";
-import { countryPath } from "./wages";
+import { countryPath } from "./data/wagePaths";
 import { marketPay } from "./data/people";
 
 /** a regular developer's monthly pay in that country and year, in euros: Spain's pay by year × the country's pay path */
