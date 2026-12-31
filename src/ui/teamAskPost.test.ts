@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Office } from "../engine";
-import { teamAsks, teamLead } from "../engine/leadership";
+import { teamAsks, teamState } from "../engine/teamPage";
 import { Team } from "./screens/Team";
 
 const mem = new Map<string, string>();
@@ -70,8 +70,8 @@ afterEach(() => {
 describe("[#304] quick hiring posts pick a free office", () => {
   it("approving a team ask posts it in an office with room when HQ is full", () => {
     const { s, room } = setup();
-    expect(teamLead(s, s.teams[0])).toBeNull();
-    const ask = teamAsks(s).find((x) => x.team.id === s.teams[0].id);
+    expect(teamState(s, s.teams[0].id).lead).toBeNull();
+    const ask = teamAsks(s).find((x) => x.team === s.teams[0].id);
     expect(ask?.role).toBe("support");
     const msg = approveHeadcount(s, ask!.role, s.teams[0].id, 1);
     expect(msg, msg).toMatch(/Job posted/);

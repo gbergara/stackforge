@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { GameState, Person } from "../engine";
 import { perfOf } from "../engine/people";
 import { jobMarket } from "../engine/hiring";
-import { teamForRole } from "../engine/leadership";
+import { teamForRole } from "../engine/teamPage";
 import { setLang } from "../i18n/core";
 import { JobForm } from "./screens/Team";
 

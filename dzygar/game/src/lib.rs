@@ -49,6 +49,7 @@ pub mod runway;
 pub mod stocks;
 mod strategist;
 pub mod tax_returns;
+mod team_page;
 mod teams;
 mod world;
 #[rustfmt::skip]

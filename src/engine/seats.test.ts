@@ -17,7 +17,7 @@ import { deserialize, serialize, type GameState, type Person, type RoleId, type 
 import * as X from "./exec";
 import * as O from "./orgs";
 import * as W from "./work";
-import { dutyOfRole, newTeamNeed, teamForRole } from "./leadership";
+import { newTeamNeed, teamForRole } from "./teamPage";
 
 import { seatStatus } from "./seatStatus";
 import { legalCov, riskOf } from "./employment";
@@ -560,7 +560,6 @@ describe("[#269] CPO has a product organization and product managers under them"
     const s = setup(269);
     s.teams[0].duties = ["build"];
     const p = liveProduct(s);
-    expect(dutyOfRole("pm")).toBe("product");
     expect(O.ORG_PRESETS.map(([d]) => d)).toContain("product");
     const need = newTeamNeed(s, "pm", p.id);
     expect(need?.duties).toEqual(["product"]);

@@ -7,6 +7,7 @@ use crate::funding::funding;
 use crate::state::{GameState, Okr};
 use crate::{
     alerts, cuts, exec, goals, plans, privacy, product_advice, reliability, strategist, strategy,
+    team_page,
 };
 
 #[derive(Deserialize)]
@@ -33,6 +34,15 @@ enum Question {
     },
     NextHire {
         id: String,
+    },
+    /// every team: its lead, who it is missing and what it asks for
+    Teams,
+    /// the team someone hired for a role would join
+    TeamFor {
+        role: String,
+        product: Option<String>,
+        #[serde(default)]
+        clients: bool,
     },
     /// savings that cost nobody their job
     Cuts,
@@ -73,6 +83,17 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
         Question::Launch { id } => json(&product_advice::launch(s, &id)),
         Question::Market { id } => json(&product_advice::reading(&mut s.clone(), &id)),
         Question::NextHire { id } => json(&product_advice::next_hire(&mut s.clone(), &id)),
+        Question::Teams => json(&team_page::teams(&mut s.clone())),
+        Question::TeamFor {
+            role,
+            product,
+            clients,
+        } => json(&team_page::place_for(
+            &mut s.clone(),
+            &role,
+            product.as_deref(),
+            clients,
+        )),
         Question::Cuts => json(&cuts::cost_cuts(s)),
         Question::Advisor => {
             let report = Report::new(&mut s.clone()).seen(s, None);

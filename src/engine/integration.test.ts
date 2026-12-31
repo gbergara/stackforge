@@ -100,7 +100,8 @@ import { gigPayFor, teamMeetsBar } from "./contracts";
 import { sumO, funds } from "./ledger";
 import { eligible, leadShare, perfOf, quitHazard } from "./people";
 import { teamOverhead } from "./work";
-import { managerOf, teamNeeds } from "./leadership";
+import { managerOf } from "./leadership";
+import { newTeamNeed, teamAsks, teamForRole, teamNeeds, teamPage } from "./teamPage";
 import { financeTier, monthEnd, projection, advice, unitEconomics } from "./forecast";
 import { VAC_DAYS } from "./vacation";
 import { dateOf, year } from "./core";
@@ -692,7 +693,6 @@ describe("hiring-country preferences (#298)", () => {
 describe("recruiting capacity advice (#301)", () => {
   it("flags stretched recruiting with one recruiter and 4 open positions, asks the People team for a recruiter, and clears when covered", async () => {
     const H = await import("./hr");
-    const L = await import("./leadership");
     const s = newGame98(432);
     company(s, 5_000_000);
     act(s, { t: "newDutyTeam", name: "PeopleOps", duties: ["people"] } as never);
@@ -713,10 +713,10 @@ describe("recruiting capacity advice (#301)", () => {
       } as never);
     const a = H.recruitingAdvice(s);
     expect(a).toMatchObject({ open: 4, openings: 4, recruiters: 1, short: true });
-    expect(L.teamNeeds(s, ppl).some((n) => n.role === "recruiter" && /open position/.test(plain(n.why)))).toBe(true);
+    expect(teamNeeds(s, ppl).some((n) => n.role === "recruiter" && /open position/.test(plain(n.why)))).toBe(true);
     hire(s, "recruiter", ppl.id, [20, 20, 60, 70]);
     expect(H.recruitingAdvice(s).short).toBe(false);
-    expect(L.teamNeeds(s, ppl).some((n) => n.role === "recruiter")).toBe(false);
+    expect(teamNeeds(s, ppl).some((n) => n.role === "recruiter")).toBe(false);
   });
 });
 
@@ -3030,7 +3030,6 @@ describe("job market by role", () => {
 });
 describe("team duties", () => {
   it("a support team covers every live product; the build squad stops asking for support people; members stick to their duty", async () => {
-    const { teamNeeds } = await import("./leadership");
     const { dutyBuckets } = await import("./work");
     const s = newGame98(2600);
     company(s);
@@ -3460,7 +3459,7 @@ describe("HR reviews", () => {
 
 describe("back-office teams", () => {
   it("Finance and People teams work company-wide, ask for staff, and take over what you delegate", async () => {
-    const { teamNeeds, backOfficeLead } = await import("./leadership");
+    const { backOfficeLead } = await import("./leadership");
     const { budgetNow } = await import("./budget");
     const s = veteran(freshGame(82, undefined, undefined, 1998));
     company(s, 2e8);
@@ -4012,7 +4011,6 @@ describe("leads balance the work", () => {
     boss.level = 4;
     boss.lead = 100;
     s.delegate.rebalance = true;
-    const { teamNeeds } = await import("./leadership");
     const starving = s.teams.find((t) => teamNeeds(s, t).some((n) => n.role === "support"));
     if (starving && starving !== hd) {
       rebalanceTeams(s);
@@ -5499,7 +5497,6 @@ describe("market advice actions are remembered", () => {
 
 describe("hires go to the right team", () => {
   it("support/marketing hires pick the team with that duty; a missing team is proposed first; misplaced open jobs move", async () => {
-    const L = await import("./leadership");
     const s = newGame98(373);
     company(s, 400_000);
     createProduct(s, { name: "Harbor", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
@@ -5510,7 +5507,7 @@ describe("hires go to the right team", () => {
     core.name = "Core";
     core.duties = ["build"];
     for (let i = 0; i < 3; i++) hire(s, "backend", core.id);
-    expect(L.newTeamNeed(s, "support", p.id)?.duties).toEqual(["support"]);
+    expect(newTeamNeed(s, "support", p.id)?.duties).toEqual(["support"]);
     // an old plan put a support job in Core
     act(s, { t: "postJob", role: "support", lvl: 2, sal: 1500, remote: "hybrid", lang: "", chan: "board", team: core.id } as never);
     const j = s.jobs.find((x) => x.role === "support")!;
@@ -5518,8 +5515,8 @@ describe("hires go to the right team", () => {
     act(s, { t: "newDutyTeam", name: "Support", duties: ["support"] } as never);
     const sup = s.teams.find((t) => t.name === "Support")!;
     expect(j.team).toBe(sup.id); // moved
-    expect(L.teamForRole(s, "support", p.id)).toBe(sup.id);
-    expect(L.teamForRole(s, "backend", p.id)).toBe(core.id);
+    expect(teamForRole(s, "support", p.id)).toBe(sup.id);
+    expect(teamForRole(s, "backend", p.id)).toBe(core.id);
     act(s, { t: "newDutyTeam", name: "Growth", duties: ["growth"] } as never);
     act(s, {
       t: "postJob",
@@ -5536,7 +5533,7 @@ describe("hires go to the right team", () => {
     // a big product team: a second squad is proposed
     for (let i = 0; i < 7; i++) hire(s, "backend", core.id);
     core.alloc = [{ target: { kind: "product", id: p.id }, share: 1 }] as never;
-    expect(L.newTeamNeed(s, "backend", p.id)?.name).toMatch(/Harbor squad/);
+    expect(newTeamNeed(s, "backend", p.id)?.name).toMatch(/Harbor squad/);
   });
 });
 
@@ -5559,7 +5556,6 @@ describe("open jobs leave a general squad for a specialist team", () => {
 
 describe("duplicate job posts", () => {
   it("keeps the post with the most applicants per team and role", async () => {
-    const L = await import("./leadership");
     const s = newGame98(375);
     company(s, 400_000);
     for (let i = 0; i < 3; i++)
@@ -5567,7 +5563,7 @@ describe("duplicate job posts", () => {
     act(s, { t: "postJob", role: "backend", lvl: 3, sal: 4000, remote: "hybrid", lang: "", chan: "board", team: s.teams[0].id } as never);
     const sup = s.jobs.filter((j) => j.role === "support");
     sup[1].apps = [genApp(s, sup[1]), genApp(s, sup[1])];
-    expect(L.duplicateJobs(s).length).toBe(2);
+    expect(teamPage(s).duplicates.length).toBe(2);
     act(s, { t: "closeDupJobs" } as never);
     expect(s.jobs.filter((j) => j.role === "support").map((j) => j.id)).toEqual([sup[1].id]);
     expect(s.jobs.some((j) => j.role === "backend")).toBe(true);
@@ -6446,18 +6442,17 @@ describe("Finance and People Ops organizations (M120)", () => {
 
 describe("post what the teams ask for (M120)", () => {
   it("postAsks opens the asked posts for the right team, and the asks disappear", async () => {
-    const L = await import("./leadership");
     const s = newGame98(408);
     company(s, 900_000);
     for (let i = 0; i < 30; i++) hire(s, "backend");
     act(s, { t: "newDutyTeam", name: "Money", duties: ["finance"] } as never);
-    const asks = L.teamAsks(s);
+    const asks = teamAsks(s);
     const fin = asks.find((x) => x.role === "accountant");
     expect(fin).toBeTruthy();
-    act(s, { t: "postAsks", team: fin!.team.id, role: "accountant" } as never);
+    act(s, { t: "postAsks", team: fin!.team, role: "accountant" } as never);
     const j = s.jobs.find((x) => x.role === "accountant");
-    expect(j?.team).toBe(fin!.team.id);
-    expect(L.teamAsks(s).some((x) => x.role === "accountant" && x.team.id === fin!.team.id)).toBe(false);
+    expect(j?.team).toBe(fin!.team);
+    expect(teamAsks(s).some((x) => x.role === "accountant" && x.team === fin!.team)).toBe(false);
   });
 });
 
@@ -6594,7 +6589,6 @@ describe("delegated retention and new teams in orgs (M120)", () => {
 
 describe("team asks net of open posts (M120)", () => {
   it("shared product needs count once and any matching post covers them", async () => {
-    const L = await import("./leadership");
     const s = newGame98(416);
     company(s, 900_000);
     const pr = createProduct(s, { name: "Askly", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
@@ -6607,13 +6601,11 @@ describe("team asks net of open posts (M120)", () => {
     if (!s.teams[0].alloc.some((a) => a.target.kind === "product"))
       s.teams[0].alloc.push({ target: { kind: "product", id: pr.id }, share: 1 } as never);
     s.teams[1].alloc = JSON.parse(JSON.stringify(s.teams[0].alloc));
-    const tot = () => L.teamAsks(s).reduce((a, x) => a + x.n, 0);
-    expect(L.teamAsks(s).length).toBeGreaterThan(0);
-    const raw = s.teams.flatMap((t) => L.teamNeeds(s, t)).reduce((a, x) => a + (x.n ?? 1), 0);
-    const pooled = L.pooledNeeds(s).reduce((a, x) => a + x.n, 0);
-    expect(tot()).toBeLessThanOrEqual(pooled);
-    expect(pooled).toBeLessThan(raw); // two squads on one product: its needs count once
-    const ask = L.teamAsks(s)[0];
+    const tot = () => teamAsks(s).reduce((a, x) => a + x.n, 0);
+    expect(teamAsks(s).length).toBeGreaterThan(0);
+    const raw = s.teams.flatMap((t) => teamNeeds(s, t)).reduce((a, x) => a + (x.n ?? 1), 0);
+    expect(tot()).toBeLessThan(raw); // two squads on one product: its needs count once
+    const ask = teamAsks(s)[0];
     {
       const before = tot();
       s.jobs.unshift({
@@ -6836,7 +6828,6 @@ describe("delegated hiring pace (M120)", () => {
 
 describe("delegated headcount posts asks (M120)", () => {
   it("a team lead posts the whole ask; a leaderless team's ask stays", async () => {
-    const L = await import("./leadership");
     const s = newGame98(424);
     company(s, 9_000_000);
     const pr = createProduct(s, { name: "Askly", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
@@ -6846,15 +6837,15 @@ describe("delegated headcount posts asks (M120)", () => {
     if (!s.teams[0].alloc.some((a) => a.target.kind === "product"))
       s.teams[0].alloc.push({ target: { kind: "product", id: pr.id }, share: 1 } as never);
     hire(s, "backend", "t0", [70, 30, 30, 30], { track: "mgr", level: 3, lead: 70 });
-    const before = L.teamAsks(s)
-      .filter((x) => x.team.id === s.teams[0].id)
+    const before = teamAsks(s)
+      .filter((x) => x.team === s.teams[0].id)
       .reduce((a, x) => a + x.n, 0);
     expect(before).toBeGreaterThan(0);
     s.delegate.headcount = true;
     s.delegate.budget = true;
-    expect(L.askHold(s, L.teamAsks(s)[0])).toBe("");
+    expect(teamAsks(s)[0].hold).toBeNull();
     delegatedAsks(s);
-    expect(L.teamAsks(s).filter((x) => x.team.id === s.teams[0].id).length).toBe(0);
+    expect(teamAsks(s).filter((x) => x.team === s.teams[0].id).length).toBe(0);
   });
 });
 

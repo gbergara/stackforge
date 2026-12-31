@@ -3,7 +3,7 @@ import { act, autoOrgs, createProduct, makePerson, newGame, newOrg, registerNow 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { dutyOfRole, newTeamNeed, teamForRole } from "../engine/leadership";
+import { newTeamNeed, teamForRole } from "../engine/teamPage";
 import { ORG_PRESETS, directorsFor, dutyLoad, orgItems } from "../engine/orgs";
 import { reliability } from "../engine/reliability";
 import { OrgChart, Orgs } from "./screens/Orgs";
@@ -59,9 +59,10 @@ function person(s: ReturnType<typeof setup>["s"], role: "security" | "sre" | "la
 
 describe("[#250] Security team under a CISO", () => {
   it("maps security, SRE and legal roles to their duties", () => {
-    expect(dutyOfRole("security")).toBe("security");
-    expect(dutyOfRole("sre")).toBe("sre");
-    expect(dutyOfRole("lawyer")).toBe("legal");
+    const { s } = setup(250);
+    expect(newTeamNeed(s, "security")?.duties).toEqual(["security"]);
+    expect(newTeamNeed(s, "sre")?.duties).toEqual(["sre"]);
+    expect(newTeamNeed(s, "lawyer")?.duties).toEqual(["legal"]);
   });
 
   it("proposes a Security team when nobody covers security, then routes hires to it", () => {

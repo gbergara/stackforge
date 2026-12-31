@@ -10,7 +10,7 @@ import { GEAR, PERKS } from "../src/engine/data/gear";
 import type { Okr, OkrKind } from "../src/engine/exec";
 import { accession, ymd } from "../src/engine/permits";
 import { CANDIDATES } from "../src/engine/data/permits";
-import { teamAsks } from "../src/engine/leadership";
+import { teamAsks } from "../src/engine/teamPage";
 import { feedMsg, type FeedText } from "../src/i18n/messages";
 import { probationDays } from "../src/engine/people";
 import { marketRole, payWhere } from "../src/engine/wages";
@@ -2557,7 +2557,7 @@ export function scrambleLast(s: GameState, seed: number, step: number) {
     s.budget = maybe(0.7, { y: dateOf(s).getFullYear(), lines: {}, day: 1 }) as GameState["budget"];
     if (s.budget) for (const t of s.teams) if (r.chance(0.7)) s.budget.lines[`team:${t.id}`] = r.pick([0, 9_000, 9e6]);
     const asked = teamAsks(s).slice(0, 2);
-    const old = [...asked.map((x) => ({ role: x.role, team: x.team.id })), { role: "backend", team: "gone" }];
+    const old = [...asked.map((x) => ({ role: x.role, team: x.team })), { role: "backend", team: "gone" }];
     s.feed = old.map((x, i) => ({
       id: `ask${i}`,
       day: s.day - 3,

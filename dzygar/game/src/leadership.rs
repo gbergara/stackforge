@@ -120,6 +120,43 @@ fn close_covered(s: &mut GameState) {
         f.text_msg = Some(now);
     }
 }
+/// [M120] A team's own lead, if it has one.
+pub fn lead_of<'a>(s: &'a GameState, at: &'a Places, t: &'a Team) -> Option<&'a Person> {
+    let above =
+        |a: &Person, b: &Person| b.level > a.level || (b.level == a.level && b.lead > a.lead);
+    let all = members_at(s, at, t).map(|m| m.1).filter(|p| leads(p));
+    all.reduce(|a, b| if above(a, b) { b } else { a })
+}
+/// Why the lead doesn't spend on what their team asks for.
+fn no_money(s: &GameState, x: &Ask, lead: &Person) -> Option<FeedMessage> {
+    let cost = s.job_market(&x.role, 1.0) * x.n * 1.3;
+    let why = |key: &str| Some(msg(key, &[("v0", first_word(&lead.name).into())]));
+    if !affords(s, cost) {
+        return why("{{v0}} holds it: less than 6 months of runway after the cost");
+    }
+    if s.delegate.budget != Some(true) && headroom(s, &s.teams[x.team].id) < cost {
+        return why(
+            "{{v0}} holds it: the team's salary budget has no room (raise it, or delegate the budget)",
+        );
+    }
+    None
+}
+/// [M120] Why no lead posts what a team asks for; nothing when they will at the next weekly round.
+pub fn on_hold(s: &GameState, x: &Ask, lead: Option<&Person>) -> Option<FeedMessage> {
+    if !s.delegate.headcount {
+        return Some(is("headcount isn't delegated"));
+    }
+    let Some(lead) = lead else {
+        return Some(is("no team lead: post it yourself"));
+    };
+    if let Some(why) = blocked(s, "onsite") {
+        return Some(why);
+    }
+    if hiring_freeze(s) {
+        return Some(is("no new posts within three months of job cuts"));
+    }
+    no_money(s, x, lead)
+}
 /// [M120] Delegated headcount, weekly: each lead posts what their team still asks for, while six months of money
 /// survive the cost and the team's salary budget has room.
 pub fn delegated(s: &mut GameState) -> usize {
@@ -130,16 +167,11 @@ pub fn delegated(s: &mut GameState) -> usize {
     let at = places(&s.people);
     for x in asked_for(s) {
         let t = &s.teams[x.team];
-        let above =
-            |a: &Person, b: &Person| b.level > a.level || (b.level == a.level && b.lead > a.lead);
-        let all = members_at(s, &at, t).map(|m| m.1).filter(|p| leads(p));
-        let Some(lead) = all.reduce(|a, b| if above(a, b) { b } else { a }) else {
+        let Some(lead) = lead_of(s, &at, t) else {
             continue;
         };
         let pay = s.job_market(&x.role, 1.0);
-        let cost = pay * x.n * 1.3;
-        let budget = s.delegate.budget == Some(true) || headroom(s, &t.id) >= cost;
-        if !affords(s, cost) || !budget {
+        if no_money(s, &x, lead).is_some() {
             continue;
         }
         let line = format!(

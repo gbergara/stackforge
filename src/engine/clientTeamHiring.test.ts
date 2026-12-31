@@ -4,7 +4,7 @@ import { act, delegatedAsks, makeOffer as makeClientOffer, makePerson, newGame, 
 import { plain } from "../i18n/messages";
 import { describe, expect, it } from "vitest";
 import type { Sk } from "./index";
-import { teamAsks, teamNeeds } from "./leadership";
+import { teamAsks, teamNeeds } from "./teamPage";
 import type { Contract, Team } from "./types";
 
 const SK: Sk = [80, 40, 40, 40];
@@ -67,7 +67,7 @@ describe("[#318] Client team headcount ask", () => {
     act(s, { t: "clientPolicy", v: { maxJobs: 1, maxShare: 1, minDay: 0, minDays: 0, maxDays: 9999 } });
     const needs = teamNeeds(s, team);
     expect(needs.some((x) => x.role === "backend" && /active client job/.test(plain(x.why)))).toBe(true);
-    expect(teamAsks(s).some((x) => x.team.id === team.id && x.role === "backend")).toBe(true);
+    expect(teamAsks(s).some((x) => x.team === team.id && x.role === "backend")).toBe(true);
     s.offers = [];
     expect(teamNeeds(s, team).some((x) => /active client job/.test(plain(x.why)))).toBe(false);
   });
@@ -75,7 +75,7 @@ describe("[#318] Client team headcount ask", () => {
   it("also triggers at the time cap, and posts the job when headcount is delegated", () => {
     const { s, team } = setup(319);
     act(s, { t: "clientPolicy", v: { maxJobs: 10, maxShare: 0.75, minDay: 0, minDays: 0, maxDays: 9999 } });
-    expect(teamAsks(s).some((x) => x.team.id === team.id)).toBe(true);
+    expect(teamAsks(s).some((x) => x.team === team.id)).toBe(true);
     s.delegate.headcount = true;
     s.delegate.budget = true;
     expect(delegatedAsks(s)).toBe(1);
@@ -85,6 +85,6 @@ describe("[#318] Client team headcount ask", () => {
   it("does not ask while below the limit and time cap", () => {
     const { s, team } = setup(320);
     act(s, { t: "clientPolicy", v: { maxJobs: 3, maxShare: 1, minDay: 0, minDays: 0, maxDays: 9999 } });
-    expect(teamAsks(s).some((x) => x.team.id === team.id && /active client job/.test(plain(x.why)))).toBe(false);
+    expect(teamAsks(s).some((x) => x.team === team.id && /active client job/.test(plain(x.why)))).toBe(false);
   });
 });

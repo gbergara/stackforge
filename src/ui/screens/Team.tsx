@@ -71,16 +71,9 @@ import {
   workCc,
 } from "../../engine/hiring";
 import { mgrTitle, moraleParts, moraleTarget, postTitle, workPlace, nextRound, promoRounds } from "../../engine/people";
-import {
-  backOfficeLead,
-  teamNeeds,
-  teamNeedsContext,
-  duplicateJobs,
-  teamAsks,
-  askHold,
-  teamLead,
-  teamForRole,
-} from "../../engine/leadership";
+import { backOfficeLead } from "../../engine/leadership";
+import { person } from "../../engine/core";
+import { teamAsks, teamForRole, teamNeeds, teamPage, teamState } from "../../engine/teamPage";
 import { teamFreeIn } from "../../engine/contracts";
 import { vacLeft, vacAllow } from "../../engine/vacation";
 import { applicantSkills, leadShare } from "../../engine/people";
@@ -2040,7 +2033,7 @@ function Hiring({ s }: { s: GameState }) {
   const [inModes, setInModes] = useState<Record<string, JobPost["remote"]>>({});
   const openJob = openJobId ? s.jobs.find((j) => j.id === openJobId) : undefined;
   const stale = staleJobs(s),
-    duplicates = duplicateJobs(s),
+    duplicates = teamPage(s).duplicates,
     openCount = s.jobs.reduce((n, j) => n + (j.count ?? 1), 0),
     openApps = s.jobs.reduce((n, j) => n + j.apps.length, 0);
   const openRecruiter = () => {
@@ -3058,8 +3051,7 @@ export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
 /** Teams as a list: click a row to open the full card. */
 function TeamList({ s }: { s: GameState }) {
   const [open, setOpen] = useState("");
-  const t = s.teams.find((x) => x.id === open),
-    needsCtx = teamNeedsContext();
+  const t = s.teams.find((x) => x.id === open);
   return (
     <>
       <div className="card pad0 scroll">
@@ -3078,7 +3070,7 @@ function TeamList({ s }: { s: GameState }) {
             {s.teams.map((x) => {
               const ms = x.members.map((id) => s.people.find((p) => p.id === id)).filter(Boolean) as Person[],
                 tot = x.alloc.reduce((a, q) => a + q.share, 0) || 1,
-                nd = teamNeeds(s, x, needsCtx);
+                nd = teamNeeds(s, x);
               return (
                 <tr
                   key={x.id}
@@ -3168,7 +3160,7 @@ function TeamAsks({ s }: { s: GameState }) {
   if (!asks.length) return null;
   const total = asks.reduce((a, x) => a + x.n, 0),
     byTeam = new Map<string, typeof asks>();
-  for (const x of asks) byTeam.set(x.team.id, [...(byTeam.get(x.team.id) ?? []), x]);
+  for (const x of asks) byTeam.set(x.team, [...(byTeam.get(x.team) ?? []), x]);
   const go = (a: { team?: string; role?: string }) => setMsg(dispatch({ t: "postAsks", ...a } as never) || "");
   return (
     <div className="card stack team-asks" style={{ gap: 8 }}>
@@ -3187,89 +3179,89 @@ function TeamAsks({ s }: { s: GameState }) {
           {tr("Post all ({{total}})", { total })}
         </button>
       </div>
-      {[...byTeam.values()].map((xs) => (
-        <div key={xs[0].team.id} className="gitem stack" style={{ gap: 4 }}>
-          <div className="row between small">
-            <b>{teamLabel(xs[0].team)}</b>
-            {xs.length > 1 && (
-              <button className="btn sm ghost" onClick={() => go({ team: xs[0].team.id })}>
-                {tr("Post this team's ({{v0}})", { v0: xs.reduce((a, x) => a + x.n, 0) })}
-              </button>
-            )}
-          </div>
-          {!teamLead(s, xs[0].team) &&
-            (() => {
-              const t = xs[0].team,
-                open = s.jobs.find((j) => j.team === t.id && j.mgr);
-              // the lead to hire: the team's most common role, as a Team Lead (level 3)
-              const cnt = new Map<string, number>();
-              for (const id of t.members) {
-                const p = s.people.find((x) => x.id === id);
-                if (p && !p.founder) cnt.set(p.role, (cnt.get(p.role) ?? 0) + 1);
-              }
-              const role = ([...cnt.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? xs[0].role) as RoleId;
-              return (
-                <div className="alert warn team-ask" style={{ padding: "6px 10px" }}>
-                  <div className="small">
-                    <b>{tr("{{name}} doesn't have a team lead.", { name: teamLabel(t) })}</b>{" "}
-                    {open
-                      ? tr("A {{l}} Team Lead post is open ({{length}} applicant{{v2}}); until it's filled, these requests are yours.", {
-                          l: roleOf(open.role).l,
-                          length: open.apps.length,
-                          v2: open.apps.length === 1 ? "" : "s",
-                        })
-                      : tr("Hire or promote one so the team posts and fills its own jobs; until then you handle them.")}
-                  </div>
-                  {!open && (
-                    <button
-                      className="btn sm"
-                      onClick={() =>
-                        setMsg(
-                          dispatch({
-                            t: "postJob",
-                            role,
-                            lvl: 3,
-                            mgr: true,
-                            auto: true,
-                            sal: jobMarket(s, { lvl: 3, remote: "hybrid", role }),
-                            remote: "hybrid",
-                            lang: "",
-                            chan: "board",
-                            team: t.id,
-                          } as never) || tr("Team Lead post opened for {{name}}.", { name: teamLabel(t) }),
-                        )
-                      }
-                    >
-                      {tr("Post a {{l}} Team Lead job", { l: roleOf(role).l })}
-                    </button>
-                  )}
-                </div>
-              );
-            })()}
-          {xs.map((x) => (
-            <div key={x.role} className="row between small" style={{ gap: 8 }}>
-              <span>
-                <b>
-                  {x.n} × {roleOf(x.role).l}
-                </b>{" "}
-                <span className="mute">· {say(x.why)}</span>
-                {s.delegate.headcount &&
-                  (() => {
-                    const h = askHold(s, x);
-                    return (
-                      <div className={"tiny " + (h ? "warn" : "good")}>
-                        {h || tr("{{v0}} posts it at the next weekly round", { v0: teamLead(s, x.team)?.name.split(" ")[0] })}
-                      </div>
-                    );
-                  })()}
-              </span>
-              <button className="btn sm" onClick={() => go({ team: x.team.id, role: x.role })}>
-                {tr("Post")}
-              </button>
+      {s.teams
+        .flatMap((t) => {
+          const xs = byTeam.get(t.id);
+          return xs ? [{ t, xs, lead: person(s, teamState(s, t.id).lead ?? "") }] : [];
+        })
+        .map(({ t, xs, lead }) => (
+          <div key={t.id} className="gitem stack" style={{ gap: 4 }}>
+            <div className="row between small">
+              <b>{teamLabel(t)}</b>
+              {xs.length > 1 && (
+                <button className="btn sm ghost" onClick={() => go({ team: t.id })}>
+                  {tr("Post this team's ({{v0}})", { v0: xs.reduce((a, x) => a + x.n, 0) })}
+                </button>
+              )}
             </div>
-          ))}
-        </div>
-      ))}
+            {!lead &&
+              (() => {
+                const open = s.jobs.find((j) => j.team === t.id && j.mgr);
+                // the lead to hire: the team's most common role, as a Team Lead (level 3)
+                const cnt = new Map<string, number>();
+                for (const id of t.members) {
+                  const p = s.people.find((x) => x.id === id);
+                  if (p && !p.founder) cnt.set(p.role, (cnt.get(p.role) ?? 0) + 1);
+                }
+                const role = ([...cnt.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? xs[0].role) as RoleId;
+                return (
+                  <div className="alert warn team-ask" style={{ padding: "6px 10px" }}>
+                    <div className="small">
+                      <b>{tr("{{name}} doesn't have a team lead.", { name: teamLabel(t) })}</b>{" "}
+                      {open
+                        ? tr("A {{l}} Team Lead post is open ({{length}} applicant{{v2}}); until it's filled, these requests are yours.", {
+                            l: roleOf(open.role).l,
+                            length: open.apps.length,
+                            v2: open.apps.length === 1 ? "" : "s",
+                          })
+                        : tr("Hire or promote one so the team posts and fills its own jobs; until then you handle them.")}
+                    </div>
+                    {!open && (
+                      <button
+                        className="btn sm"
+                        onClick={() =>
+                          setMsg(
+                            dispatch({
+                              t: "postJob",
+                              role,
+                              lvl: 3,
+                              mgr: true,
+                              auto: true,
+                              sal: jobMarket(s, { lvl: 3, remote: "hybrid", role }),
+                              remote: "hybrid",
+                              lang: "",
+                              chan: "board",
+                              team: t.id,
+                            } as never) || tr("Team Lead post opened for {{name}}.", { name: teamLabel(t) }),
+                          )
+                        }
+                      >
+                        {tr("Post a {{l}} Team Lead job", { l: roleOf(role).l })}
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+            {xs.map((x) => (
+              <div key={x.role} className="row between small" style={{ gap: 8 }}>
+                <span>
+                  <b>
+                    {x.n} × {roleOf(x.role).l}
+                  </b>{" "}
+                  <span className="mute">· {say(x.why)}</span>
+                  {s.delegate.headcount && (
+                    <div className={"tiny " + (x.hold ? "warn" : "good")}>
+                      {x.hold ? say(x.hold) : tr("{{v0}} posts it at the next weekly round", { v0: lead?.name.split(" ")[0] })}
+                    </div>
+                  )}
+                </span>
+                <button className="btn sm" onClick={() => go({ team: x.team, role: x.role })}>
+                  {tr("Post")}
+                </button>
+              </div>
+            ))}
+          </div>
+        ))}
       {msg && (
         <p className="small warn" style={{ margin: 0 }}>
           {msg}

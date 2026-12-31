@@ -377,8 +377,8 @@ pub fn closure(s: &mut GameState, from: f64, days: f64) -> Reply {
     ))
 }
 
-/// Of several posts for the same job, keeps the one with most applicants.
-pub fn close_duplicates(s: &mut GameState) -> Reply {
+/// [M118] Of several posts for the same job, the one with most applicants stays: these are the others.
+pub fn duplicates(s: &GameState) -> Vec<String> {
     let same = |a: usize, b: usize| {
         let (a, b) = (&s.jobs[a], &s.jobs[b]);
         let manages = |m: Option<bool>| m == Some(true);
@@ -394,10 +394,13 @@ pub fn close_duplicates(s: &mut GameState) -> Reply {
         let all = (0..n).filter(|k| same(i, *k));
         all.reduce(|a, b| if better(b, a) { b } else { a })
     };
-    let drop: Vec<String> = (0..n)
+    (0..n)
         .filter(|i| best(*i) != Some(*i))
         .map(|i| s.jobs[i].id.clone())
-        .collect();
+        .collect()
+}
+pub fn close_duplicates(s: &mut GameState) -> Reply {
+    let drop = duplicates(s);
     if drop.is_empty() {
         return Some(msg("No duplicate posts.", &[]));
     }

@@ -4,7 +4,7 @@ import { tick } from "../src/testPlay";
 import { deserialize, serialize } from "../src/engine";
 import { insights } from "../src/engine/insights";
 import { deptBoost } from "../src/engine/exec";
-import { teamNeeds, teamNeedsContext } from "../src/engine/leadership";
+import { teamPage } from "../src/engine/teamPage";
 import { peopleCare } from "../src/engine/hr";
 import { fixture } from "./perfFixture";
 
@@ -45,11 +45,7 @@ for (const people of sizes) {
       tickP95Ms: +pct(sorted, 95).toFixed(2),
       tickMaxMs: +Math.max(...tickTimes).toFixed(2),
       deptBoostAllMs: +ms(() => s.people.map((p) => deptBoost(s, p)), 3).toFixed(2),
-      teamNeedsFreshMs: +ms(() => s.teams.map((t) => teamNeeds(s, t)), 3).toFixed(2),
-      teamNeedsSharedMs: +ms(() => {
-        const ctx = teamNeedsContext();
-        s.teams.map((t) => teamNeeds(s, t, ctx));
-      }, 3).toFixed(2),
+      teamPageMs: +ms(() => teamPage(s), 3).toFixed(2),
       peopleCareMs: +ms(() => peopleCare(s), 3).toFixed(2),
     }),
   );

@@ -4,7 +4,7 @@ import { act, advisorReport, createProduct, executor, makePerson, newGame, planF
 import { runway } from "./runway";
 import { describe, expect, it } from "vitest";
 
-import { teamNeeds } from "./leadership";
+import { teamNeeds } from "./teamPage";
 import type { Okr } from "./exec";
 import type { MonthClose, Product } from "./types";
 
