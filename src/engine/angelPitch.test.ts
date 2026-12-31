@@ -1,10 +1,12 @@
 import { act } from "../testPlay";
 import { expect, it } from "vitest";
-import { newGame } from "./index";
-import { pitchOdds } from "./funding";
+import { type GameState, newGame } from "./index";
+import { plain } from "../i18n/messages";
+import { funding } from "./funding";
 import { registerNow } from "./incorporation";
 import { createProduct } from "./products";
 
+const pitch = (s: GameState) => funding(s).next!.odds;
 function setup(seed = 7) {
   const s = newGame(seed);
   s.start = new Date("2000-01-10T12:00:00").toISOString();
@@ -18,9 +20,9 @@ function setup(seed = 7) {
 
 it("distinguishes product progress, relevant founder skills and repeat work during the same boom", () => {
   const { s, founder, product } = setup();
-  const odds = () => pitchOdds(s)!.p;
+  const odds = () => pitch(s).p;
   const prototype = odds();
-  expect(pitchOdds(s)!.hint).toContain("beta demo");
+  expect(plain(pitch(s).hint)).toContain("beta demo");
   product.stage = "beta";
   const demo = odds();
   expect(demo).toBeGreaterThan(prototype);
@@ -53,7 +55,7 @@ it("distinguishes product progress, relevant founder skills and repeat work duri
   expect(odds()).toBe(experienced);
   s.clients.test.gigs++;
   expect(odds()).toBeGreaterThan(experienced);
-  expect(pitchOdds(s)!.hint).toContain("all four");
+  expect(plain(pitch(s).hint)).toContain("all four");
   s.start = new Date("2002-01-10T12:00:00").toISOString();
   expect(odds()).toBeLessThan(experienced);
 });
@@ -61,10 +63,10 @@ it("distinguishes product progress, relevant founder skills and repeat work duri
 it("logs the displayed chance and recommends the next milestone on rejection", () => {
   for (let seed = 1; seed <= 30; seed++) {
     const { s } = setup(seed);
-    const odds = pitchOdds(s)!;
+    const odds = pitch(s);
     const message = act(s, { t: "pitch" });
     if (s.termSheet) continue;
-    expect(message).toContain(odds.hint);
+    expect(message).toContain(plain(odds.hint));
     expect(s.pitches?.[0]).toMatchObject({ ok: false, p: Math.round(odds.p * 100) / 100 });
     expect(s.pitchAfter).toBe(s.day + 30);
     act(s, { t: "pitch" });

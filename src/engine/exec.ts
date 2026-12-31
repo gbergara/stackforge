@@ -9,7 +9,7 @@ import { secLevel } from "./privacy";
 import { profitStreak } from "./ledger";
 import { groupSubHeads } from "./outsourcing";
 import { marketLetRent } from "./offices";
-import { fundingAdvice, nextRound } from "./funding";
+import { funding } from "./funding";
 // [M113] Quarterly executive meetings: each C-level brings proposals with measurable key results; you (the CEO) pick
 // up to five; at quarter end every key result is scored 0–1 and reviewed.
 // Method: OKRs (Grove 1983, High Output Management; Doerr 2018, Measure What Matters): few objectives (3–5), each with
@@ -859,8 +859,7 @@ export function proposals(s: GameState, focus: Strategy | undefined = s.exec?.st
         const run = runwayGoal(s);
         // [M120] the next funding round: raise it when advised, or grow into it when it's within reach
         {
-          const fa = fundingAdvice(s),
-            r = nextRound(s);
+          const { advice: fa, next: r } = funding(s);
           if (fa && r && fa.raise)
             add(x, {
               title: feedMsg("Raise the {{l}}", { l: r.l }),
@@ -872,7 +871,7 @@ export function proposals(s: GameState, focus: Strategy | undefined = s.exec?.st
               dir: 1,
             } as never);
           else if (fa && r && r.k !== "angel") {
-            const need = r.k === "B" ? 2e6 / 12 : r.k === "C" ? 1e7 / 12 : r.k === "ipo" ? 5e7 / 12 : r.k === "A" ? 50_000 : 5000;
+            const need = r.asks;
             if (mrr(s) < need && need / Math.max(1, mrr(s)) <= 2.5)
               add(x, {
                 title: feedMsg("Recurring revenue to {{v0}}/month ({{l}})", { v0: fmtRev(need), l: r.l }),
@@ -2127,8 +2126,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
           go: ["finance", { fin: "budget" }],
         });
       if (o.kind === "runway") {
-        const fa = fundingAdvice(s),
-          r = nextRound(s);
+        const { advice: fa, next: r } = funding(s);
         add(
           fa?.raise && r
             ? { l: feedMsg("Pitch for the {{l}}", { l: r.l }), why: fa.text, key: "nav:funding", go: ["finance", { finance: "eq" }] }

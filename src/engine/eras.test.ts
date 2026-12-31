@@ -2,7 +2,7 @@ import { act, productDay } from "../testPlay";
 import { expect, it } from "vitest";
 import { newGame } from "./index";
 import { eraReadout, industryEra, investorInterest } from "./eras";
-import { climate, pitchOdds } from "./funding";
+import { funding } from "./funding";
 import { createProduct } from "./products";
 
 const web = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
@@ -18,8 +18,8 @@ it("transmits the dot-com boom and bust to web products and the financial crisis
   expect(industryEra(at("2002-01-01"), web).adoption).toBeLessThan(1);
   expect(industryEra(at("2002-01-01"), desktop).adoption).toBe(1);
   expect(industryEra(at("2009-01-01"), desktop).adoption).toBeLessThan(1);
-  expect(climate(at("2001-01-01"))[0]).toBeLessThan(climate(at("2000-01-01"))[0]);
-  expect(climate(at("2008-10-01"))[0]).toBeLessThan(climate(at("2007-10-01"))[0]);
+  expect(funding(at("2001-01-01")).climate).toBeLessThan(funding(at("2000-01-01")).climate);
+  expect(funding(at("2008-10-01")).climate).toBeLessThan(funding(at("2007-10-01")).climate);
 });
 
 it.each([
@@ -34,12 +34,12 @@ it.each([
   s.day = 0;
   const p = createProduct(s, { name: "Ledger", cat: "saas", model: "sub", stack, features: ["Invoicing"] });
   p.stage = "beta";
-  const odds = pitchOdds(s)!.p;
+  const odds = funding(s).next!.odds.p;
   expect(investorInterest(s)).toBe(1);
   act(s, { t: "launch", id: p.id });
   expect(investorInterest(s)).toBeGreaterThan(1);
   expect(eraReadout(s, stack)).toContain(investorInterest(s).toFixed(2));
-  expect(pitchOdds(s)!.p).toBeGreaterThan(odds);
+  expect(funding(s).next!.odds.p).toBeGreaterThan(odds);
 });
 
 it("changes the acquisition breakdown and avoids stacking overlapping platform bonuses", () => {

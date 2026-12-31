@@ -82,6 +82,11 @@ screen shows a number that a rule also uses, both sides must give the same one: 
 `npm run fuzz:rules` tries every action and whole days on companies in unusual states: no crash, no broken number, a
 game that still saves and loads, and no text without a translation (CI runs it).
 
+**What a screen works out, it asks the rules (#400).** Odds, estimates and advice come from `ask()` (`src/engine/ask.ts`),
+answered by `dzygar/game/src/ask.rs` with one result for everything a panel shows, such as `funding()`. Asking changes
+nothing, and an answer is kept until the game changes. Don't add new formulas to `src/engine`: the ones still there are
+moving over an area at a time.
+
 Dzygar's own crates (`dzygar-core`, `dzygar-flow`, `dzygar-wasm`, `dzygar-world`) are pinned by release tag in
 `dzygar/*/Cargo.toml`. If a fix or low-level capability belongs in the kernel itself (generic state/flow, indexing,
 scheduling, WASM bindings or another reusable primitive), contribute it upstream to `gbergara/dzygar` instead of

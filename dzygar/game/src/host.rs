@@ -10,6 +10,7 @@ use dzygar_wasm::{WasmGame, export_game};
 use dzygar_world::CanonicalState;
 
 use crate::actions::{Action, act};
+use crate::ask;
 use crate::careers::morale_and_careers;
 use crate::discovery::discovery;
 use crate::fatigue::fatigue;
@@ -239,8 +240,8 @@ impl WasmGame for Rules {
         Ok(Command::new(0, day as u32, day, order))
     }
     /// 0: the whole state as JSON. 1: what the last action answered, in English. 2: the same as a message to translate.
-    /// 3: what changed in the state since it was last asked, for the screens.
-    fn query(w: &World, kind: u32, _: &[u8]) -> Result<Vec<u8>, &'static str> {
+    /// 3 and 4: what changed in the state since it was last asked, for the screens. 5: a question of theirs (`ask.rs`).
+    fn query(w: &World, kind: u32, args: &[u8]) -> Result<Vec<u8>, &'static str> {
         match kind {
             0 => Ok(Self::encode_snapshot(w)),
             1 => Ok(w.said.as_ref().map(render).unwrap_or_default().into_bytes()),
@@ -253,6 +254,7 @@ impl WasmGame for Rules {
                 let mut shown = w.shown.lock().map_err(|_| "game.badAnswer")?;
                 shown.with_columns(&w.game).map_err(|_| "game.badAnswer")
             }
+            5 => ask::answer(&w.game, args),
             _ => Err("game.unknownQuery"),
         }
     }

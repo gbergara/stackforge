@@ -40,7 +40,7 @@ import { PIT, type Pit } from "../src/engine/data/pit";
 import { STACKS, TECH } from "../src/engine/data/tech";
 import { COST } from "../src/engine/family";
 import { TECHS } from "../src/engine/research";
-import { CLIMATE, MULT } from "../src/engine/funding";
+import { MULT } from "../src/engine/funding";
 import { SECTOR_MULT } from "../src/engine/ranking";
 import { GDP, NEWS, TECH as TECH_MOOD } from "../src/engine/macro";
 import { BASE as SELF_BASE, SMI } from "../src/engine/tax";
@@ -383,7 +383,6 @@ const tables = {
     }),
   ),
   regFees: REG_FEES,
-  moods: Object.values(CLIMATE).map(([, mood]) => mood),
   permits: {
     eeaFrom: permits.EEA_FROM,
     eeaTo: permits.EEA_TO,

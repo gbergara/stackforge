@@ -18,7 +18,6 @@ import { syncSkills } from "../src/engine/data/skills";
 import { GEAR, PERKS } from "../src/engine/data/gear";
 import { EVENTS } from "../src/engine/events";
 import { lendersNow } from "../src/engine/finance";
-import { nextRound, ROUNDS } from "../src/engine/funding";
 import { usedPCs } from "../src/engine/gear";
 import { EXCHANGES, listCompany } from "../src/engine/market";
 import { PROVIDERS } from "../src/engine/employment";
@@ -462,6 +461,14 @@ const boarded = (s: GameState, r: Rng) => {
     s.board = { seats, conf: r.int(5, 95), hist: [], since: 0 };
   }
 };
+const ROUNDS = [
+  { k: "angel", l: "Angel round", inv: 150_000, floor: 600_000 },
+  { k: "seed", l: "Seed", inv: 600_000, floor: 2_500_000 },
+  { k: "A", l: "Series A", inv: 4_000_000, floor: 12_000_000 },
+  { k: "B", l: "Series B", inv: 15_000_000, floor: 50_000_000 },
+  { k: "C", l: "Series C", inv: 40_000_000, floor: 150_000_000 },
+  { k: "ipo", l: "IPO", inv: 150_000_000, floor: 800_000_000 },
+];
 /** a company investors may want */
 const fundable = (s: GameState, r: Rng) => {
   boarded(s, r);
@@ -1703,7 +1710,7 @@ export const ACTIONS: Record<string, Make> = {
   },
   termSheet: (s, r) => {
     fundable(s, r);
-    const next = nextRound(s) ?? ROUNDS[5];
+    const next = ROUNDS.find((x) => !s.rounds?.some((y) => y.k === x.k)) ?? ROUNDS[5];
     const by = r.pick(["Sprout Capital", "Halcyon Fund"]);
     if (r.chance(0.95))
       s.termSheet = { k: next.k, l: next.l, by, inv: next.inv, pre: next.floor, expires: s.day + 9, countered: r.chance(0.2) };

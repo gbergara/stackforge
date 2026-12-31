@@ -6078,11 +6078,11 @@ describe("funding advice (M120)", () => {
     const F = await import("./funding");
     const s = newGame98(395);
     company(s, 900_000);
-    s.rounds = [{ k: "angel" }, { k: "seed" }, { k: "A" }] as never;
-    expect(plain(F.needs(s, "B")[0][0])).toMatch(/€2M ARR \(now/);
-    expect(F.fundingAdvice(s)).toBeNull();
+    s.rounds = ["angel", "seed", "A"].map((k) => ({ k, l: k, day: 0, inv: 1, pre: 1, by: "x" }));
+    expect(plain(F.funding(s).next!.needs[0].text)).toMatch(/€2M ARR \(now/);
+    expect(F.funding(s).advice).toBeNull();
     hire(s, "accountant", "t0", [10, 10, 60, 70], { track: "mgr", level: 4, lead: 60 } as never);
-    const a = F.fundingAdvice(s)!;
+    const a = F.funding(s).advice!;
     expect(plain(a.title)).toMatch(/Series B: not yet/);
     expect(plain(a.text)).toMatch(/Still missing/);
   });
@@ -6826,8 +6826,8 @@ describe("Series C pitch odds (M120)", () => {
     while (new Date(s.start).getFullYear() + Math.floor(s.day / 365) < 2024) s.day += 365;
     const pr = createProduct(s, { name: "Big", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"] });
     pr.mrr = 1_240_000;
-    const od = F.pitchOdds(s)!;
-    expect(F.nextRound(s)?.k).toBe("C");
+    const { k, odds: od } = F.funding(s).next!;
+    expect(k).toBe("C");
     expect(od.p).toBeGreaterThan(0.3);
     let ok = 0;
     const N = 400;

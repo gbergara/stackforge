@@ -7,7 +7,7 @@ export interface Game {
   start(init: Uint8Array): void;
   command(bytes: Uint8Array): void;
   advance(): Uint8Array;
-  query(kind: number): Uint8Array;
+  query(kind: number, args?: Uint8Array): Uint8Array;
   tick(): number;
 }
 const { loadDzygar } = (await import(/* @vite-ignore */ new URL(web + "dzygar.mjs", import.meta.url).href)) as {

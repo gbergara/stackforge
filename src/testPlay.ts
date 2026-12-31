@@ -3,6 +3,7 @@
 // person that a test holds stays the one in the game.
 import { game } from "../scripts/dzygarGame";
 import type { Action, GameState } from "./engine";
+import { answerWith } from "./engine/ask";
 import { rng, touchPeople } from "./engine/core";
 import { syncTitles } from "./engine/exec";
 import { serialize } from "./engine/state";
@@ -42,13 +43,22 @@ const update = (it: Bag, { set, gone }: News) => {
 /** the game the kernel has, as text: nothing to load when no test changed it by hand */
 let known = "";
 
-function send(s: GameState, what: Uint8Array) {
+function load(s: GameState) {
   s.draws = rng(s).draws;
-  const before = serialize(s);
-  if (before !== known) {
-    game.start(bytes.encode(before));
-    game.query(3); // all of it: the test has it already
-  }
+  const now = serialize(s);
+  if (now === known) return;
+  known = "";
+  game.start(bytes.encode(now));
+  game.query(3); // all of it: the test has it already
+  known = now;
+}
+answerWith((s, question) => {
+  load(s);
+  return JSON.parse(text.decode(game.query(5, bytes.encode(question))));
+});
+
+function send(s: GameState, what: Uint8Array) {
+  load(s);
   known = "";
   const command = new Uint8Array(8 + what.length);
   new DataView(command.buffer).setBigUint64(0, BigInt(game.tick()), true);

@@ -3,6 +3,7 @@
 // DecompressionStream: Chrome 91, Firefox 113, Safari 16.4.
 import { loadDzygar, packed } from "virtual:dzygar";
 import { type Action, type GameState, serialize } from "../engine";
+import { answerWith } from "../engine/ask";
 import { touchPeople } from "../engine/core";
 import { syncTitles } from "../engine/exec";
 import { tr } from "../i18n/core";
@@ -31,6 +32,7 @@ export async function startRules(): Promise<boolean> {
       program = await new Response(wasm).arrayBuffer();
     }
     kernel = await loadDzygar(program);
+    answerWith(answer);
     return true;
   } catch (e) {
     console.error("Dzygar didn't start", e);
@@ -75,6 +77,7 @@ function copy(k: Kernel, s: GameState) {
   if (day) place(s, people, day);
   syncTitles(s);
   touchPeople(s); // nothing worked out from the people before is reused
+  answers.clear();
 }
 /** The kernel, playing this game. */
 function playing(s: GameState): Kernel {
@@ -91,13 +94,35 @@ function restart(e: unknown) {
   console.error("Dzygar stopped", e);
   if (!kernel) return; // it is starting already
   kernel = known = null;
-  void startRules();
+  starting = startRules().finally(() => {
+    starting = null;
+  });
 }
 
 /** Somebody may have changed the screens' copy: the kernel takes the game from it next time. */
 export const changedByHand = () => {
   known = null;
+  answers.clear();
 };
+
+/** What the screens have asked since the game last changed (src/engine/ask.ts). */
+const answers = new Map<string, unknown>();
+let starting: Promise<boolean> | null = null;
+function answer(s: GameState, question: string): unknown {
+  if (known !== s)
+    answers.clear(); // another game
+  else if (answers.has(question)) return answers.get(question);
+  // it's back in a moment: React waits for it and draws the screen again (`Suspense` in main.tsx)
+  if (!kernel && starting) throw starting;
+  try {
+    const said = JSON.parse(text.decode(playing(s).query(5, bytes.encode(question))));
+    answers.set(question, said);
+    return said;
+  } catch (e) {
+    restart(e);
+    throw e;
+  }
+}
 
 /** Does something in the game, and says how it went. */
 export function play(s: GameState, a: Action): string {

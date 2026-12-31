@@ -45,7 +45,7 @@ describe("#212 whoever leaves takes no references with them", () => {
     const mentee = { ...me, id: "mentee", founder: false, role: "backend", mentor: "oldceo" };
     s.people.push(ceo as never, mentee as never);
     s.teams[0].members.push("oldceo", "mentee");
-    s.board = { conf: 20, seats: [] } as never;
+    s.board = { conf: 20, seats: [], hist: [], since: 0 } as never;
     replaceCeo(s, { yes: 1, no: 3 });
     expect(s.people.some((p) => p.id === "oldceo")).toBe(false);
     expect(s.people.find((p) => p.id === "mentee")!.mentor).toBeUndefined();

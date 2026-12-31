@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import "@xyflow/react/dist/style.css";
 import "./ui/styles.css";
@@ -16,7 +17,16 @@ if (redirect) {
   location.replace(redirect);
 } else {
   boot((canPlay) => {
-    createRoot(document.getElementById("root")!).render(canPlay ? <App /> : <OldBrowser />);
+    createRoot(document.getElementById("root")!).render(
+      canPlay ? (
+        // empty for the moment it takes the rules to start again, if they stop
+        <Suspense fallback={null}>
+          <App />
+        </Suspense>
+      ) : (
+        <OldBrowser />
+      ),
+    );
     balanceGrids();
   });
 }

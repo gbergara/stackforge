@@ -5,6 +5,7 @@ import { act, tick } from "../testPlay";
 import { fixture } from "../../scripts/perfFixture";
 import { syncSkills } from "../engine/data/skills";
 import { roleOf } from "../engine/data/people";
+import { funding } from "../engine/funding";
 import { titleOf } from "../engine/people";
 import { setLang } from "../i18n";
 import { BIG, inColumns } from "./columns";
@@ -145,12 +146,24 @@ describe.skipIf(!packed)("the rules on Dzygar, as the screens use them", () => {
   it("start again from the same game when something fails, and lose nothing (#400)", async () => {
     for (const s of [newGame(3), fixture(BIG + 5, 6)]) {
       pass(s, 2);
-      const before = serialize(s);
+      const before = serialize(s),
+        shown = funding(s);
+      expect(funding(s)).toBe(shown); // asked once until the game changes
       expect(play(s, { t: "unheardOf" } as never)).toMatch(/nothing was done/);
       expect(rulesOn()).toBe(false);
       expect(pass(s, 1)).toBe(false); // it is starting
       expect(serialize(s)).toBe(before);
-      expect(await startRules()).toBe(true);
+      const asked = () => {
+        try {
+          return funding(s);
+        } catch (e) {
+          return e;
+        }
+      };
+      const wait = asked();
+      expect(wait).toBeInstanceOf(Promise); // what React's Suspense waits for before it draws the screen again
+      expect(await wait).toBe(true);
+      expect(funding(s)).toEqual(shown);
       const straight = deserialize(before);
       expect([pass(s, 3), pass(straight, 3)]).toEqual([true, true]);
       s.mig = straight.mig; // which one-off repairs loading made: not part of the game

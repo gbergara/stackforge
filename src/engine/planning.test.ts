@@ -56,7 +56,23 @@ describe("[#352] one runway", () => {
       heads: 2,
       books: { rev: { "Client work|Invoices": 6000, "Asset sales|Old Co": 90_000 }, exp: {}, fin: 0, capex: 0, days: 30 },
     })) as never;
-    s.loans = [{ pmt: 1000, left: 10, apr: 8, lender: "Bank", bal: 9000 } as never];
+    s.loans = [
+      {
+        id: "l1",
+        lid: "b",
+        kind: "biz",
+        P: 10_000,
+        term: 12,
+        grace: 0,
+        start: 0,
+        missed: 0,
+        pmt: 1000,
+        left: 10,
+        apr: 8,
+        lender: "Bank",
+        bal: 9000,
+      } as never,
+    ];
     const pace = cashPace(s);
     expect(pace.earned).toBe(6000); // not the asset sale
     expect(pace.net).toBeCloseTo(mrr(s) + 6000 - burn(s) - 1000, 5);

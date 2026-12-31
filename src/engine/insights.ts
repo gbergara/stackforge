@@ -8,7 +8,7 @@ import { atRisk, exposureOf, hrCan } from "./employment";
 import { insolv } from "./insolvency";
 import { stepDone, executor, staleJobs } from "./exec";
 import { spreadThin } from "./work";
-import { fundingAdvice } from "./funding";
+import { funding } from "./funding";
 import { directorsFor } from "./orgs";
 import { opsNeed } from "./reliability";
 import { hrCov, recruitingAdvice } from "./hr";
@@ -184,7 +184,7 @@ export function insights(s: GameState): Insight[] {
       }
   }
   {
-    const fa = fundingAdvice(s);
+    const fa = funding(s).advice;
     if (fa?.raise) out.push({ level: "tip", title: say(fa.title), text: say(fa.text), go: "finance" });
   }
   for (const t of s.teams) {

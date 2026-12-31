@@ -7,6 +7,7 @@ pub mod advisor;
 pub mod agents;
 pub mod allhands;
 pub mod applicants;
+mod ask;
 pub mod assign;
 pub mod banks;
 pub mod board;

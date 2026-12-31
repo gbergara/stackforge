@@ -32,7 +32,7 @@ import { SuitReport } from "../SuitReport";
 import { Markets } from "./Markets";
 import { expectPay } from "../../engine/forecast";
 import { myRevenue, operatingRevenue } from "../../engine/ranking";
-import { climate, multiple, needs, nextRound, valuation, fundingAdvice, roundProgress, pitchOdds } from "../../engine/funding";
+import { funding } from "../../engine/funding";
 import { canChase, courtCost, courtName } from "../../engine/collections";
 import { CollectionHistoryByCustomer, CollectionTimeline, CollectionsOverviewCard, CollectionsPolicyCard } from "../CollectionHistory";
 import { collectionsPolicy } from "../../engine/collectionsPolicy";
@@ -1114,12 +1114,11 @@ function Chase({ s, i }: { s: GameState; i: GameState["receivables"][number] }) 
 }
 
 function Investors({ s }: { s: GameState }) {
-  const r = nextRound(s),
+  const { next: r, climate: cl, mood, multiple, worth, advice: fa } = funding(s),
+    ready = r?.needs.every((x) => x.ok),
     o = s.termSheet,
-    [cl, mood] = climate(s),
     cap = s.cap ?? [{ n: tr("You"), pct: 100, color: "#a98bff" }];
-  const val = valuation(s),
-    wait = (s.pitchAfter ?? 0) - s.day;
+  const wait = (s.pitchAfter ?? 0) - s.day;
   return (
     <div className="grid g2" style={{ alignItems: "start" }}>
       <div className="stack" style={{ gap: 14 }}>
@@ -1166,32 +1165,26 @@ function Investors({ s }: { s: GameState }) {
           </div>
         ) : r ? (
           <div className="card stack" style={{ gap: 8 }}>
-            {(() => {
-              const fa = fundingAdvice(s);
-              return fa ? (
-                <div className={`alert ${fa.raise ? "good" : "tip"}`}>
-                  <div>
-                    <b>{say(fa.title)}</b>
-                    <p className="small" style={{ margin: "2px 0 0" }}>
-                      {say(fa.text)}
-                    </p>
-                  </div>
+            {fa ? (
+              <div className={`alert ${fa.raise ? "good" : "tip"}`}>
+                <div>
+                  <b>{say(fa.title)}</b>
+                  <p className="small" style={{ margin: "2px 0 0" }}>
+                    {say(fa.text)}
+                  </p>
                 </div>
-              ) : (
-                <p className="tiny dim" style={{ margin: 0 }}>
-                  {tr("Hire a CFO (Finance Manager or above) or a CEO to get advice on when to raise.")}
-                </p>
-              );
-            })()}
+              </div>
+            ) : (
+              <p className="tiny dim" style={{ margin: 0 }}>
+                {tr("Hire a CFO (Finance Manager or above) or a CEO to get advice on when to raise.")}
+              </p>
+            )}
             <div className="cardh">
               <h3>{tr("Next round: {{l}}", { l: r.l })}</h3>
-              {(() => {
-                const ok = needs(s, r.k).every((x) => x[1]);
-                return <Pill k={ok ? "good" : "info"}>{ok ? tr("Ready to pitch") : tr("Not ready yet")}</Pill>;
-              })()}
+              <Pill k={ready ? "good" : "info"}>{ready ? tr("Ready to pitch") : tr("Not ready yet")}</Pill>
             </div>
             {(() => {
-              const pr = roundProgress(s, r.k);
+              const pr = r.progress;
               return pr.length ? (
                 <div className="stack" style={{ gap: 6 }}>
                   {pr.map((x) => {
@@ -1230,26 +1223,21 @@ function Investors({ s }: { s: GameState }) {
             <p className="small mute">
               {tr("A typical {{v0}} raises about {{v1}}. Before taking a meeting, investors want:", {
                 v0: r.l.toLowerCase(),
-                v1: fmtK(r.inv),
+                v1: fmtK(r.brings),
               })}
             </p>
-            {needs(s, r.k).map(([l, ok]) => (
+            {r.needs.map(({ text: l, ok }) => (
               <div key={l.key} className="row small" style={{ gap: 6 }}>
                 <span className={ok ? "good" : "mute"}>{ok ? "✓" : "○"}</span>
                 <span className={ok ? "" : "mute"}>{say(l)}</span>
               </div>
             ))}
-            <button
-              className="btn primary sm"
-              disabled={!needs(s, r.k).every((x) => x[1]) || wait > 0}
-              onClick={() => dispatch({ t: "pitch" })}
-            >
+            <button className="btn primary sm" disabled={!ready || wait > 0} onClick={() => dispatch({ t: "pitch" })}>
               {wait > 0 ? tr("Pitch again in {{wait}} days", { wait }) : tr("Pitch investors")}
             </button>
-            {needs(s, r.k).every((x) => x[1]) &&
+            {ready &&
               (() => {
-                const od = pitchOdds(s);
-                if (!od) return null;
+                const od = r.odds;
                 const tries = (s.pitches ?? []).filter((x) => x.round === r.k),
                   miss = tries.filter((x) => !x.ok).length;
                 const luck = miss ? tries.filter((x) => !x.ok).reduce((a, x) => a * (1 - x.p), 1) : 1;
@@ -1257,9 +1245,9 @@ function Investors({ s }: { s: GameState }) {
                   <div className="small" style={{ display: "grid", gap: 2 }}>
                     <span>
                       <span className="mute">{tr("Chance of a term sheet per pitch:")}</span>{" "}
-                      <b className="num">{Math.round(od.p * 100)}%</b> <span className="dim tiny">({tx(od.why)})</span>
+                      <b className="num">{Math.round(od.p * 100)}%</b> <span className="dim tiny">({say(od.why)})</span>
                     </span>
-                    {od.hint && <span>{tx(od.hint)}</span>}
+                    {od.hint && <span>{say(od.hint)}</span>}
                     {od.hint && miss > 0 && <span className="mute tiny">{tr("Angel rejections so far: {{miss}}", { miss })}</span>}
                     {!od.hint && miss > 0 && (
                       <span className="mute tiny">
@@ -1305,11 +1293,11 @@ function Investors({ s }: { s: GameState }) {
           </p>
           <div className="row between small">
             <span className="mute">{tr("Valuation multiple")}</span>
-            <span className="num">{tr("{{v0}}× ARR", { v0: multiple(s) })}</span>
+            <span className="num">{tr("{{v0}}× ARR", { v0: multiple })}</span>
           </div>
           <div className="row between small">
             <span className="mute">{tr("Your company, roughly")}</span>
-            <b className="num">{fmt$(val)}</b>
+            <b className="num">{fmt$(worth)}</b>
           </div>
         </div>
       </div>
@@ -1328,7 +1316,7 @@ function Investors({ s }: { s: GameState }) {
                 {tx(c.n)}
               </span>
               <span className="num">
-                {ownPct(c.pct)}%{val ? <span className="dim"> · {fmtK((val * c.pct) / 100)}</span> : null}
+                {ownPct(c.pct)}%{worth ? <span className="dim"> · {fmtK((worth * c.pct) / 100)}</span> : null}
               </span>
             </div>
           ))}

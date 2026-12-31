@@ -663,7 +663,6 @@ struct Lists {
     online: HashMap<String, String>,
     exchanges: Vec<Exchange>,
     forming: HashMap<String, Forming>,
-    moods: Vec<String>,
     #[serde(rename = "regFees")]
     reg_fees: HashMap<String, [f64; 3]>,
     gear: Vec<Gear>,
@@ -779,7 +778,6 @@ pub struct Tables {
     /// where companies are registered; without a country, for the rest
     pub forming: HashMap<String, Forming>,
     /// what investors felt each year from 1998
-    pub moods: Vec<String>,
     /// what registering costs in 2024: sole trader, limited company, corporation
     pub reg_fees: HashMap<String, [f64; 3]>,
     pub gear: Table<Gear>,
@@ -929,7 +927,6 @@ pub fn tables() -> &'static Tables {
             exchanges: l.exchanges,
             forming: l.forming,
             reg_fees: l.reg_fees,
-            moods: l.moods,
             gear: Table::new(l.gear, |g| &g.id),
             homes: Table::new(l.homes, |h| &h.id),
             cars: Table::new(l.cars, |c| &c.id),

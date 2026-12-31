@@ -1,0 +1,15 @@
+// [#400] Asking the rules on Dzygar what a screen shows: odds, estimates, advice (dzygar/game/src/ask.rs). Nothing in the
+// game changes. Who answers is plugged in: the game's kernel (src/ui/rules.ts), or the tests' (src/testPlay.ts).
+import type { GameState } from "./types";
+
+export type Question = { q: "funding" };
+type Answerer = (s: GameState, question: string) => unknown;
+
+let answerer: Answerer = () => {
+  throw new Error("nobody answers for the rules yet");
+};
+export const answerWith = (f: Answerer) => {
+  answerer = f;
+};
+/** The answer, in the shape the question's caller names. It may be shared: don't change it. */
+export const ask = <T>(s: GameState, question: Question) => answerer(s, JSON.stringify(question)) as T;

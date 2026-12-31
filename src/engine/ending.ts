@@ -13,7 +13,7 @@ import type { GameState } from "./types";
 import { fmt$, year } from "./core";
 import { kept, tr } from "../i18n/core";
 import { extraBalance } from "./accounts";
-import { valuation } from "./funding";
+import { funding } from "./funding";
 import { fmtRank } from "./ranking";
 import { homeEquity, carValue } from "./life";
 import { propEquity } from "./property";
@@ -46,7 +46,7 @@ const startYear = (s: GameState) => new Date(s.start).getFullYear();
 /** Your share of the company (the cap table's first line is you). */
 export const myPct = (s: GameState) => (s.company ? (s.cap?.[0]?.pct ?? 100) / 100 : 0);
 /** What the company is worth: its market value once listed, else the venture valuation. */
-export const companyValue = (s: GameState) => (s.stock ? s.stock.price * s.stock.shares : valuation(s));
+export const companyValue = (s: GameState) => (s.stock ? s.stock.price * s.stock.shares : funding(s).worth);
 /** Your personal net worth: accounts, home and property equity, car. */
 export const personalWorth = (s: GameState) => s.savings + extraBalance(s) + homeEquity(s) + carValue(s) + propEquity(s);
 export const stakeValue = (s: GameState) => myPct(s) * companyValue(s);

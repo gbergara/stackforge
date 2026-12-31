@@ -7,7 +7,7 @@ declare module "virtual:dzygar" {
     start(init: Uint8Array): void;
     command(bytes: Uint8Array): void;
     advance(): Uint8Array;
-    query(kind: number): Uint8Array;
+    query(kind: number, args?: Uint8Array): Uint8Array;
     tick(): number;
   }
   export function loadDzygar(wasm: ArrayBuffer): Promise<DzygarGame>;

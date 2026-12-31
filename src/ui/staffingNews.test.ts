@@ -148,7 +148,7 @@ it("records a CEO the board replaces as a departure and links to Leavers", () =>
   const old = makePerson(s, { name: "Old Ceo", cc: "ES", sk: [60, 60, 60, 60], techs: [], trait: "Calm" }, "ceo", 9000);
   old.hired = s.day - 600;
   s.people.push(old);
-  s.board = { conf: 20, seats: [] } as never;
+  s.board = { conf: 20, seats: [], hist: [], since: 0 } as never;
   const before = s.exits?.length ?? 0;
   replaceCeo(s, { yes: 1, no: 3 });
   expect(s.people.some((p) => p.id === old.id)).toBe(false);

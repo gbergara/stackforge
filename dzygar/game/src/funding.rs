@@ -1,4 +1,6 @@
 //! What investors ask for, and when the CFO or the CEO says to go and see them (`src/engine/funding.ts`).
+use serde::Serialize;
+
 use crate::actions::Reply;
 use crate::board::{after_round, ask};
 use crate::closing::{before_tax, recurring};
@@ -6,6 +8,7 @@ use crate::crew::is_founder;
 use crate::feed::{FeedText, Value, feed, join, msg};
 use crate::js::{euros, exp, fixed, grouped, ln, pow, round, tenths, text, to_places};
 use crate::json::Num;
+use crate::leavers::first_word;
 use crate::market::{logistic, platform};
 use crate::money::financing;
 use crate::rng::fnv;
@@ -16,7 +19,6 @@ use crate::state::{
 };
 use crate::stocks::{list_company, own_part};
 use crate::sunset::multiple;
-use crate::tables::tables;
 
 /// A funding round: what it usually brings, and the least a company is worth at it.
 pub struct Round {
@@ -26,22 +28,46 @@ pub struct Round {
     floor: f64,
     /// recurring revenue a month investors ask for
     pub asks: f64,
+    /// people they expect to find
+    people: f64,
 }
 const ROUNDS: [Round; 6] = [
-    round_of("angel", "Angel round", 150_000.0, 600_000.0, 0.0),
-    round_of("seed", "Seed", 600_000.0, 2_500_000.0, 5_000.0),
-    round_of("A", "Series A", 4_000_000.0, 12_000_000.0, 50_000.0),
-    round_of("B", "Series B", 15_000_000.0, 50_000_000.0, 2e6 / 12.0),
-    round_of("C", "Series C", 40_000_000.0, 150_000_000.0, 1e7 / 12.0),
-    round_of("ipo", "IPO", 150_000_000.0, 800_000_000.0, 5e7 / 12.0),
+    round_of("angel", "Angel round", 150_000.0, 600_000.0, 0.0, 0.0),
+    round_of("seed", "Seed", 600_000.0, 2_500_000.0, 5_000.0, 3.0),
+    round_of("A", "Series A", 4_000_000.0, 12_000_000.0, 50_000.0, 8.0),
+    round_of(
+        "B",
+        "Series B",
+        15_000_000.0,
+        50_000_000.0,
+        2e6 / 12.0,
+        25.0,
+    ),
+    round_of(
+        "C",
+        "Series C",
+        40_000_000.0,
+        150_000_000.0,
+        1e7 / 12.0,
+        0.0,
+    ),
+    round_of("ipo", "IPO", 150_000_000.0, 800_000_000.0, 5e7 / 12.0, 0.0),
 ];
-const fn round_of(k: &'static str, l: &'static str, brings: f64, floor: f64, asks: f64) -> Round {
+const fn round_of(
+    k: &'static str,
+    l: &'static str,
+    brings: f64,
+    floor: f64,
+    asks: f64,
+    people: f64,
+) -> Round {
     Round {
         k,
         l,
         brings,
         floor,
         asks,
+        people,
     }
 }
 const LOCAL: [&str; 3] = [
@@ -68,20 +94,63 @@ pub const PUBLIC: &str = "Public shareholders";
 const SHARES: [&str; 7] = [
     "#a98bff", "#5ad49a", "#ff8f6b", "#f2c94c", "#ff6b9e", "#8fb3ff", "#5fd3e6",
 ];
-/// How easy money was each year from 1998 to 2025.
-const CLIMATE: [f64; 28] = [
-    0.5, 1.1, 1.3, 0.3, 0.25, 0.4, 0.5, 0.6, 0.7, 0.8, 0.5, 0.3, 0.4, 0.45, 0.4, 0.55, 0.7, 0.85,
-    0.85, 0.95, 1.0, 1.05, 1.0, 1.5, 0.9, 0.6, 0.65, 0.7,
+/// How easy money was each year from 1998 to 2025, and what people said of it.
+const CLIMATE: [(f64, &str); 28] = [
+    (
+        0.5,
+        "Venture capital is scarce outside the US, but the internet is the talk of the town.",
+    ),
+    (
+        1.1,
+        "Dot-com fever: investors fund anything with .com in the name.",
+    ),
+    (
+        1.3,
+        "The bubble's peak. Money is everywhere, until it isn't.",
+    ),
+    (
+        0.3,
+        "The dot-com crash: funds have frozen and want profits.",
+    ),
+    (0.25, "Nuclear winter for startups. Very few deals."),
+    (0.4, "Slowly thawing. Investors want revenue."),
+    (0.5, "Web 2.0 is stirring."),
+    (0.6, "Web 2.0: investors are back, carefully."),
+    (0.7, "Social networks are hot."),
+    (0.8, "A good year to raise."),
+    (
+        0.5,
+        "The financial crisis: rounds are pulled at the last minute.",
+    ),
+    (0.3, "Europe's debt crisis bites. Little money around."),
+    (0.4, "Apps and the cloud are attracting money again."),
+    (0.45, "European startups look to the US for funding."),
+    (0.4, "Southern Europe's credit crunch: angels are cautious."),
+    (0.55, "European startup scenes are picking up."),
+    (0.7, "Unicorn hunting begins."),
+    (0.85, "Plenty of money for growth."),
+    (0.85, "Investors want a path to profit."),
+    (0.95, "Large funds, large rounds."),
+    (1.0, "Record funding."),
+    (1.05, "Mega-rounds everywhere."),
+    (1.0, "The pandemic: software is booming."),
+    (1.5, "Peak frenzy: the easiest year ever to raise."),
+    (0.9, "Rates are rising: valuations are falling."),
+    (0.6, "Funding winter: profit over growth."),
+    (0.65, "AI attracts the money, others struggle."),
+    (0.7, "A selective market."),
 ];
 
 pub fn next_round(s: &GameState) -> Option<&'static Round> {
     let closed = |k: &str| s.rounds.iter().flatten().any(|r| r.k == k);
     ROUNDS.iter().find(|r| !closed(r.k))
 }
+fn this_year(s: &GameState) -> (f64, &'static str) {
+    CLIMATE[s.year().clamp(1998.0, 2025.0) as usize - 1998]
+}
 fn climate(s: &GameState) -> f64 {
-    let year = s.year().clamp(1998.0, 2025.0) as usize - 1998;
     let live = s.products.iter().filter(|p| p.stage == "live");
-    CLIMATE[year] * live.fold(1.0, |a, p| f64::max(a, platform(s, p)))
+    this_year(s).0 * live.fold(1.0, |a, p| f64::max(a, platform(s, p)))
 }
 /// Money in short: €1.2M, €27k, €950.
 fn short(n: f64) -> String {
@@ -94,6 +163,12 @@ fn short(n: f64) -> String {
         a if a >= 1e4 => format!("{sign}€{}k", text(round(a / 1e3))),
         _ => euros(n),
     }
+}
+/// What investors would say the company is worth today.
+fn worth(s: &GameState) -> f64 {
+    let sales = recurring(s) * 12.0 * multiple(s.year());
+    let last = s.last_post.map_or(0.0, |v| v.0);
+    round(sales.max(last) / 1e4) * 1e4
 }
 /// Closed quarters in a row with a profit, up to three.
 fn profit_quarters(s: &GameState) -> usize {
@@ -165,8 +240,16 @@ fn needs(s: &GameState, k: &str) -> Vec<(FeedMessage, bool)> {
         _ => Vec::new(),
     }
 }
-/// What angels think of you: the chance of a term sheet, and what would help most.
-fn angels(s: &GameState, cl: f64) -> (f64, FeedMessage) {
+/// What angels think of you.
+struct Angels {
+    /// chance of a term sheet
+    p: f64,
+    /// what sets it
+    why: FeedMessage,
+    /// what would help most
+    hint: FeedMessage,
+}
+fn angels(s: &GameState, cl: f64) -> Angels {
     let me = s.people.iter().find(|p| is_founder(p));
     let repeat = s.clients.values().any(|c| *c.gigs >= 2.0);
     // each signal investors see doubles the odds; the best product is the one shown
@@ -189,8 +272,21 @@ fn angels(s: &GameState, cl: f64) -> (f64, FeedMessage) {
     let score = best.map_or(0, |(_, x)| count(&x)) as f64;
     let x = ln(0.45 / 0.55) + ln(cl) + score * ln(2.0);
     let p = logistic(x, 1.0, 0.0).clamp(0.05, 0.95);
+    let none = || msg("No product", &[]).into();
+    let why = msg(
+        "{{product}} · {{score}}/4 angel criteria · market ×{{climate}}",
+        &[
+            (
+                "product",
+                best.map_or_else(none, |(n, _)| n.as_str().into()),
+            ),
+            ("score", score.into()),
+            ("climate", fixed(cl, 2).into()),
+        ],
+    );
     let Some((product, signs)) = best else {
-        return (p, msg("Start a product to show investors.", &[]));
+        let hint = msg("Start a product to show investors.", &[]);
+        return Angels { p, why, hint };
     };
     let missing = match signs.iter().position(|v| !v) {
         Some(0) => "Finish the first version of {{product}} to show a beta demo.",
@@ -200,13 +296,14 @@ fn angels(s: &GameState, cl: f64) -> (f64, FeedMessage) {
         None => "You meet all four criteria. Even a strong pitch can be turned down.",
     };
     let v = [("product", product.as_str().into())];
-    (p, msg(missing, &v))
+    let hint = msg(missing, &v);
+    Angels { p, why, hint }
 }
 /// Chance that a pitch ends in a term sheet today.
 fn pitch_odds(s: &GameState, r: &Round) -> f64 {
     let cl = climate(s);
     match r.k {
-        "angel" => angels(s, cl).0,
+        "angel" => angels(s, cl).p,
         "ipo" => cl.clamp(0.2, 0.95),
         _ => {
             let fit = (recurring(s) / r.asks - 1.0).clamp(0.0, 1.0);
@@ -237,9 +334,11 @@ fn noise(key: &str) -> f64 {
     (-2.0 * ln(part(h))).sqrt() * (2.0 * core::f64::consts::PI * v).cos()
 }
 
+#[derive(Serialize)]
 pub struct Advice {
     /// go and raise it now
     pub raise: bool,
+    pub title: FeedMessage,
     pub text: FeedMessage,
 }
 /// [M120] What the CFO, or the CEO, says about the next round. A weak one misreads how easy money is.
@@ -257,9 +356,18 @@ pub fn advice(s: &GameState) -> Option<Advice> {
     let key = format!("{}:{}:fund", *s.day as i64 >> 5, who.id);
     let seen = cl * exp(0.25 * (1.0 - skill / 100.0) * noise(&key));
     let run = pace(s, 0.0).months.min(99.0);
+    let seat = if cfo.is_some() { "CFO" } else { "CEO" };
+    let name = format!("{} ({seat})", first_word(&who.name));
+    let title = |key: &str| msg(key, &[("name", name.as_str().into()), ("l", r.l.into())]);
     let asked = needs(s, r.k);
     if asked.iter().all(|x| x.1) {
-        return Some(qualified(s, r, cl, seen, run));
+        let (raise, text) = qualified(s, r, cl, seen, run);
+        let title = title(if raise {
+            "{{name}} recommends raising the {{l}} now"
+        } else {
+            "{{name}} suggests waiting before the {{l}}"
+        });
+        return Some(Advice { raise, title, text });
     }
     let missing = asked.into_iter().filter(|x| !x.1).map(|x| x.0).collect();
     let months = (r.asks > 0.0).then(|| months_to(s, r.asks)).flatten();
@@ -281,6 +389,7 @@ pub fn advice(s: &GameState) -> Option<Advice> {
     };
     Some(Advice {
         raise: false,
+        title: title("{{name}} on the {{l}}: not yet"),
         text: msg(
             "Still missing: {{v0}}.{{v1}}",
             &[
@@ -290,7 +399,7 @@ pub fn advice(s: &GameState) -> Option<Advice> {
         ),
     })
 }
-fn qualified(s: &GameState, r: &Round, cl: f64, seen: f64, run: f64) -> Advice {
+fn qualified(s: &GameState, r: &Round, cl: f64, seen: f64, run: f64) -> (bool, FeedMessage) {
     let rich = run >= 24.0 && *s.cash > r.brings;
     let raise = !rich && (seen >= 0.6 || run < EASY_MONTHS);
     let text = if raise {
@@ -303,16 +412,13 @@ fn qualified(s: &GameState, r: &Round, cl: f64, seen: f64, run: f64) -> Advice {
             let mood = if seen >= 1.0 { "keen" } else { "open" };
             msg("Investors are {{v0}} this year.", &[("v0", mood.into())])
         };
-        let sales = recurring(s) * 12.0 * multiple(s.year());
-        let last = s.last_post.map_or(0.0, |v| v.0);
-        let worth = round(sales.max(last) / 1e4) * 1e4;
         let floor = r.floor * cl.clamp(0.4, 1.5);
         msg(
             "You qualify. {{v0}} Roughly {{v1}} at a valuation near {{v2}}. About {{v3}}% of pitches get a term sheet: expect to try more than once. Pitch in Finance → Investors.",
             &[
                 ("v0", v0.into()),
                 ("v1", short(r.brings).into()),
-                ("v2", short(floor.max(worth)).into()),
+                ("v2", short(floor.max(worth(s))).into()),
                 ("v3", round(pitch_odds(s, r) * 100.0).into()),
             ],
         )
@@ -332,7 +438,109 @@ fn qualified(s: &GameState, r: &Round, cl: f64, seen: f64, run: f64) -> Advice {
             &[("v0", left.into())],
         )
     };
-    Advice { raise, text }
+    (raise, text)
+}
+
+/// Something investors want before they take a meeting.
+#[derive(Serialize)]
+struct Need {
+    text: FeedMessage,
+    ok: bool,
+}
+/// How far the next round's figures are.
+#[derive(Serialize)]
+struct Progress {
+    l: &'static str,
+    now: f64,
+    need: f64,
+    money: bool,
+}
+#[derive(Serialize)]
+struct Odds {
+    p: f64,
+    why: FeedMessage,
+    hint: Option<FeedMessage>,
+}
+#[derive(Serialize)]
+struct Next {
+    k: &'static str,
+    l: &'static str,
+    brings: f64,
+    /// recurring revenue a month they ask for
+    asks: f64,
+    needs: Vec<Need>,
+    progress: Vec<Progress>,
+    odds: Odds,
+}
+/// Everything the investors' screen shows.
+#[derive(Serialize)]
+pub struct Funding {
+    climate: f64,
+    mood: &'static str,
+    multiple: f64,
+    worth: f64,
+    next: Option<Next>,
+    advice: Option<Advice>,
+}
+fn progress(s: &GameState, r: &Round) -> Vec<Progress> {
+    let m = recurring(s);
+    let mut all = Vec::new();
+    if r.asks > 0.0 {
+        let yearly = matches!(r.k, "B" | "C" | "ipo");
+        let (l, times) = if yearly {
+            ("ARR (MRR × 12)", 12.0)
+        } else {
+            ("MRR", 1.0)
+        };
+        all.push(Progress {
+            l,
+            now: m * times,
+            need: r.asks * times,
+            money: true,
+        });
+    }
+    if r.people > 0.0 {
+        all.push(Progress {
+            l: "People",
+            now: s.people.len() as f64,
+            need: r.people,
+            money: false,
+        });
+    }
+    all
+}
+pub fn funding(s: &GameState) -> Funding {
+    let cl = climate(s);
+    let next = next_round(s).map(|r| {
+        let (why, hint) = if r.k == "angel" {
+            let a = angels(s, cl);
+            (a.why, Some(a.hint))
+        } else {
+            (reasons(s, r, cl), None)
+        };
+        let needs = needs(s, r.k).into_iter();
+        Next {
+            k: r.k,
+            l: r.l,
+            brings: r.brings,
+            asks: r.asks,
+            needs: needs.map(|(text, ok)| Need { text, ok }).collect(),
+            progress: progress(s, r),
+            odds: Odds {
+                p: pitch_odds(s, r),
+                why,
+                hint,
+            },
+        }
+    });
+    Funding {
+        climate: cl,
+        mood: this_year(s).1,
+        multiple: multiple(s.year()),
+        worth: worth(s),
+        next,
+        advice: advice(s),
+    }
 }
 
 fn say(key: &str) -> Reply {
@@ -401,14 +609,13 @@ pub fn pitch(s: &mut GameState) -> Reply {
         s.pitch_after = Some(Num(day + 30.0));
         let odds: Value = round(p * 100.0).into();
         if r.k == "angel" {
-            let hint = angels(s, cl).1;
+            let hint = angels(s, cl).hint;
             return Some(msg(
                 "Angels passed ({{chance}}% chance). {{hint}} Try again in 30 days.",
                 &[("chance", odds), ("hint", hint.into())],
             ));
         }
-        let year = s.year().clamp(1998.0, 2025.0) as usize - 1998;
-        let mood = msg(&tables().moods[year], &[]);
+        let mood = msg(this_year(s).1, &[]);
         return Some(msg(
             "No term sheet this time (the odds were {{v0}}%: {{why}}). {{mood}} Try again in 30 days.",
             &[
