@@ -1,11 +1,10 @@
 #!/bin/sh
-# [#321] Build what runs on the Dzygar kernel (github.com/gbergara/dzygar): game (all the rules, being ported) or
-# workforce (the large-company model). Leaves the .wasm and the kernel's own loader in dzygar/<name>/target/web/.
-# Usage: sh scripts/build-dzygar.sh [game|workforce]
+# [#321] Build what runs on the Dzygar kernel (github.com/gbergara/dzygar): the rules (dzygar/game). Leaves the .wasm and
+# the kernel's own loader in dzygar/game/target/web/.
+# Usage: sh scripts/build-dzygar.sh
 # To try an unreleased kernel: DZYGAR=/path/to/dzygar sh scripts/build-dzygar.sh
 set -eu
-name=${1:-game}
-cd "$(dirname -- "$0")/../dzygar/$name"
+cd "$(dirname -- "$0")/../dzygar/game"
 export CARGO_TARGET_DIR="$PWD/target"
 from=$PWD
 if [ -n "${DZYGAR:-}" ]; then
@@ -21,5 +20,5 @@ loader=$(cargo metadata --format-version 1 --manifest-path "$from/Cargo.toml" |
   node -e 'const m=JSON.parse(require("fs").readFileSync(0,"utf8"));console.log(m.packages.find((p)=>p.name==="dzygar-wasm").manifest_path.replace(/Cargo\.toml$/,"js/dzygar.mjs"))')
 mkdir -p target/web
 cp "$loader" target/web/
-cp "target/wasm32-unknown-unknown/release/stackforge_$name.wasm" target/web/
-wc -c "target/web/stackforge_$name.wasm"
+cp "target/wasm32-unknown-unknown/release/stackforge_game.wasm" target/web/
+wc -c "target/web/stackforge_game.wasm"

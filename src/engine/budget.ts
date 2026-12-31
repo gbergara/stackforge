@@ -14,9 +14,6 @@ import { kitFor, pcSpeed, perksMonthly } from "./gear";
 import { deptCap, valuationSd } from "./hr";
 import { financeTier } from "./forecast";
 import { ssRate } from "./data/countries";
-import { FEATURES } from "./features";
-import { columnTeamPayroll, workforceTeamPayroll } from "./workforceCutover";
-import type { WorkforceMapping } from "./workforceAdapter";
 const FIXED = ["Recruiting", "Office", "Equipment", "Infrastructure", "Training", "Legal & admin", "Finance", "Other"] as const;
 /** Purchases (capex) that a budget covers: machines and desks, office perks, renovations. Not deposits or buying property. */
 const CAPEX_LINE: Record<string, string> = {
@@ -151,20 +148,17 @@ export function proposeBudget(s: GameState): { lines: Record<string, number>; wh
 export const budgetTotal = (b: { lines: Record<string, number> }) => Object.values(b.lines).reduce((a, v) => a + v, 0);
 /** This year's budget, if you set one. */
 export const budgetNow = (s: GameState) => (s.budget && s.budget.y === dateOf(s).getFullYear() ? s.budget : null);
-/** Monthly headroom on a team's salary line: its budget minus today's payroll. Infinity when there's no budget. */
-function referenceTeamPayroll(s: GameState, team: string) {
+/** A team's monthly payroll today, with employer social security. */
+export function teamPayroll(s: GameState, team: string) {
   const t = s.teams.find((x) => x.id === team);
   return s.people.filter((p) => t?.members.includes(p.id)).reduce((a, p) => a + p.salary * (p.founder ? 1 : 1 + employerSS(s, p)), 0);
 }
-/** A team's monthly payroll today, with employer social security. */
-export function teamPayroll(s: GameState, team: string) {
-  return FEATURES.workforceCutover ? columnTeamPayroll(s, team) : referenceTeamPayroll(s, team);
-}
-export function teamHeadroom(s: GameState, team: string, mapping: WorkforceMapping | null = null) {
+/** Monthly headroom on a team's salary line: its budget minus today's payroll. Infinity when there's no budget. */
+export function teamHeadroom(s: GameState, team: string) {
   const b = budgetNow(s),
     k = "team:" + team;
   if (!b || b.lines[k] == null) return Infinity;
-  return b.lines[k] - (mapping ? workforceTeamPayroll(s, mapping, team) : teamPayroll(s, team));
+  return b.lines[k] - teamPayroll(s, team);
 }
 /** [M120] Who looks after the budget: the Finance team's lead, else your most senior accountant (or finance C-level). */
 export function financeLead(s: GameState) {

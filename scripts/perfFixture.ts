@@ -1,5 +1,5 @@
-// [#321] Repeatable public performance fixtures (no real player saves): 100–1,000-person companies and a 5M row
-// harness live in workforceBench.ts. Shared by the Node benchmark and the browser/Safari baseline.
+// [#321] Repeatable public performance fixtures (no real player saves): 100–1,000-person companies.
+// Shared by the Node benchmark and the browser/Safari baseline.
 import { act, tick } from "../src/testPlay";
 import { registerNow } from "../src/engine/incorporation";
 import { newGame } from "../src/engine";

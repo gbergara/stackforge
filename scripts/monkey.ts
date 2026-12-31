@@ -32,11 +32,8 @@ import { GEAR, PERKS } from "../src/engine/data/gear";
 import { lendersNow } from "../src/engine/finance";
 import { HOMES } from "../src/engine/data/life";
 import { setLang } from "../src/i18n";
-import { ShadowWorkforceMonitor } from "../src/engine/workforceShadow";
-import { FEATURES } from "../src/engine/features";
 // LANG=es plays in Spanish: the game must come out exactly the same in every language
 if (process.env.SF_LANG) setLang(process.env.SF_LANG);
-if (process.env.CUTOVER) FEATURES.workforceCutover = true;
 const log: string[] = [];
 // [bot log] every action the bot takes, by name and arguments, so a failure can be traced and replayed. BOTLOG=dir
 // writes, per seed, the full action log and the game state at the first issue (CI attaches them to a failed run).
@@ -108,7 +105,6 @@ const ROLES = [
   "cso",
   "ceo",
 ] as const;
-const shadow = process.env.SHADOW ? new ShadowWorkforceMonitor("float64") : null;
 const issues = new Map<string, string>();
 const note = (k: string, d: string) => {
   if (!issues.has(k)) {
@@ -1271,10 +1267,6 @@ for (const seed of seeds) {
       note("TICK CRASH " + (e as Error).message, `seed ${seed} day ${s.day} ${(e as Error).stack?.split("\n").slice(1, 3).join(" ")}`);
       break;
     }
-    if (shadow) {
-      const errors = shadow.check(s);
-      if (errors.length) note(`SHADOW WORKFORCE: ${errors[0]}`, `seed ${seed} day ${s.day}: ${errors.join(" | ").slice(0, 360)}`);
-    }
     if (d === 0) for (const p of s.people) if (p.office) p.mode = "remote";
     {
       const pre = d % 15 === 0 ? new Set<string>() : null;
@@ -1306,7 +1298,6 @@ for (const seed of seeds) {
   );
 }
 console.log("ISSUES:");
-if (shadow) console.log(shadow.summary());
 for (const [k, v] of issues) console.log(" ", k, "→", v);
 console.log("cash mismatches:", cashN);
 if (process.env.DUMP) {

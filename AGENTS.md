@@ -94,7 +94,7 @@ scheduling, WASM bindings or another reusable primitive), contribute it upstream
 copying or vendoring the kernel in Stackforge. Test against a local Dzygar checkout with
 `DZYGAR=/path/to/dzygar npm run build:rules` (the build swaps the pinned crates for `$DZYGAR/crates/*`), then bump the
 pinned tag in `dzygar/*/Cargo.toml` once the upstream change lands. Keep Stackforge's game rules, data and tables in
-`dzygar/game` and `dzygar/workforce`.
+`dzygar/game`.
 
 Biome (`biome.json`) also enforces that `src/engine` never imports React or the UI. Its accessibility rules are errors:
 use a real `<button>` (`alink` looks like a link, `linkbtn` like text), a dialog's `Backdrop` from `kit.tsx`, and a
