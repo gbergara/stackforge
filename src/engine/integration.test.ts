@@ -3034,7 +3034,9 @@ describe("team duties", () => {
     for (let i = 0; i < 3; i++) hire(s, "support", sup.id);
     act(s, { t: "teamDuties", team: s.teams[0].id, duties: ["build", "ops", "growth"] });
     expect(teamNeeds(s, s.teams[0]).some((n) => n.role === "support")).toBe(false); // not their job any more
-    // a full-stack dev in a support-only team answers tickets rather than building
+    // with tickets waiting, a full-stack dev in a support-only team answers them rather than looking after the servers
+    p.fx.backlog = 50;
+    p.tasks = [];
     const dev = hire(s, "fullstack", sup.id) as unknown as Person,
       did = workday(s, dev).filter((a) => a.target?.kind === "product");
     expect(did.length).toBeGreaterThan(0);
@@ -6077,6 +6079,7 @@ describe("organizations (M120)", () => {
     newOrg(s, "build");
     const load = () => {
       const o = s.orgs!.find((x) => x.duty === "build")!;
+      o.manualProducts = false; // it splits its products among its teams
       o.teams = [s.teams[0].id];
       return O.orgState(s, o.id).work[0].load;
     };
