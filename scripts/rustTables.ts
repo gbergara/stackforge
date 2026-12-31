@@ -16,6 +16,7 @@ import { CATS, MODELS, MODEL_HOW } from "../src/engine/data/categories";
 import { CURRENCIES } from "../src/engine/data/currency";
 import { NC_DEFAULT, NC_LAW } from "../src/engine/data/clauses";
 import { PROBATION } from "../src/engine/data/probation";
+import { DISMISSAL_RULES } from "../src/engine/data/dismissals";
 import { BASE_RATE } from "../src/engine/data/finance";
 import {
   BIG_CLIENTS,
@@ -226,6 +227,7 @@ const tables = {
   noncompete: [...Object.entries(NC_LAW), ["", NC_DEFAULT] as const].map(([cc, l]) => ({ cc, max: l.max, pay: l.pay, enforce: l.enforce })),
   probation: PROBATION,
   severance: WORLD.flatMap((w) => (w.terms ? [{ cc: w.cc, notice: w.terms[0], weeks: w.terms[1], cap: w.terms[2] }] : [])),
+  dismissals: DISMISSAL_RULES,
   bigTypes: [...BIG_TYPES],
   gigs: { gig: GIG_KINDS.map(gig), project: PROJECT_KINDS.map(gig) },
   languages: ["PHP", "Perl", "Python", "JavaScript", "Java"].map((l) => [l, TECH[l].y]),

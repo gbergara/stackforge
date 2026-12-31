@@ -84,6 +84,20 @@ pub struct Permits {
     pub km: Path,
     pub h1b: Path,
 }
+/// A collective-dismissal rule outside the EU/EEA, UK and US.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DismissalRule {
+    pub cc: String,
+    pub from: f64,
+    pub to: Option<f64>,
+    pub window: f64,
+    pub min: Option<f64>,
+    pub share: Option<f64>,
+    pub staff_min: Option<f64>,
+    pub tiers: Option<Vec<(f64, f64)>>,
+    pub days: f64,
+}
 #[derive(Deserialize)]
 pub struct Country {
     pub cc: String,
@@ -659,6 +673,7 @@ struct Lists {
     noncompete: Vec<NonCompete>,
     probation: HashMap<String, f64>,
     severance: Vec<Severance>,
+    dismissals: Vec<DismissalRule>,
     holidays: Vec<PaidHolidays>,
     employers: Vec<EmployerRate>,
     #[serde(rename = "selfBase")]
@@ -776,6 +791,7 @@ pub struct Tables {
     /// months of probation by country
     pub probation: HashMap<String, f64>,
     pub severance: Table<Severance>,
+    pub dismissals: Vec<DismissalRule>,
     pub holidays: Table<PaidHolidays>,
     pub employers: Table<EmployerRate>,
     /// Spain's least contribution base for the self-employed
@@ -921,6 +937,7 @@ pub fn tables() -> &'static Tables {
             noncompete: Table::new(l.noncompete, |n| &n.cc),
             probation: l.probation,
             severance: Table::new(l.severance, |x| &x.cc),
+            dismissals: l.dismissals,
             holidays: Table::new(l.holidays, |x| &x.cc),
             employers: Table::new(l.employers, |x| &x.cc),
             self_base: l.self_base,

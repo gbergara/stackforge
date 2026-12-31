@@ -21,6 +21,7 @@ import { toReplace } from "./exits";
 import { cashPace } from "./runway";
 import { hrRetention } from "./hr";
 import { quitHazard } from "./people";
+import { CITIES } from "./data/offices";
 
 let s: GameState;
 let n = 0;
@@ -241,6 +242,113 @@ describe("[#355] the law", () => {
     });
     expect(staff()).toHaveLength(24);
     expect(layoffRule(s, layoffOrder(s).slice(0, 4))).toMatchObject({ n: 10, staff: 30 });
+  });
+});
+
+describe("[#362] dismissal law by country and year", () => {
+  const at = (st: GameState, y: number, m: number, d: number) => {
+    st.day = Math.round((Date.UTC(y, m - 1, d) - new Date(st.start).getTime()) / 864e5);
+    return st;
+  };
+  const lawState = (cc: string, year: number, n: number) => {
+    const c = CITIES.find((x) => x.cc === cc)!;
+    s = newGame(11, c.id, "Cutco", year);
+    s.savings += 3000;
+    registerNow(s, "Cutco", "llc");
+    s.bank = true;
+    s.cash = 5_000_000;
+    s.offices = [
+      {
+        id: "of0",
+        city: c.id,
+        kind: "office",
+        name: "HQ",
+        m2: 600,
+        desks: 600,
+        cond: 70,
+        own: false,
+        rent: 3000,
+        value: 0,
+        deposit: 0,
+        since: 0,
+        loan: null,
+      },
+    ] as never;
+    s.hq = "of0";
+    s.people[0].office = "of0";
+    for (let i = 0; i < n; i++) hire("backend");
+    return s;
+  };
+  /** Announce a cut through the game's action (Dzygar): the days it waits, or null if it happens at once. */
+  const wait = (cc: string, year: number, staff: number, cut: number, day?: [number, number, number], prep?: (st: GameState) => void) => {
+    const st = lawState(cc, year, staff);
+    if (day) at(st, ...day);
+    prep?.(st);
+    const ids = layoffOrder(st)
+      .slice(0, cut)
+      .map((p) => p.id);
+    expect(ids).toHaveLength(cut);
+    act(st, { t: "layoff", ids });
+    if (!st.layoffNotice) {
+      expect(st.people.filter((p) => !p.founder)).toHaveLength(staff - cut);
+      return null;
+    }
+    return st.layoffNotice.due - st.day;
+  };
+  it("UK: TULRCA s.188 counts 20 redundancies in 90 days; 30 days for 20–99, 90 days for 100+ until 6 Apr 2013, then 45", () => {
+    expect(wait("GB", 2012, 120, 19)).toBeNull();
+    expect(wait("GB", 2012, 120, 20)).toBe(30);
+    expect(wait("GB", 2012, 120, 99)).toBe(30);
+    expect(wait("GB", 2012, 120, 100)).toBe(90);
+    expect(wait("GB", 2013, 120, 100, [2013, 4, 5])).toBe(90);
+    expect(wait("GB", 2013, 120, 100, [2013, 4, 6])).toBe(45);
+    expect(wait("GB", 2013, 120, 99, [2013, 4, 6])).toBe(30);
+  });
+  it("Spain: the economic-dismissal notice falls from 30 to 15 days on 19 Sep 2010 (Ley 35/2010)", () => {
+    const paid = (d: number) => {
+      const st = lawState("ES", 2010, 1),
+        p = staff()[0],
+        before = st.cash;
+      at(st, 2010, 9, d);
+      act(st, { t: "layoff", ids: [p.id] });
+      expect(st.people.some((x) => x.id === p.id)).toBe(false);
+      return { paid: before - st.cash, salary: p.salary };
+    };
+    const before = paid(18),
+      after = paid(19),
+      daily = (before.salary * 12) / 365;
+    expect(before.paid - after.paid).toBeCloseTo(15 * daily - (20 * daily) / 365, -1);
+  });
+  it("China: 30 days; any economic layoff under the 1994 Law, then 20 people or 10% under the 2008 Labor Contract Law", () => {
+    expect(wait("CN", 2007, 100, 1)).toBe(30);
+    expect(wait("CN", 2010, 100, 9)).toBeNull();
+    expect(wait("CN", 2010, 100, 10)).toBe(30);
+    expect(wait("CN", 2010, 50, 4)).toBeNull();
+    expect(wait("CN", 2010, 50, 5)).toBe(30);
+  });
+  it("India: three months at 300+ workers (1976), 100+ (1984) and 300+ again under the IR Code (21 Nov 2025)", () => {
+    expect(wait("IN", 2010, 100, 1)).toBe(90);
+    expect(wait("IN", 2010, 100, 1, [2025, 11, 20])).toBe(90);
+    expect(wait("IN", 2010, 100, 1, [2025, 11, 21])).toBeNull();
+    expect(wait("IN", 2026, 300, 1)).toBe(90);
+    expect(wait("IN", 2010, 99, 1)).toBeNull();
+    // staff cut in the last 30 days still count toward the 100-worker threshold
+    expect(
+      wait("IN", 2010, 99, 1, [2010, 5, 10], (st) => {
+        st.layoffs = [{ d: st.day, n: 2, of: 101, by: { IN: 2 } }];
+      }),
+    ).toBe(90);
+  });
+  it("South Korea: any managerial dismissal needs 50 days from 20 Feb 1998; none before", () => {
+    expect(wait("KR", 1997, 10, 1)).toBeNull();
+    expect(wait("KR", 1998, 10, 1, [1998, 2, 19])).toBeNull();
+    expect(wait("KR", 1998, 10, 1, [1998, 2, 20])).toBe(50);
+  });
+  it("Russia: three months for 50 redundancies in 30 days from 1 Feb 2002; none before", () => {
+    expect(wait("RU", 2001, 60, 50, [2001, 2, 1])).toBeNull();
+    expect(wait("RU", 2002, 60, 50, [2002, 1, 31])).toBeNull();
+    expect(wait("RU", 2002, 60, 49, [2002, 2, 1])).toBeNull();
+    expect(wait("RU", 2002, 60, 50, [2002, 2, 1])).toBe(90);
   });
 });
 

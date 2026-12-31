@@ -93,6 +93,7 @@ pub fn severance(s: &GameState, p: &Person, probation: bool, economic: bool) -> 
         m,
         d,
         s.year(),
+        crate::permits::today(s),
         s.people.len(),
         economic,
     );
@@ -105,12 +106,12 @@ pub fn severance(s: &GameState, p: &Person, probation: bool, economic: bool) -> 
 }
 
 /// The parts owed: a month's pay `m`, a day's `d`, after some years in a company of `staff` people.
-fn owed(cc: &str, yrs: f64, m: f64, d: f64, y: f64, staff: usize, economic: bool) -> Vec<f64> {
+fn owed(cc: &str, yrs: f64, m: f64, d: f64, y: f64, today: f64, staff: usize, economic: bool) -> Vec<f64> {
     let steps = |all: &[(f64, f64)], after: f64| by_years(yrs, all, after);
     match cc {
         "ES" if economic => vec![
             (12.0 * m).min(20.0 * d * yrs),
-            if y < 2011.0 { 30.0 } else { 15.0 } * d,
+            if today < 20_100_919.0 { 30.0 } else { 15.0 } * d,
         ],
         "ES" => {
             let (days, cap) = if y < 2012.0 {

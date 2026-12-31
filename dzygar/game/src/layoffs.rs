@@ -241,7 +241,8 @@ fn carry_out(s: &mut GameState, ids: &[String], care: bool) -> Reply {
     feed(s, "bad", head, body, None, None);
     Some(msg("{{n}} people have left.", &[("n", n.into())]))
 }
-/// Days of consultation the law asks for, for the staff cuts of a country together.
+/// Days of consultation the law asks for, for the staff cuts of a country together. Rules outside the EU/EEA, UK
+/// and US come from `tables().dismissals` (`src/engine/data/dismissals.ts`).
 fn consultation(s: &GameState, going: &[&Person]) -> Option<f64> {
     let own = |p: &&&Person| !matches!(engaged(s, p), "contractor" | "freelance");
     let mut by: IndexMap<&str, f64> = IndexMap::new();
@@ -249,6 +250,7 @@ fn consultation(s: &GameState, going: &[&Person]) -> Option<f64> {
         *by.entry(employment_country(s, p)).or_default() += 1.0;
     }
     let from = &tables().permits.eea_from;
+    let day = today(s);
     let mut days: Option<f64> = None;
     for (cc, now) in by {
         let past = |within: f64| {
@@ -274,24 +276,57 @@ fn consultation(s: &GameState, going: &[&Person]) -> Option<f64> {
             }
             continue;
         }
-        if cc != "GB" && from.get(cc).is_none_or(|d| today(s) < *d) {
+        if cc == "GB" {
+            let n = now + past(90.0);
+            if n >= 20.0 {
+                let wait = if n >= 100.0 {
+                    if day >= 20_130_406.0 { 45.0 } else { 90.0 }
+                } else {
+                    30.0
+                };
+                days = Some(days.unwrap_or(0.0).max(wait));
+            }
             continue;
         }
-        let within = if matches!(cc, "ES" | "GB") {
-            90.0
-        } else {
-            30.0
-        };
-        let (n, all) = (now + past(within), here + past(within));
-        let least = match all {
-            _ if cc == "GB" => 20.0,
-            _ if all >= 300.0 => 30.0,
-            _ if all >= 100.0 => (all / 10.0).ceil(),
-            _ if cc == "ES" || all > 20.0 => 10.0,
-            _ => f64::INFINITY,
-        };
-        if n >= least {
-            days = Some(days.unwrap_or(0.0).max(30.0));
+        if from.get(cc).is_some_and(|d| day >= *d) {
+            let within = if cc == "ES" { 90.0 } else { 30.0 };
+            let (n, all) = (now + past(within), here + past(within));
+            let least = if all >= 300.0 {
+                30.0
+            } else if all >= 100.0 {
+                (all / 10.0).ceil()
+            } else if cc == "ES" || all > 20.0 {
+                10.0
+            } else {
+                f64::INFINITY
+            };
+            if n >= least {
+                days = Some(days.unwrap_or(0.0).max(30.0));
+            }
+            continue;
+        }
+        for r in tables()
+            .dismissals
+            .iter()
+            .filter(|r| r.cc == cc && day >= r.from && r.to.is_none_or(|to| day < to))
+        {
+            let (n, all) = (now + past(r.window), here + past(r.window));
+            if r.staff_min.is_some_and(|m| all < m) {
+                continue;
+            }
+            let hit = match r.tiers.as_deref() {
+                Some(tiers) => tiers.iter().any(|(w, min)| now + past(*w) >= *min),
+                None => {
+                    let least = r
+                        .min
+                        .unwrap_or(f64::INFINITY)
+                        .min(r.share.map_or(f64::INFINITY, |share| (share * all).ceil()));
+                    n >= least
+                }
+            };
+            if hit {
+                days = Some(days.unwrap_or(0.0).max(r.days));
+            }
         }
     }
     days
