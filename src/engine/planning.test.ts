@@ -2,8 +2,10 @@
 import {
   act,
   adoptAdvisorGoal,
+  advisorReport,
   createProduct,
   focusOptions,
+  goalOf,
   makePerson,
   newGame,
   proposals,
@@ -17,9 +19,8 @@ import {
 import { plain } from "../i18n/messages";
 import { beforeEach, describe, expect, it } from "vitest";
 import { deserialize, serialize, type GameState, type Person, type RoleId } from "./index";
-import { advisorReport } from "./advisor";
 import type { Okr } from "./exec";
-import { cantAfford, goalPace, goalSolves, planCoverage, planSize, problems, seatWorries } from "./planning";
+import { goalPace, planSize, problems, seatWorries } from "./planning";
 import { canAfford, cashPace, runway } from "./runway";
 import { burn, mrr } from "./ledger";
 
@@ -108,8 +109,8 @@ describe("[#352] the plan answers the problems", () => {
       const props = proposals(s),
         plan = recommended(s, props, strategyOf(s));
       expect(plan.length).toBeLessThanOrEqual(3);
-      expect(plan.some((o) => goalSolves(o, "runway", advisorReport(s)))).toBe(true);
-      expect(plan.some((o) => cantAfford(s, o))).toBe(false);
+      expect(plan.some((o) => goalOf(s, o).solves.includes("runway"))).toBe(true);
+      expect(plan.some((o) => goalOf(s, o).tooDear)).toBe(false);
       expect(kinds(plan)).not.toContain("heads");
     }
   });
@@ -141,15 +142,15 @@ describe("[#352] the plan answers the problems", () => {
     hire("cso", { track: "mgr", level: 7, sk: [60, 60, 99, 99] });
     s.products[0].debt = 90;
     const props = proposals(s),
-      r = advisorReport(s),
       adv = props.filter((o) => o.kind === "advisor");
     expect(adv).toHaveLength(1);
     expect(adv[0].seat).toBe("CSO");
     const others = props.filter((o) => o.kind !== "advisor");
-    for (const f of problems(r))
-      if (goalSolves(adv[0], f.id, r)) expect([f.id, others.some((o) => goalSolves(o, f.id, r))]).toEqual([f.id, false]);
-    expect(planCoverage(props, r).find((x) => x.f.id === `debt-${s.products[0].id}`)?.by?.id).toBe(adv[0].id);
-    expect(seatWorries(r).get("eng")).toBeDefined();
+    const mine = goalOf(s, adv[0]).solves;
+    for (const f of problems(s).filter((x) => mine.includes(x.id)))
+      expect([f.id, others.some((o) => goalOf(s, o).solves.includes(f.id))]).toEqual([f.id, false]);
+    expect(mine).toContain(`debt-${s.products[0].id}`);
+    expect(seatWorries(s).get("eng")).toBeDefined();
   });
   it("carries three goals after two weak quarters", () => {
     chief("accountant");

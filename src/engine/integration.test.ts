@@ -2,6 +2,7 @@ import {
   act,
   afterMove,
   agentSearch,
+  alerts,
   allHandsTick,
   answerPoach,
   applyOrg,
@@ -1135,25 +1136,28 @@ function founderMorale(s: GameState) {
 }
 import { founderPayMorale as founderPayMoraleX } from "./people";
 
-import { insights, unseen, alertKey } from "./insights";
 describe("acknowledging alerts", () => {
   it("an opened alert hides even as its numbers change, and returns after 30 days", () => {
     const s = newGame98(110);
     act(s, { t: "register", name: "Me", form: "sole" }); // a business pays you: a real runway
-    const runway = insights(s).find((i) => /Runway/.test(i.title))!;
-    expect(unseen(s).some((i) => i.title === runway.title)).toBe(true);
-    act(s, { t: "ack", key: alertKey(runway), level: runway.level });
+    const runway = alerts(s).find((i) => /Runway/.test(i.title))!;
+    expect(alerts(s).some((i) => i.fresh && i.title === runway.title)).toBe(true);
+    act(s, { t: "ack", key: runway.key, level: runway.level });
     days(s, 5); // runway changes, e.g. "1.8 months"
-    expect(unseen(s).some((i) => /Runway/.test(i.title))).toBe(false);
-    expect(insights(s).some((i) => /Runway/.test(i.title))).toBe(true); // still true, just seen
+    expect(alerts(s).some((i) => i.fresh && /Runway/.test(i.title))).toBe(false);
+    expect(alerts(s).some((i) => /Runway/.test(i.title))).toBe(true); // still true, just seen
     days(s, 30);
-    expect(unseen(s).some((i) => /Runway/.test(i.title))).toBe(insights(s).some((i) => /Runway/.test(i.title)));
+    expect(alerts(s).some((i) => i.fresh && /Runway/.test(i.title))).toBe(alerts(s).some((i) => /Runway/.test(i.title)));
   });
   it("an alert that gets worse comes back", () => {
     const s = newGame98(111);
-    s.ack["x"] = { day: s.day, level: "warn" };
-    expect(unseen(s, [{ level: "bad", title: "x", text: "" }]).length).toBe(1);
-    expect(unseen(s, [{ level: "warn", title: "x", text: "" }]).length).toBe(0);
+    act(s, { t: "register", name: "Me", form: "sole" });
+    const runway = () => alerts(s).find((i) => /Runway/.test(i.title))!;
+    expect(runway().level).toBe("bad");
+    s.ack[runway().key] = { day: s.day, level: "warn" };
+    expect(runway().fresh).toBe(true);
+    s.ack[runway().key] = { day: s.day, level: "bad" };
+    expect(runway().fresh).toBe(false);
   });
 });
 
@@ -1853,7 +1857,7 @@ describe("holiday reminders", () => {
       role: "Junior web developer",
     };
     act(s, { t: "acceptJob" });
-    const remind = () => insights(s).find((i) => /days of holiday left/.test(i.title));
+    const remind = () => alerts(s).find((i) => /days of holiday left/.test(i.title));
     for (let i = 0; i < 120; i++) step(s);
     s.people[0].fatigue = 30;
     expect(remind()).toBeFalsy(); // spring, rested: no nagging

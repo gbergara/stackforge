@@ -1,13 +1,14 @@
 // [#374] The strategic advisor is a person: three ways to get one, and their skill decides what you see.
-import { act, createProduct, executor, makePerson, newGame, postJob, proposals, registerNow } from "../testPlay";
+import { act, advisorReport, createProduct, executor, makePerson, newGame, postJob, proposals, registerNow } from "../testPlay";
 import { beforeEach, describe, expect, it } from "vitest";
 import { deserialize, serialize } from "./index";
-import { advisorReport } from "./advisor";
+import { advisor } from "./advisor";
 import { hasExecTeam, isCLevel, seatOf } from "./exec";
-import { hardness, homeArea, isPlain, review, REVIEWS, reviewFee, seeChance, seenReport, strategist } from "./strategist";
 import type { GameState, Person, RoleId, Sk } from "./types";
 
 let s: GameState;
+/** problems anyone would notice */
+const isPlain = (id: string) => /^(runway|no-income|overdue-invoices|support-short|bugs-.*)$/.test(id);
 function hire(role: RoleId, x: Partial<Person> = {}) {
   const p = makePerson(
     s,
@@ -20,7 +21,7 @@ function hire(role: RoleId, x: Partial<Person> = {}) {
   return p;
 }
 const cso = (k: number, x: Partial<Person> = {}) => hire("cso", { track: "mgr", level: 7, sk: [50, 50, k, k] as Sk, ...x });
-const ids = () => seenReport(s).findings.map((f) => f.id);
+const ids = () => advisor(s).report.findings.map((f) => f.id);
 beforeEach(() => {
   s = newGame(7, "mad", "Planco", 2010);
   s.savings += 3000;
@@ -84,39 +85,34 @@ describe("[#374] what reaches you", () => {
     s.day += 20;
     for (const id of now) if (advisorReport(s).findings.some((f) => f.id === id)) expect(ids()).toContain(id);
   });
-  it("hard problems need a good strategist", () => {
-    const hard = hardness({ id: "portfolio-ceiling", severity: "warn" });
-    expect(seeChance(45, hard)).toBeLessThan(0.05);
-    expect(seeChance(90, hard)).toBeGreaterThan(0.8);
-  });
 });
 
 describe("[#374] three ways to get one", () => {
   it("buys a review: paid once, good for three months, better firms cost more", () => {
     s.cash = 1000;
     expect(act(s, { t: "buyReview", kind: "top" })).toContain("You need");
-    expect(review(s)).toBeUndefined();
+    expect(advisor(s).review).toBeNull();
     s.cash = 5_000_000;
-    const fees = REVIEWS.map((k) => reviewFee(s, k));
+    const fees = advisor(s).reviews.map(([, fee]) => fee);
     expect(fees[0]).toBeLessThan(fees[1]);
     expect(fees[1]).toBeLessThan(fees[2]);
     const cash = s.cash;
     expect(act(s, { t: "buyReview", kind: "top" })).toBe("");
     expect(s.cash).toBe(cash - fees[2]);
     expect(s.feed.some((f) => f.title === "The strategy review is ready")).toBe(true);
-    const found = review(s)!.ids;
+    const found = s.strat!.review!.ids;
     expect(found.length).toBeGreaterThan(0);
     expect(ids()).toEqual(expect.arrayContaining(found));
     s = deserialize(serialize(s));
-    expect(review(s)!.ids).toEqual(found);
+    expect(s.strat!.review!.ids).toEqual(found);
     s.day += 91;
-    expect(review(s)).toBeUndefined();
+    expect(advisor(s).review).toBeNull();
   });
   it("a small company can afford the cheapest one", () => {
     s = newGame(3, "mad", "Tiny", 1998);
     s.savings += 3000;
     registerNow(s, "Tiny", "llc");
-    expect(reviewFee(s, REVIEWS[0])).toBeLessThan(1000);
+    expect(advisor(s).reviews[0][1]).toBeLessThan(1000);
   });
   it("promotes a leader to a C-level job, who knows the company, and gives the old job back", () => {
     const dev = hire("backend"),
@@ -125,18 +121,18 @@ describe("[#374] three ways to get one", () => {
     expect(act(s, { t: "appointCso", id: dev.id })).toContain("manager or above");
     const pay = boss.salary;
     expect(act(s, { t: "appointCso", id: boss.id })).toBe("");
-    expect(strategist(s)).toBe(boss);
+    expect(advisor(s).strategist?.id).toBe(boss.id);
     expect(isCLevel(boss)).toBe(true);
     expect(seatOf(boss)).toBe("CSO");
     expect(hasExecTeam(s)).toBe(true);
     expect(boss.salary).toBeGreaterThan(pay);
     expect(s.teams.every((t) => !t.members.includes(boss.id))).toBe(true);
-    expect(homeArea(s, boss)).toBe("tech");
+    expect(advisor(s).strategist?.home).toBe("tech");
     const other = hire("sales", { track: "mgr", level: 5 });
     expect(act(s, { t: "appointCso", id: other.id })).toContain("already have a CSO");
     expect(act(s, { t: "returnCso" })).toContain("old job");
     expect([boss.role, boss.level, boss.track]).toEqual(["backend", 5, "mgr"]);
-    expect(strategist(s)).toBeNull();
+    expect(advisor(s).strategist).toBeNull();
   });
   it("hires one, once, who sees less until they know the company", () => {
     s.bank = true as never;

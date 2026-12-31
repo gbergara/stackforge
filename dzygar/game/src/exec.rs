@@ -7,7 +7,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::actions::{Action, Reply, act};
-use crate::advisor;
+use crate::advisor::{self, Report};
 use crate::careers::manager_title;
 use crate::crew::{is_c_level, is_founder, role_of};
 use crate::draft;
@@ -17,7 +17,7 @@ use crate::js::{round, text};
 use crate::json::{Json, Num};
 use crate::leavers::first_word;
 use crate::needs::{demand, pooled};
-use crate::planning::{MOST, recommended};
+use crate::planning::{Fit, MOST, fit, recommended, size, worries};
 use crate::plans::{hold, number, plan_for, progress, promised, step_done};
 use crate::rivals::leader_skill;
 use crate::rng::hash_gauss;
@@ -47,7 +47,7 @@ fn chiefs(s: &GameState) -> impl Iterator<Item = &Person> {
 fn own_seat(s: &GameState) -> Option<&str> {
     my_seat(s).filter(|m| !m.is_empty() && *m != "exec")
 }
-fn has_team(s: &GameState) -> bool {
+pub fn has_team(s: &GameState) -> bool {
     chiefs(s).next().is_some() || own_seat(s).is_some()
 }
 fn by_line(s: &GameState, p: &Person) -> String {
@@ -1244,7 +1244,7 @@ pub fn follow_advice(s: &mut GameState, key: &str, a: Action) -> Reply {
 
 /// A step of a goal as the screens show it.
 #[derive(Serialize)]
-struct StepNow {
+pub struct StepNow {
     done: bool,
     /// who can carry it out, in order; nobody when it waits for you
     who: Vec<String>,
@@ -1252,12 +1252,20 @@ struct StepNow {
     /// units in parallel: Barlow & Proschan 1975)
     chance: Num,
 }
+impl StepNow {
+    /// nobody on the team can do it: it waits for you
+    pub fn yours(&self) -> bool {
+        !self.done && self.who.is_empty()
+    }
+}
 #[derive(Serialize)]
 pub struct GoalNow {
     id: String,
     now: Num,
     score: Num,
     steps: Vec<StepNow>,
+    #[serde(flatten)]
+    fit: Fit,
 }
 /// What the COO carries for the others: steps waiting on their desk, and done by them.
 #[derive(Default, Serialize)]
@@ -1276,6 +1284,10 @@ pub struct Progress {
     stale: Vec<String>,
     /// by quarter, the current one under its own name
     coo: IndexMap<String, CooWork>,
+    /// goals a plan should carry today
+    size: usize,
+    /// each seat's most pressing finding
+    worries: Vec<(&'static str, String)>,
 }
 /// What the meeting starts from: the focuses that fit, and the goals the plan should have.
 #[derive(Serialize)]
@@ -1284,7 +1296,7 @@ pub struct Agenda {
     recommended: Vec<String>,
 }
 
-fn step_now(s: &mut GameState, st: &Step) -> StepNow {
+pub fn step_now(s: &mut GameState, st: &Step) -> StepNow {
     let done = step_done(s, st);
     let who = executors(s, st);
     let miss = |p: &&Person| fail_chance(leader_skill(p));
@@ -1317,18 +1329,25 @@ fn coo_work(s: &GameState, okrs: &[&Okr]) -> CooWork {
     out
 }
 pub fn goal_now(s: &mut GameState, o: &Okr) -> GoalNow {
+    let seen = Report::new(s).seen(s, None);
+    goal_in(s, o, &seen)
+}
+fn goal_in(s: &mut GameState, o: &Okr, seen: &Report) -> GoalNow {
     let now = measure(s, o);
+    let score = score(o, now);
     let steps = o.steps.iter().flatten();
     GoalNow {
         id: o.id.clone(),
         now: Num(now),
-        score: Num(score(o, now)),
+        score: Num(score),
         steps: steps.map(|st| step_now(s, st)).collect(),
+        fit: fit(s, o, score, seen),
     }
 }
 pub fn progress_now(s: &mut GameState) -> Progress {
     let all = goals(s).to_vec();
-    let all = all.iter().map(|o| goal_now(s, o)).collect();
+    let seen = Report::new(s).seen(s, None);
+    let all = all.iter().map(|o| goal_in(s, o, &seen)).collect();
     let mut coo = IndexMap::new();
     if let Some(e) = &s.exec {
         for h in &e.hist {
@@ -1343,6 +1362,8 @@ pub fn progress_now(s: &mut GameState) -> Progress {
         goals: all,
         stale: crate::actions::stale_jobs(s),
         coo,
+        size: size(s),
+        worries: worries(&seen),
     }
 }
 pub fn agenda(s: &mut GameState) -> Agenda {

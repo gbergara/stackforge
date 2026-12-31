@@ -1,8 +1,11 @@
-//! [#352] Which goals make a plan: what each works on, what the company can pay for, and how many fit
-//! (`src/engine/planning.ts`).
+//! [#352] Which goals make a plan: what each works on, what the company can pay for, how many fit and whether they're
+//! on pace. The screens read it from `Progress` (`src/engine/exec.ts`).
 use std::collections::HashSet;
 
-use crate::advisor::{Report, Severity};
+use serde::Serialize;
+
+use crate::advisor::{Area, Finding, Report, Severity};
+use crate::js::Date;
 use crate::runway::{SAFE_MONTHS, pace};
 use crate::state::{GameState, Okr};
 
@@ -57,7 +60,7 @@ fn aim(kind: &str) -> &str {
     }
 }
 /// Goals a quarter should carry: fewer when money is short or the last two plans didn't get done.
-fn size(s: &GameState) -> usize {
+pub fn size(s: &GameState) -> usize {
     let last = s.exec.iter().flat_map(|e| e.hist.iter().take(2));
     let last: Vec<f64> = last.map(|h| *h.avg).collect();
     let weak = matches!(last[..], [a, b] if (a + b) / 2.0 < 0.55);
@@ -66,6 +69,104 @@ fn size(s: &GameState) -> usize {
     } else {
         MOST
     }
+}
+
+fn spends(o: &Okr) -> bool {
+    SPENDS.contains(&o.kind.as_str())
+}
+/// Whether a live goal is on pace.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GoalPace {
+    /// the grade it should have by now: 70% is a good score for a stretch goal, times the part of the quarter gone
+    due: f64,
+    days_left: f64,
+    k: &'static str,
+}
+/// How a goal fits the plan.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Fit {
+    /// the advisor's urgent findings it works on
+    solves: Vec<String>,
+    /// it costs money the company doesn't have
+    too_dear: bool,
+    pace: GoalPace,
+}
+pub fn fit(s: &GameState, o: &Okr, score: f64, r: &Report) -> Fit {
+    let day = *s.day;
+    let left = s.date().map_or(0.0, |d| {
+        let (y, m, _) = d.parts();
+        let next = (m - 1) / 3 * 3 + 4;
+        Date::civil(y + (next - 1) / 12, (next - 1) % 12 + 1, 1).days_since(d)
+    });
+    let start = o.start.or_else(|| s.exec.as_ref().map(|e| e.day));
+    let start = start.map_or(day, |d| *d);
+    let gone = (day - start) / (day - start + left).max(1.0);
+    let due = 0.7 * gone;
+    Fit {
+        solves: r
+            .problems()
+            .filter(|f| solves(o, &f.id, r))
+            .map(|f| f.id.clone())
+            .collect(),
+        too_dear: spends(o) && pace(s, 0.0).months < SAFE_MONTHS,
+        pace: GoalPace {
+            due,
+            days_left: left,
+            k: if score >= 0.7 {
+                "done"
+            } else if gone < 0.15 {
+                "early"
+            } else if score >= due {
+                "ok"
+            } else {
+                "behind"
+            },
+        },
+    }
+}
+/// The seat that speaks up about a finding.
+const VOICE: [(&str, &str); 9] = [
+    ("no-marketing", "marketing"),
+    ("thin-growth", "marketing"),
+    ("low-price-", "marketing"),
+    ("ad-rate-", "marketing"),
+    ("overdue-invoices", "finance"),
+    ("client-work-return", "sales"),
+    ("weak-security", "security"),
+    ("execution", "exec"),
+    ("management-delegation", "exec"),
+];
+fn voice(f: &Finding) -> &'static str {
+    let named = VOICE.iter().find(|(k, _)| {
+        if k.ends_with('-') {
+            f.id.starts_with(k)
+        } else {
+            f.id == *k
+        }
+    });
+    named.map_or_else(|| area_seat(f.area), |x| x.1)
+}
+/// The seat that answers for an area.
+pub fn area_seat(a: Area) -> &'static str {
+    match a {
+        Area::Money => "finance",
+        Area::Products => "product",
+        Area::Tech => "eng",
+        Area::People => "people",
+        Area::Services => "coo",
+    }
+}
+/// Each seat's most pressing finding.
+pub fn worries(r: &Report) -> Vec<(&'static str, String)> {
+    let mut out: Vec<(&'static str, String)> = Vec::new();
+    for f in r.problems() {
+        if !out.iter().any(|x| x.0 == voice(f)) {
+            out.push((voice(f), f.id.clone()));
+        }
+    }
+    out
 }
 
 /// The plan to propose: the most valuable goals first, counting once what two of them cover (greedy maximum
@@ -94,9 +195,7 @@ pub fn recommended(s: &mut GameState, goals: &[Okr]) -> Vec<Okr> {
         }
         all
     };
-    let can = goals
-        .iter()
-        .filter(|o| !tight || !SPENDS.contains(&o.kind.as_str()));
+    let can = goals.iter().filter(|o| !tight || !spends(o));
     let mut pool: Vec<(&Okr, Vec<(String, i32)>)> = can.map(|o| (o, worth(o))).collect();
     let (mut out, mut have): (Vec<Okr>, HashSet<String>) = Default::default();
     let most = size(s);

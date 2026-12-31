@@ -378,7 +378,7 @@ export function Overview({ s, go }: Props) {
         </section>
         <section className="card hqside">
           <FirstHour s={s} />
-          <Attention s={s} go={go} items={ins} />
+          <Attention go={go} items={ins} />
           <Inbox s={s} open={s.feed.filter((f) => f.choices && !f.done).length} limit={30} />
         </section>
       </div>

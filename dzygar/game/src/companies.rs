@@ -2,7 +2,7 @@
 //! `src/engine/outsourcing.ts` and `src/engine/staffing.ts`).
 use std::collections::HashSet;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::actions::{NewProduct, Reply, create};
 use crate::applicants::applicant;
@@ -493,19 +493,19 @@ pub fn buy(s: &mut GameState, id: &str, merged: bool) -> Reply {
     record_deal(s, event);
     None
 }
-/// Lets some of a subsidiary's people go: sales fall less than the staff.
-pub fn trim(s: &mut GameState, id: &str, n: f64) -> Reply {
-    let x = sub(s, id)?.clone();
-    if is_outsourcing(&x) {
-        return say(
-            "Its staff are real people in your teams: manage them from Team instead of the acquired-company trimmer.",
-        );
-    }
+/// What letting some of a subsidiary's people go does to it.
+#[derive(Clone, Copy, Serialize)]
+pub struct Trim {
+    /// how many leave
+    pub n: f64,
+    pub cost: f64,
+    pub rev: f64,
+    pub margin: f64,
+}
+/// Sales fall less than the staff (Cobb–Douglas); severance is the law's for someone with three years there.
+pub fn trim_plan(s: &GameState, x: &Sub, n: f64) -> Trim {
     let n = round(n).min(*x.heads - 1.0).max(0.0);
-    if n == 0.0 {
-        return say("Keep at least one person.");
-    }
-    let k = (*x.heads - n) / *x.heads;
+    let k = (*x.heads - n) / x.heads.max(1.0);
     let (sales, margin) = (*x.rev, *x.margin);
     let typical = Person {
         salary: Num((sales * (1.0 - margin) * STAFF) / x.heads.max(1.0) / 12.0),
@@ -519,6 +519,53 @@ pub fn trim(s: &mut GameState, id: &str, n: f64) -> Reply {
     let rev = sales * pow(k, ELASTICITY);
     let costs = sales * (1.0 - margin) * (STAFF * k + (1.0 - STAFF) * (rev / sales.max(1.0)));
     let margin = (1.0 - costs / rev.max(1.0)).clamp(-0.5, 0.6);
+    Trim {
+        n,
+        cost,
+        rev,
+        margin,
+    }
+}
+/// The smallest cut that gets it past the review's thin margin, with the first year's integration costs in.
+pub fn suggested_trim(s: &GameState, x: &Sub) -> Trim {
+    if *x.heads < 2.0 {
+        return trim_plan(s, x, 0.0);
+    }
+    let young = *s.day - *x.since < 365.0;
+    let penalty = if young { 0.06 } else { 0.0 };
+    let clears = |n: f64| {
+        let p = trim_plan(s, x, n);
+        p.margin - penalty >= 0.05 - 1e-9 || p.n >= *x.heads - 1.0
+    };
+    let (mut lo, mut hi) = (1.0, *x.heads - 1.0);
+    while lo < hi {
+        let mid = ((lo + hi) / 2.0_f64).floor();
+        if clears(mid) {
+            hi = mid;
+        } else {
+            lo = mid + 1.0;
+        }
+    }
+    trim_plan(s, x, lo)
+}
+/// Lets some of a subsidiary's people go.
+pub fn trim(s: &mut GameState, id: &str, n: f64) -> Reply {
+    let x = sub(s, id)?.clone();
+    if is_outsourcing(&x) {
+        return say(
+            "Its staff are real people in your teams: manage them from Team instead of the acquired-company trimmer.",
+        );
+    }
+    let Trim {
+        n,
+        cost,
+        rev,
+        margin,
+    } = trim_plan(s, &x, n);
+    if n == 0.0 {
+        return say("Keep at least one person.");
+    }
+    let k = (*x.heads - n) / *x.heads;
     if let Some(no) = cant_pay(
         s,
         "Severance would cost {{v0}}. Your business has {{v1}}.",

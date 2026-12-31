@@ -1,21 +1,22 @@
 import { displayFeed } from "../../engine/feedText";
+import { say } from "../../i18n/messages";
 import { tr, tx } from "../../i18n";
 import { afterChoice } from "../links";
 import { openDeep } from "../kit";
 import { GoLink, WhoLinks } from "../kit";
 import type { GameState } from "../../engine";
 import { shortDate } from "../../engine";
-import { alertKey, unseen, ACK_DAYS, type Insight } from "../../engine/insights";
+import { ACK_DAYS, type Insight } from "../../engine/insights";
 import { useState } from "react";
 import { dispatch } from "../store";
 import type { Go } from "../kit";
 
-export function Attention({ s, go, items }: { s: GameState; go: Go; items: Insight[] }) {
+export function Attention({ go, items }: { go: Go; items: Insight[] }) {
   const [showAll, setShowAll] = useState(false);
-  const fresh = unseen(s, items),
+  const fresh = items.filter((i) => i.fresh),
     hidden = items.length - fresh.length;
   const list = showAll ? items : fresh;
-  const ack = (i: Insight) => dispatch({ t: "ack", key: alertKey(i), level: i.level });
+  const ack = (i: Insight) => dispatch({ t: "ack", key: i.key, level: i.level });
   return (
     <section className="stack" aria-label={tr("Needs attention")}>
       <div className="railh">
@@ -24,29 +25,28 @@ export function Attention({ s, go, items }: { s: GameState; go: Go; items: Insig
       </div>
       {list.length ? (
         list.slice(0, 8).map((i) => {
-          const seen = !fresh.includes(i);
+          const seen = !i.fresh;
           return (
-            <div key={i.title} className={"alert " + i.level + (seen ? " faded" : "")}>
+            <div key={i.key} className={"alert " + i.level + (seen ? " faded" : "")}>
               <div>
-                <b>{tx(i.title)}</b>
-                <p>{tx(i.text)}</p>
+                <b>{say(i.title)}</b>
+                <p>{say(i.text)}</p>
               </div>
               <div className="alertacts">
-                {i.go && (
-                  <button
-                    className="btn sm"
-                    onClick={() => {
-                      ack(i);
-                      go(i.go!);
-                    }}
-                  >
-                    {tr("Open")}
-                  </button>
-                )}
+                <button
+                  className="btn sm"
+                  onClick={() => {
+                    ack(i);
+                    go(i.go);
+                  }}
+                >
+                  {tr("Open")}
+                </button>
+
                 {!seen && (
                   <button
                     className="btn sm ghost"
-                    aria-label={tr("Dismiss: {{title}}", { title: tx(i.title) })}
+                    aria-label={tr("Dismiss: {{title}}", { title: say(i.title) })}
                     title={tr("Hide for {{ACK_DAYS}} days, or until it gets worse", { ACK_DAYS })}
                     onClick={() => ack(i)}
                   >

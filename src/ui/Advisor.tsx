@@ -2,35 +2,21 @@
 import { say } from "../i18n/messages";
 import { useState } from "react";
 import {
-  ADVISOR_AREAS,
+  advisor,
   type AdvisorAction,
   type AdvisorArea,
   type AdvisorFinding,
-  type AdvisorReport,
+  type AdvisorPage,
   type AdvisorSeverity,
 } from "../engine/advisor";
-import { ceoSkill, hasExecTeam, judgement } from "../engine/exec";
-import {
-  canLeadStrategy,
-  csoPay,
-  homeArea,
-  knows,
-  oldJob,
-  review,
-  REVIEW_DAYS,
-  REVIEWS,
-  reviewDays,
-  reviewFee,
-  seenReport,
-  strategist,
-  strategySkill,
-  weakAreas,
-} from "../engine/strategist";
+import { judgement } from "../engine/exec";
+import { stageOf } from "../engine/ranking";
 import { titleOf } from "../engine/people";
 import { perLang } from "../i18n/core";
-import type { GameState, Person } from "../engine/types";
+import type { GameState } from "../engine/types";
 import { hire } from "./screens/Leadership";
 import { dateStr, fmt$, fmtN } from "../engine";
+import { person } from "../engine/core";
 import { tr, tx } from "../i18n";
 import { Av, Pill, openDeep, useDeepTab, type Props } from "./kit";
 import { openPerson } from "./face";
@@ -58,13 +44,14 @@ function goPlace(spec?: string, product?: string) {
 }
 
 /** One area: how it's doing and who answers for it. Pressing it shows only that area. */
-function AreaTile({ s, r, a, on, set }: { s: GameState; r: AdvisorReport; a: AdvisorArea; on: boolean; set: () => void }) {
-  const f = r.findings.filter((x) => x.area === a),
+function AreaTile({ s, a, on, set }: { s: GameState; a: AdvisorArea; on: boolean; set: () => void }) {
+  const { report, owners, strategist, review } = advisor(s),
+    f = report.findings.filter((x) => x.area === a),
     crit = f.filter((x) => x.severity === "critical").length,
     warn = f.filter((x) => x.severity === "warn").length,
-    who = r.owners[a],
-    cso = strategist(s),
-    looked = cso ? !weakAreas(s, cso).includes(a) : !!review(s),
+    owner = owners.find(([x]) => x === a)?.[1],
+    who = owner && person(s, owner),
+    looked = strategist ? !strategist.weak.includes(a) : !!review,
     k = crit ? "bad" : warn ? "warn" : looked ? "good" : "info";
   return (
     <button type="button" className={"advarea " + k} aria-pressed={on} onClick={set} data-advisor-area={a}>
@@ -77,7 +64,7 @@ function AreaTile({ s, r, a, on, set }: { s: GameState; r: AdvisorReport; a: Adv
               ? tr("Watch: {{n}}", { n: warn })
               : looked
                 ? tr("Fine")
-                : cso
+                : strategist
                   ? tr("Not looked at closely")
                   : tr("Nobody is looking")}
         </Pill>
@@ -103,16 +90,16 @@ function FindingCard({ f, acts }: { f: AdvisorFinding; acts: AdvisorAction[] }) 
           <Pill k={SEV_PILL[f.severity]}>{tr(SEV_LABEL[f.severity])}</Pill>
           <span className="tiny mute">{tr(AREA[f.area].l)}</span>
         </div>
-        <h3 style={{ margin: 0 }}>{f.title}</h3>
+        <h3 style={{ margin: 0 }}>{say(f.title)}</h3>
         <p className="small" style={{ margin: 0 }}>
-          {f.detail}
+          {say(f.detail)}
         </p>
         {f.evidence.length > 0 && (
           <dl className="advisor-evidence small">
             {f.evidence.map((e, i) => (
               <div key={i}>
-                <dt>{e.label}</dt>
-                <dd className="num">{e.value}</dd>
+                <dt>{say(e.label)}</dt>
+                <dd className="num">{say(e.value)}</dd>
               </div>
             ))}
           </dl>
@@ -144,7 +131,12 @@ function FindingCard({ f, acts }: { f: AdvisorFinding; acts: AdvisorAction[] }) 
           </div>
         ))}
         {!acts.length && f.go && (
-          <button type="button" className="btn sm" aria-label={tr("Go there: {{title}}", { title: f.title })} onClick={() => goPlace(f.go)}>
+          <button
+            type="button"
+            className="btn sm"
+            aria-label={tr("Go there: {{title}}", { title: say(f.title) })}
+            onClick={() => goPlace(f.go)}
+          >
             {tr("Go there")} ›
           </button>
         )}
@@ -163,16 +155,15 @@ const SELLER = perLang(
 );
 
 /** Who advises you, and the three ways to get someone. */
-function Who({ s, r }: { s: GameState; r: AdvisorReport }) {
-  const cso = strategist(s),
-    v = review(s),
+function Who({ s }: { s: GameState }) {
+  const { strategist: cso, review: v } = advisor(s),
     [more, setMore] = useState(false),
     open = more || (!cso && !v);
   return (
     <section className="card stack" style={{ gap: 10, marginBottom: 12 }} aria-label={tr("Who advises you")}>
       <div className="row between wrap" style={{ gap: 10 }}>
         {cso ? (
-          <Holder s={s} p={cso} />
+          <Holder s={s} h={cso} />
         ) : (
           <div>
             <h2 style={{ margin: 0 }}>{v ? tr("A consultant's report") : tr("Nobody advises you")}</h2>
@@ -194,9 +185,9 @@ function Who({ s, r }: { s: GameState; r: AdvisorReport }) {
           {tr("{{who}}, {{date}}. Problems found: {{n}}, still open: {{open}}. Good for {{days}} more days.", {
             who: SELLER[v.kind]?.l ?? "",
             date: dateStr(s, v.day),
-            n: v.ids.length,
-            open: v.ids.filter((id) => r.findings.some((f) => f.id === id)).length,
-            days: REVIEW_DAYS - (s.day - v.day),
+            n: v.found,
+            open: v.open,
+            days: v.left,
           })}
         </p>
       )}
@@ -205,12 +196,9 @@ function Who({ s, r }: { s: GameState; r: AdvisorReport }) {
   );
 }
 
-function Holder({ s, p }: { s: GameState; p: Person }) {
-  const know = knows(s, p),
-    weak = weakAreas(s, p),
-    home = homeArea(s, p),
-    others = ADVISOR_AREAS.filter((a) => a !== home),
-    skill = strategySkill(s, p, others[0]);
+function Holder({ s, h }: { s: GameState; h: NonNullable<AdvisorPage["strategist"]> }) {
+  const p = person(s, h.id)!,
+    { knows: know, weak, home, skill } = h;
   return (
     <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>
       <Av p={p} />
@@ -238,7 +226,7 @@ function Holder({ s, p }: { s: GameState; p: Person }) {
             {tr("Likely to miss problems in: {{areas}}.", { areas: weak.map((a) => tr(AREA[a].l)).join(", ") })}
           </span>
         )}
-        {oldJob(s, p) && (
+        {h.promoted && (
           <button type="button" className="btn sm ghost" style={{ justifySelf: "start" }} onClick={() => dispatch({ t: "returnCso" })}>
             {tr("Give them their old job back")}
           </button>
@@ -249,36 +237,32 @@ function Holder({ s, p }: { s: GameState; p: Person }) {
 }
 
 function Ways({ s, cso }: { s: GameState; cso: boolean }) {
-  const leaders = s.people
-    .filter(canLeadStrategy)
-    .sort((a, b) => ceoSkill(b) - ceoSkill(a))
-    .slice(0, 4);
+  const { leaders, reviews, reviewDays } = advisor(s);
   return (
     <div className="adviceways">
       <div className="stack" style={{ gap: 8 }} data-advice-way="review">
         <b>{tr("Buy a review")}</b>
         <span className="small mute">
           {tr("One look at the company, {{n}} working days of a consultant's time. The report is good for three months.", {
-            n: reviewDays(s),
+            n: reviewDays,
           })}
         </span>
-        {REVIEWS.map((k) => {
-          const fee = reviewFee(s, k),
-            short = !s.company || s.cash < fee;
+        {reviews.map(([id, fee]) => {
+          const short = !s.company || s.cash < fee;
           return (
-            <div key={k.id} className="adviceoffer">
+            <div key={id} className="adviceoffer">
               <span className="small">
-                <b>{SELLER[k.id].l}</b>
+                <b>{SELLER[id].l}</b>
                 <br />
-                <span className="mute">{SELLER[k.id].tip}</span>
+                <span className="mute">{SELLER[id].tip}</span>
               </span>
               <button
                 type="button"
                 className="btn sm"
-                aria-label={tr("Buy a review: {{who}}, {{fee}}", { who: SELLER[k.id].l, fee: fmt$(fee) })}
+                aria-label={tr("Buy a review: {{who}}, {{fee}}", { who: SELLER[id].l, fee: fmt$(fee) })}
                 aria-disabled={short ? "true" : undefined}
                 title={short ? (s.company ? tr("Not enough cash") : tr("Register a company first (Company screen).")) : undefined}
-                onClick={() => !short && dispatch({ t: "buyReview", kind: k.id })}
+                onClick={() => !short && dispatch({ t: "buyReview", kind: id })}
               >
                 {fmt$(fee)}
               </button>
@@ -290,25 +274,27 @@ function Ways({ s, cso }: { s: GameState; cso: boolean }) {
         <div className="stack" style={{ gap: 8 }} data-advice-way="promote">
           <b>{tr("Promote a leader")}</b>
           <span className="small mute">{tr("They know the company from day one. Their old job is left empty.")}</span>
-          {leaders.map((p) => (
-            <div key={p.id} className="adviceoffer">
-              <span className="small">
-                <b>{p.name}</b> <span className="mute">{titleOf(p)}</span>
-                <br />
-                <span className="mute">
-                  {tr("Judgement: {{word}} ({{n}}/100)", { word: tr(judgement(ceoSkill(p))), n: Math.round(ceoSkill(p)) })}
+          {leaders
+            .map((l) => ({ ...l, p: person(s, l.id)! }))
+            .map(({ p, skill, pay }) => (
+              <div key={p.id} className="adviceoffer">
+                <span className="small">
+                  <b>{p.name}</b> <span className="mute">{titleOf(p)}</span>
+                  <br />
+                  <span className="mute">
+                    {tr("Judgement: {{word}} ({{n}}/100)", { word: tr(judgement(skill)), n: Math.round(skill) })}
+                  </span>
                 </span>
-              </span>
-              <button
-                type="button"
-                className="btn sm"
-                aria-label={tr("Make {{name}} your CSO at {{v0}} a month", { name: p.name, v0: fmt$(csoPay(s, p)) })}
-                onClick={() => dispatch({ t: "appointCso", id: p.id })}
-              >
-                {tr("{{v0}}/mo", { v0: fmt$(csoPay(s, p)) })}
-              </button>
-            </div>
-          ))}
+                <button
+                  type="button"
+                  className="btn sm"
+                  aria-label={tr("Make {{name}} your CSO at {{v0}} a month", { name: p.name, v0: fmt$(pay) })}
+                  onClick={() => dispatch({ t: "appointCso", id: p.id })}
+                >
+                  {tr("{{v0}}/mo", { v0: fmt$(pay) })}
+                </button>
+              </div>
+            ))}
           {!leaders.length && <span className="small">{tr("Nobody yet: it takes a manager or above.")}</span>}
         </div>
       )}
@@ -328,15 +314,14 @@ function Ways({ s, cso }: { s: GameState; cso: boolean }) {
 }
 
 export function Advisor({ s }: Props) {
-  const report = seenReport(s),
-    m = report.metrics;
+  const page = advisor(s),
+    { report, metrics: m, strategist, review } = page;
   const [area, setArea] = useDeepTab<AdvisorArea | "all">("advisor", "all");
   const [all, setAll] = useState(false);
   const shown = report.findings.filter((f) => area === "all" || f.area === area),
     urgent = shown.filter((f) => f.severity === "critical" || f.severity === "warn"),
     rest = shown.filter((f) => f.severity === "info" || f.severity === "good"),
-    team = hasExecTeam(s),
-    why = !team
+    why = !page.team
       ? tr("Quarterly goals need an executive team: hire a C-level or take a seat first.")
       : !report.actions.length
         ? tr("There is nothing to add: the advisor has no actions today.")
@@ -360,10 +345,10 @@ export function Advisor({ s }: Props) {
         </button>
       </div>
       {why && report.actions.length > 0 && <p className="tiny mute">{why}</p>}
-      <Who s={s} r={report} />
+      <Who s={s} />
       <div className="advareas" role="group" aria-label={tr("Areas")}>
-        {ADVISOR_AREAS.map((a) => (
-          <AreaTile key={a} s={s} r={report} a={a} on={area === a} set={() => setArea(area === a ? "all" : a)} />
+        {page.owners.map(([a]) => (
+          <AreaTile key={a} s={s} a={a} on={area === a} set={() => setArea(area === a ? "all" : a)} />
         ))}
       </div>
       <div className="ktiles hqkpis" style={{ marginBottom: 12 }}>
@@ -371,24 +356,22 @@ export function Advisor({ s }: Props) {
           <span>{tr("Cash")}</span>
           <b>{fmt$(Math.round(m.cash))}</b>
           <small>
-            {m.runway === Infinity
-              ? tr("not shrinking")
-              : tr("lasts {{n}} months at this pace", { n: m.runway.toFixed(m.runway < 10 ? 1 : 0) })}
+            {m.runway == null ? tr("not shrinking") : tr("lasts {{n}} months at this pace", { n: m.runway.toFixed(m.runway < 10 ? 1 : 0) })}
           </small>
         </div>
         <div className="ktile">
           <span>{tr("MRR")}</span>
           <b>{fmt$(Math.round(m.mrr))}</b>
-          <small>{tr("{{v0}} from enterprise deals", { v0: fmt$(Math.round(m.bonusMrr)) })}</small>
+          <small>{tr("{{v0}} from enterprise deals", { v0: fmt$(Math.round(m.deals)) })}</small>
         </div>
         <div className="ktile">
           <span>{tr("Operating revenue (12m)")}</span>
-          <b>{fmt$(Math.round(m.operatingTTM))}</b>
-          <small>{tr("plus {{v0}} of one-off sales", { v0: fmt$(Math.round(m.oneOffTTM)) })}</small>
+          <b>{fmt$(Math.round(m.operating))}</b>
+          <small>{tr("plus {{v0}} of one-off sales", { v0: fmt$(Math.round(m.oneOff)) })}</small>
         </div>
         <div className="ktile">
           <span>{tr("Stage / rank")}</span>
-          <b>{tr(m.stage)}</b>
+          <b>{tr(stageOf(s).l)}</b>
           <small>{tr("#{{rank}} · {{heads}} people", { rank: m.rank, heads: m.heads })}</small>
         </div>
       </div>
@@ -399,7 +382,7 @@ export function Advisor({ s }: Props) {
             <h2 className="good">{tr("Nothing urgent")}</h2>
             <p className="small mute" style={{ margin: 0 }}>
               {s.company
-                ? strategist(s) || review(s)
+                ? strategist || review
                   ? tr("No problem needs you now. Come back after a change of plans, or when a month closes.")
                   : tr("None of the problems anyone would notice. There may be others that only a strategic advisor would see.")
                 : tr("There is no company to review yet. Once it has people, clients or a product, this page says what to fix first.")}
@@ -413,9 +396,7 @@ export function Advisor({ s }: Props) {
         )}
         {(all || !urgent.length) && rest.map(row)}
       </section>
-      {report.products.length > 0 && (strategist(s) || review(s)) && (area === "all" || area === "products") && (
-        <Portfolio report={report} />
-      )}
+      {page.products.length > 0 && (strategist || review) && (area === "all" || area === "products") && <Portfolio s={s} page={page} />}
       <p className="tiny mute">
         {tr("Calculated from your own game with the same formulas as the simulation, all listed on the Engine screen.")}
       </p>
@@ -423,7 +404,8 @@ export function Advisor({ s }: Props) {
   );
 }
 
-function Portfolio({ report }: { report: AdvisorReport }) {
+function Portfolio({ s, page }: { s: GameState; page: AdvisorPage }) {
+  const products = page.products.map((p) => ({ ...s.products.find((x) => x.id === p.id)!, ...p }));
   return (
     <>
       <section className="card stack" style={{ gap: 8, marginBottom: 14 }}>
@@ -449,12 +431,12 @@ function Portfolio({ report }: { report: AdvisorReport }) {
               </tr>
             </thead>
             <tbody>
-              {report.products.map((p) => (
+              {products.map((p) => (
                 <tr key={p.id}>
                   <td>
                     <b>{tx(p.name)}</b>
                     <div className="tiny mute">
-                      {tr(CATS[p.cat as keyof typeof CATS].l)} · {tr(MODELS[p.model as keyof typeof MODELS].l)}
+                      {tr(CATS[p.cat].l)} · {tr(MODELS[p.model].l)}
                       {p.industry ? ` · ${tr(INDUSTRY[p.industry].l)}` : ""}
                     </div>
                   </td>
@@ -496,10 +478,10 @@ function Portfolio({ report }: { report: AdvisorReport }) {
               </tr>
             </thead>
             <tbody>
-              {report.categories.map((c) => (
+              {page.categories.map((c) => (
                 <tr key={c.cat}>
                   <td>
-                    <b>{tr(c.label)}</b>
+                    <b>{tr(CATS[c.cat].l)}</b>
                   </td>
                   <td className="r num">{fmtN(Math.round(c.market))}</td>
                   <td className="r num">{pct(c.share)}</td>

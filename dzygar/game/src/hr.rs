@@ -34,11 +34,15 @@ pub fn capacity(s: &GameState, dept: &str) -> Department {
 }
 /// What an HR team leaves of the chance of quitting: it takes off up to 20%.
 pub fn keeps(s: &GameState) -> f64 {
+    1.0 - 0.2 * coverage(s)
+}
+/// Whether there are enough of them, 0 to 1: about one for every 60 people.
+pub fn coverage(s: &GameState) -> f64 {
     let staff = s.people.iter().filter(|p| !is_founder(p)).count() as f64;
     if staff == 0.0 {
-        return 1.0;
+        return 0.0;
     }
-    1.0 - 0.2 * ((capacity(s, "people").cap * 60.0) / staff).clamp(0.0, 1.0)
+    ((capacity(s, "people").cap * 60.0) / staff).clamp(0.0, 1.0)
 }
 
 /// How much of the legal work is covered, and how well, from 0 to 1.

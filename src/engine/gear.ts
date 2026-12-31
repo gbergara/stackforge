@@ -52,8 +52,7 @@ export function heatMult(s: GameState) {
   if (s.layout === "cowork" || s.perks.includes("ac")) return 1;
   return 0.94;
 }
-export const gearOutput = (s: GameState, p: Person) => (p.gear.pc === "nopc" ? 0 : pcMult(s, p) * monMult(s, p) * heatMult(s)); // [M128] no computer, no code
-export const equipmentPath = (s: GameState) => (s.company ? tr("Company → Equipment") : tr("Personal → Equipment"));
+export const gearOutput = (s: GameState, p: Person) => (p.gear.pc === "nopc" ? 0 : pcMult(s, p) * monMult(s, p) * heatMult(s));
 /** [M128] Nobody on the team has a computer: no client work or product until you buy one. */
 export const noComputer = (s: GameState) => s.people.every((p) => p.gear.pc === "nopc");
 /** [M128] Second-hand computers: older models resold, priced by declining-balance depreciation (≈38% a year,

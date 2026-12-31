@@ -1,8 +1,7 @@
 import { say } from "../../i18n/messages";
 import { SortableTable } from "../SortableTable";
-import { seenReport } from "../../engine/strategist";
-import type { AdvisorFinding, AdvisorReport } from "../../engine/advisor";
-import { cantAfford, goalPace, goalSolves, planCoverage, planSize, seatWorries } from "../../engine/planning";
+import type { AdvisorFinding } from "../../engine/advisor";
+import { cantAfford, goalPace, planCoverage, planSize, problems, seatWorries, solvedBy } from "../../engine/planning";
 import { runway } from "../../engine/runway";
 import { tr, tx } from "../../i18n";
 import { fmtK } from "../../engine/core";
@@ -247,35 +246,20 @@ function Directors({ s }: { s: GameState }) {
 }
 
 /** The problems a goal answers, as tags. */
-const Solves = ({ o, r }: { o: Okr; r: AdvisorReport }) => (
+const Solves = ({ s, o }: { s: GameState; o: Okr }) => (
   <>
-    {r.findings
-      .filter((f) => (f.severity === "critical" || f.severity === "warn") && goalSolves(o, f.id, r))
+    {solvedBy(s, o)
       .slice(0, 3)
       .map((f) => (
         <Pill key={f.id} k={f.severity === "critical" ? "bad" : "warn"}>
-          {tr("Solves: {{v0}}", { v0: f.title })}
+          {tr("Solves: {{v0}}", { v0: say(f.title) })}
         </Pill>
       ))}
   </>
 );
 
 /** A proposal in the meeting: one line to choose from, the plan behind it a click away. */
-function Proposal({
-  s,
-  o,
-  r,
-  on,
-  toggle,
-  fits,
-}: {
-  s: GameState;
-  o: Okr;
-  r: AdvisorReport;
-  on: boolean;
-  toggle: () => void;
-  fits: boolean;
-}) {
+function Proposal({ s, o, on, toggle, fits }: { s: GameState; o: Okr; on: boolean; toggle: () => void; fits: boolean }) {
   return (
     <div className={"goalrow" + (on ? " on" : "")}>
       <label>
@@ -288,7 +272,7 @@ function Proposal({
         </span>
       </label>
       <div className="row wrap" style={{ gap: 6 }}>
-        <Solves o={o} r={r} />
+        <Solves s={s} o={o} />
         {fits && <Pill k="info">{tr("Fits the focus")}</Pill>}
         {cantAfford(s, o) && <Pill k="bad">{tr("Costs money you don't have")}</Pill>}
       </div>
@@ -304,8 +288,8 @@ function Proposal({
 }
 
 /** What the plan deals with and what it leaves alone. */
-function Coverage({ s, goals, r }: { s: GameState; goals: Okr[]; r: AdvisorReport }) {
-  const list = planCoverage(goals, r);
+function Coverage({ s, goals }: { s: GameState; goals: Okr[] }) {
+  const list = planCoverage(s, goals);
   if (!list.length) return <span className="small good">{tr("The advisor sees no urgent problem.")}</span>;
   return (
     <ul className="covers">
@@ -314,7 +298,7 @@ function Coverage({ s, goals, r }: { s: GameState; goals: Okr[]; r: AdvisorRepor
           <span aria-hidden="true">{by ? "✓" : f.severity === "critical" ? "!" : "–"}</span>
           <span>
             <button type="button" className="alink small" onClick={() => goFinding(f)}>
-              {f.title}
+              {say(f.title)}
             </button>
             <span className="tiny mute">
               {by
@@ -332,14 +316,14 @@ function Coverage({ s, goals, r }: { s: GameState; goals: Okr[]; r: AdvisorRepor
   );
 }
 
-function Meeting({ s, r }: { s: GameState; r: AdvisorReport }) {
+function Meeting({ s }: { s: GameState }) {
   const e = s.exec!,
     round = `${e.q} ${e.strategy?.focus} ${e.props.length}`,
     [own, setOwn] = useState<{ round: string; ids: string[] } | null>(null),
     changed = own?.round === round, // a new focus brings new goals: start again from its recommendation
     pick = changed ? own.ids.filter((id) => e.props.some((o) => o.id === id)) : agenda(s).recommended,
     setPick = (ids: string[]) => setOwn({ round, ids }),
-    worries = seatWorries(r),
+    worries = seatWorries(s),
     chosen = e.props.filter((o) => pick.includes(o.id)),
     size = planSize(s),
     who = [...new Set(e.props.map((o) => o.who))].map((id) => s.people.find((p) => p.id === id)).filter((p) => !!p),
@@ -364,7 +348,7 @@ function Meeting({ s, r }: { s: GameState; r: AdvisorReport }) {
                   <Av p={p} />
                   <div>
                     <b>{p.founder ? tr("You") : p.name}</b> <span className="small mute">{seatOf(p, s)}</span>
-                    {w && <div className="small mute">{tr("Biggest worry: {{v0}}", { v0: w.title })}</div>}
+                    {w && <div className="small mute">{tr("Biggest worry: {{v0}}", { v0: say(w.title) })}</div>}
                   </div>
                 </div>
                 <div className="goalrows">
@@ -373,7 +357,6 @@ function Meeting({ s, r }: { s: GameState; r: AdvisorReport }) {
                       key={o.id}
                       s={s}
                       o={o}
-                      r={r}
                       on={pick.includes(o.id)}
                       toggle={() => toggle(o.id)}
                       fits={!!e.strategy?.kinds.includes(o.kind)}
@@ -413,7 +396,7 @@ function Meeting({ s, r }: { s: GameState; r: AdvisorReport }) {
             </span>
           )}
           <b className="small">{tr("Problems it solves")}</b>
-          <Coverage s={s} goals={chosen} r={r} />
+          <Coverage s={s} goals={chosen} />
           <button type="button" className="btn primary" disabled={!pick.length} onClick={() => dispatch({ t: "execPick", ids: pick })}>
             {tr("Approve the plan ({{length}})", { length: pick.length })}
           </button>
@@ -572,7 +555,7 @@ function Seat({ s, d, w }: { s: GameState; d: string; w?: AdvisorFinding }) {
       </div>
       {w ? (
         <button type="button" className={"seatworry small " + (w.severity === "critical" ? "bad" : "warn")} onClick={() => goFinding(w)}>
-          {w.title}
+          {say(w.title)}
         </button>
       ) : h.who ? (
         <span className="small good">{tr("Nothing urgent in this area.")}</span>
@@ -639,8 +622,8 @@ export function Leadership({ s }: { s: GameState }) {
   const e = s.exec,
     ceo = ceoOf(s),
     me = s.people.find((p) => p.founder)!,
-    r = seenReport(s),
-    worries = seatWorries(r),
+    worries = seatWorries(s),
+    critical = problems(s).filter((f) => f.severity === "critical").length,
     live = e?.held ? e.props.filter((o) => e.picked.includes(o.id)) : [],
     pace = live.map((o) => goalPace(s, o)),
     behind = pace.filter((p) => p.k === "behind").length,
@@ -730,9 +713,7 @@ export function Leadership({ s }: { s: GameState }) {
             ) : (
               <div>
                 <dt>{tr("Urgent problems")}</dt>
-                <dd className={r.findings.some((f) => f.severity === "critical") ? "bad" : "good"}>
-                  {r.findings.filter((f) => f.severity === "critical").length}
-                </dd>
+                <dd className={critical ? "bad" : "good"}>{critical}</dd>
               </div>
             )}
           </dl>
@@ -758,7 +739,7 @@ export function Leadership({ s }: { s: GameState }) {
           </button>
         </div>
       )}
-      {choosing && <Meeting s={s} r={r} />}
+      {choosing && <Meeting s={s} />}
 
       {live.length > 0 && (
         <div className="card stack" style={{ gap: 12 }}>
@@ -784,11 +765,11 @@ export function Leadership({ s }: { s: GameState }) {
           <details>
             <summary className="small">
               {tr("Problems today: {{n}} covered by the plan, {{m}} not", {
-                n: planCoverage(live, r).filter((x) => x.by).length,
-                m: planCoverage(live, r).filter((x) => !x.by).length,
+                n: planCoverage(s, live).filter((x) => x.by).length,
+                m: planCoverage(s, live).filter((x) => !x.by).length,
               })}
             </summary>
-            <Coverage s={s} goals={live} r={r} />
+            <Coverage s={s} goals={live} />
           </details>
         </div>
       )}

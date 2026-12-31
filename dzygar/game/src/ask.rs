@@ -2,9 +2,10 @@
 //! changes nothing. The other side is `src/engine/ask.ts`.
 use serde::{Deserialize, Serialize};
 
+use crate::advisor::Report;
 use crate::funding::funding;
 use crate::state::{GameState, Okr};
-use crate::{cuts, exec, goals, plans, privacy, reliability, strategy};
+use crate::{alerts, cuts, exec, goals, plans, privacy, reliability, strategist, strategy};
 
 #[derive(Deserialize)]
 #[serde(tag = "q", rename_all = "camelCase")]
@@ -19,8 +20,14 @@ enum Question {
     Goals,
     /// what the quarterly meeting starts from
     Agenda,
+    /// what needs you now
+    Alerts,
     /// savings that cost nobody their job
     Cuts,
+    /// what holds the company back, as far as your advisor sees
+    Advisor,
+    /// all of it, for the tests
+    Everything,
     // What the chiefs would say, for the tests and the bots (`src/testPlay.ts`); the game shows it once a meeting is held.
     /// the focus the CEO would set
     Strategy,
@@ -44,7 +51,13 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
         Question::Privacy => json(&privacy::shown(s)),
         Question::Goals => json(&exec::progress_now(&mut s.clone())),
         Question::Agenda => json(&exec::agenda(&mut s.clone())),
+        Question::Alerts => json(&alerts::alerts(s)),
         Question::Cuts => json(&cuts::cost_cuts(s)),
+        Question::Advisor => {
+            let report = Report::new(&mut s.clone()).seen(s, None);
+            json(&strategist::page(s, &report))
+        }
+        Question::Everything => json(&strategist::page(s, &Report::new(&mut s.clone()))),
         Question::Strategy => json(&strategy::strategy(s)),
         Question::Proposals { focus } => {
             let ours = s.exec.as_ref().and_then(|e| e.strategy.as_ref());

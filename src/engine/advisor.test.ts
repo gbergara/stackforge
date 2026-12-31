@@ -1,9 +1,8 @@
 // [#335] Deterministic company advisor: portfolio ceilings, one-off roll-off, resource allocation and no-network advice.
 import { serialize } from "./state";
-import { act, createProduct, executor, makePerson, newGame, planFor, proposals, registerNow } from "../testPlay";
+import { act, advisorReport, createProduct, executor, makePerson, newGame, planFor, proposals, registerNow } from "../testPlay";
 import { runway } from "./runway";
 import { describe, expect, it } from "vitest";
-import { ADVISOR_AREAS, advisorReport } from "./advisor";
 
 import { teamNeeds } from "./leadership";
 import type { Okr } from "./exec";
@@ -156,8 +155,8 @@ describe("[#335] company advisor", () => {
     expect(ids).toContain("support-overcapacity");
     expect(ids).toContain("build-overcapacity");
     expect(ids).toContain("no-new-product");
-    expect(r.metrics.oneOffTTM).toBe(10_000_000);
-    expect(r.products[0]).toMatchObject({ name: "LockedApp", atCeiling: true, industry: "realestate", marketing: 0 });
+    expect(r.metrics.oneOff).toBe(10_000_000);
+    expect(r.products[0]).toMatchObject({ id: s.products[0].id, atCeiling: true, marketing: 0 });
     expect(ids).toContain("no-cpo");
     expect(ids).toContain("management-delegation");
     const again = advisorReport(s);
@@ -216,8 +215,7 @@ describe("[#335] company advisor", () => {
     s.monthly[s.monthly.length - 1].books.rev = { "Client work|Invoices": 1000 };
     const r = advisorReport(s);
     expect(r.findings.map((f) => f.id)).toContain("client-work-return");
-    expect(r.metrics.clientPeople).toBe(6);
-    expect(r.metrics.clientRevenue).toBe(1000);
+    expect(r.findings.find((f) => f.id === "client-work-return")!.detail).toMatch(/^6 people brought in €1,000 in a year/);
   });
 
   it("delegated managers stop asking for overstaffed support and saturated-product builders", () => {
@@ -359,7 +357,7 @@ describe("[#335] company advisor", () => {
       books: { rev: { "Client work|Invoices": 90_000 }, exp: {}, fin: 0, capex: 0, days: 30 },
     }));
     r = advisorReport(s);
-    expect(r.metrics.runway).toBe(Infinity);
+    expect(r.metrics.runway).toBeNull();
     expect(r.findings.some((f) => f.id === "runway")).toBe(false);
   });
   it("an asset sale doesn't hide that the business loses money", () => {
@@ -367,7 +365,7 @@ describe("[#335] company advisor", () => {
     lossy(s, 60_000);
     const before = advisorReport(s).metrics.runway;
     s.monthly = [1, 2, 3].map((i) => month(`M${i}`, 505_000, 495_000));
-    expect(advisorReport(s).metrics.runway).toBeCloseTo(before, 5);
+    expect(advisorReport(s).metrics.runway).toBeCloseTo(before!, 5);
   });
   it("a founder on the first day isn't told to build a sales department", () => {
     const s = newGame(1, "mad", "", 1996);
@@ -401,14 +399,14 @@ describe("[#335] company advisor", () => {
     for (const a of r.actions) {
       expect(f.has(a.solves)).toBe(true);
     }
-    for (const x of r.findings) expect(ADVISOR_AREAS).toContain(x.area);
+    for (const x of r.findings) expect(r.owners.map(([a]) => a)).toContain(x.area);
   });
   it("steps go to the seat that owns the area, or the CSO when it's empty", () => {
     const s = base();
-    expect(advisorReport(s).owners.tech).toBeFalsy();
+    expect(Object.fromEntries(advisorReport(s).owners).tech).toBeNull();
     const cto = makePerson(s, { name: "Tess Tech", cc: "ES", sk: [90, 60, 60, 60], techs: ["PHP"], trait: "Calm" }, "backend", 9000);
     Object.assign(cto, { track: "mgr", level: 7, lead: 90, hired: s.day - 200, eng: "employee" });
     s.people.push(cto);
-    expect(advisorReport(s).owners.tech?.id).toBe(cto.id);
+    expect(Object.fromEntries(advisorReport(s).owners).tech).toBe(cto.id);
   });
 });

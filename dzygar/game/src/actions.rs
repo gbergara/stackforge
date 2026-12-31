@@ -1453,14 +1453,14 @@ fn sell_to(s: &mut GameState, id: &str, industry: Option<String>) -> Reply {
 }
 
 /// Whether nobody has anything to work on.
-fn equipment_path(s: &GameState) -> &'static str {
+pub fn equipment_path(s: &GameState) -> &'static str {
     if s.company.is_some() {
         "Company → Equipment"
     } else {
         "Personal → Equipment"
     }
 }
-fn no_computer(s: &GameState) -> bool {
+pub fn no_computer(s: &GameState) -> bool {
     s.people.iter().all(|p| p.gear.pc == "nopc")
 }
 fn new_product(s: &mut GameState, o: NewProduct) -> Reply {

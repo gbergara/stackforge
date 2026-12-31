@@ -1,8 +1,7 @@
-import { act, newGame, registerNow } from "../testPlay";
+import { act, alerts, newGame, registerNow } from "../testPlay";
 import { afterEach, expect, it } from "vitest";
 import { setLang } from "../i18n/core";
 import { displayFeed } from "./feedText";
-import { insights } from "./insights";
 
 afterEach(() => {
   setLang("en");
@@ -28,7 +27,7 @@ it.each([
         stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
       }),
     ).toContain(path);
-    expect(insights(s).find((item) => item.text.includes(path))?.go).toBe(go);
+    expect(alerts(s).find((item) => item.text.includes(path))?.go).toBe(go);
   }
   check(personal, "life:gear");
   s.cash = 20000;

@@ -12250,5 +12250,10 @@
   "India Industrial Relations Code": "Industrial Relations Code de la India",
   "Korea Labor Standards Act": "Ley de Normas Laborales de Corea",
   "Russia Labour Code": "Código Laboral ruso",
-  "Russia Resolution No. 99": "Resolución n.º 99 de Rusia"
+  "Russia Resolution No. 99": "Resolución n.º 99 de Rusia",
+  "Pay it back within {{n}} days or you'll have to declare personal insolvency. ": "Devuélvelo en {{n}} días o tendrás que declararte en insolvencia personal. ",
+  "Get within your {{limit}} limit in {{n}} days, or it goes to a debt collector. ": "Vuelve a tu límite de {{limit}} en {{n}} días o pasará a una agencia de cobros. ",
+  "{{list}} …": "{{list}} …",
+  "accountants": "contables",
+  "recruiters": "reclutadores"
 }

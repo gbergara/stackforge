@@ -1,7 +1,6 @@
 // [#223] Someone on a team with no open task for them is "waiting", not without a team.
-import { newGame, registerNow } from "../testPlay";
+import { alerts, newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { insights } from "./insights";
 
 describe("[#223] the idle alert", () => {
   it("says a team member is waiting for work, not that they need a team", () => {
@@ -20,7 +19,7 @@ describe("[#223] the idle alert", () => {
     ] as never;
     s.people.push(luis as never);
     s.teams[0].members.push("l1");
-    const all = insights(s);
+    const all = alerts(s);
     const w = all.find((i) => i.title.includes("waiting for work"));
     expect(w?.text).toContain("Luis");
     expect(w?.text).toContain("no open task they can do");

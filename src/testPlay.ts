@@ -4,7 +4,9 @@
 import { game } from "../scripts/dzygarGame";
 import type { Action, GameState } from "./engine";
 import type { FeedItem, FeedType, Team } from "./engine/types";
-import type { FeedMessage, FeedText } from "./i18n/messages";
+import type { AdvisorPage } from "./engine/advisor";
+import { insights } from "./engine/insights";
+import { type FeedMessage, type FeedText, say } from "./i18n/messages";
 import type { Sub } from "./engine/acquisitions";
 import type { Org } from "./engine/orgs";
 import type { CategoryId } from "./engine/data/categories";
@@ -356,12 +358,22 @@ export function recommended(s: GameState, props: Okr[], strategy = s.exec?.strat
   return props.filter((o) => ids.includes(o.id));
 }
 /** any goal, in the plan or not */
-const goal = (s: GameState, o: Okr) => ask<GoalNow>(s, { q: "goal", goal: o });
-export const measure = (s: GameState, o: Okr) => goal(s, o).now;
-export const scoreOf = (s: GameState, o: Okr) => goal(s, o).score;
+export const goalOf = (s: GameState, o: Okr) => ask<GoalNow>(s, { q: "goal", goal: o });
+export const measure = (s: GameState, o: Okr) => goalOf(s, o).now;
+export const scoreOf = (s: GameState, o: Okr) => goalOf(s, o).score;
 const step = (s: GameState, st: Step) =>
-  goal(s, { id: "", who: "", seat: "", title: "", why: "", kind: "gigs", base: 0, target: 1, dir: 1, steps: [st] }).steps[0];
+  goalOf(s, { id: "", who: "", seat: "", title: "", why: "", kind: "gigs", base: 0, target: 1, dir: 1, steps: [st] }).steps[0];
 export const stepDone = (s: GameState, st: Step) => step(s, st).done;
 export const stepChance = (s: GameState, st: Step) => step(s, st).chance;
 export const executors = (s: GameState, st: Step) => step(s, st).who.map((id) => s.people.find((p) => p.id === id)!);
 export const executor = (s: GameState, st: Step) => executors(s, st)[0] ?? null;
+
+/** everything the company advisor could find, also what nobody sees yet */
+export const advisorReport = (s: GameState) => {
+  const page = ask<AdvisorPage>(s, { q: "everything" }),
+    said = <T extends { title: FeedText; detail: FeedText }>(x: T) => ({ ...x, title: say(x.title), detail: say(x.detail) });
+  return { ...page, findings: page.report.findings.map(said), actions: page.report.actions.map(said) };
+};
+
+/** the alerts as the player reads them */
+export const alerts = (s: GameState) => insights(s).map((i) => ({ ...i, title: say(i.title), text: say(i.text) }));

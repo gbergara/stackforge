@@ -309,7 +309,7 @@ fn workplace(s: &mut GameState, y: f64, abroad: bool) -> &'static str {
 }
 
 /// Recruiters for each open post, up to one.
-fn recruiting(s: &GameState) -> f64 {
+pub fn recruiting(s: &GameState) -> f64 {
     if s.jobs.is_empty() {
         return 0.0;
     }

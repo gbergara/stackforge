@@ -82,7 +82,7 @@ pub fn join(key: &str, all: Vec<FeedMessage>) -> Option<FeedMessage> {
 }
 
 #[derive(Clone)]
-pub struct Value(Json);
+pub struct Value(pub Json);
 impl From<&str> for Value {
     fn from(v: &str) -> Self {
         Self(Json::from(v))

@@ -1,7 +1,6 @@
 // [#313] B2B sales advice distinguishes having no salespeople from having salespeople who are not on the product.
-import { createProduct, makePerson, newGame, registerNow } from "../testPlay";
+import { alerts, createProduct, makePerson, newGame, registerNow } from "../testPlay";
 import { afterEach, describe, expect, it } from "vitest";
-import { insights } from "./insights";
 import type { GameState } from "./index";
 import { setLang } from "../i18n/core";
 
@@ -22,7 +21,7 @@ function setup(seed = 313): { s: GameState; name: string } {
   p.gtm.sales = 0;
   return { s, name: p.name };
 }
-const salesTip = (s: GameState) => insights(s).find((i) => i.level === "tip" && i.title.includes("TuEnergia") && i.go === "team");
+const salesTip = (s: GameState) => alerts(s).find((i) => i.level === "tip" && i.title.includes("TuEnergia") && i.go === "team");
 
 describe("[#313] B2B sales insight", () => {
   afterEach(() => setLang("en"));

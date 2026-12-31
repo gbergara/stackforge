@@ -333,7 +333,7 @@ fn rename(s: &mut GameState, o: &Org) {
 }
 
 /// Who could direct an organization: its managers, or a hired CEO.
-fn directors<'a>(s: &'a GameState, duty: &str) -> impl Iterator<Item = &'a Person> {
+pub fn directors<'a>(s: &'a GameState, duty: &str) -> impl Iterator<Item = &'a Person> {
     let from: &'static [&'static str] = match duty {
         "build" => &["eng", "qa", "design"],
         "product" => &["product"],

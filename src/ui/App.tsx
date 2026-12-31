@@ -16,7 +16,7 @@ import { dateOf, fmtK, shortDate, type GameState } from "../engine";
 import { weekday } from "../engine/core";
 import { launchEligible } from "../engine/products";
 import { mrr } from "../engine/ledger";
-import { insights, unseen } from "../engine/insights";
+import { insights } from "../engine/insights";
 import { monthEnd } from "../engine/forecast";
 import { dbGames, loadDb, storageUsage, askPersist, deleteSaved, deleteSlot, toLanding, currentGameId } from "./store";
 import { onDbReady, type DbMeta } from "./idb";
@@ -1004,7 +1004,7 @@ export function App() {
         openRep={() => setRep(true)}
         openInbox={() => go("mail")}
         openMenu={() => setMenu(true)}
-        inboxN={unseen(s, ins).filter((i) => i.level !== "tip").length}
+        inboxN={ins.filter((i) => i.fresh && i.level !== "tip").length}
       />
       <nav className="nav" aria-label={t("Screens")}>
         {NAV.map((g) => (

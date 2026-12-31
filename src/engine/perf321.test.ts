@@ -1,10 +1,9 @@
 // [#321] Engine caches must stay exact across same-day changes, roster edits and save reloads.
-import { act, createProduct, feed, makePerson, newGame, promote, registerNow, setMentor } from "../testPlay";
+import { act, alerts, createProduct, feed, makePerson, newGame, promote, registerNow, setMentor } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { deserialize, serialize, type GameState, type Person, type Sk } from "./index";
 import { peopleIn, person, peopleById } from "./core";
 import { clientPolicyActor, salesLead } from "./contracts";
-import { insights } from "./insights";
 import { leaderPlace } from "./placement";
 import { deptBoost, SEATS } from "./exec";
 import { seatStatus } from "./seatStatus";
@@ -202,7 +201,7 @@ describe("[#388] a big company's screens", () => {
       return reads;
     };
     return {
-      alerts: cost(() => insights(s)),
+      alerts: cost(() => alerts(s)),
       seats: cost(() => SEATS.map(([d]) => seatStatus(s, d))),
       about: cost(() => peopleIn(s, f)),
       places: cost(() => s.people.map((p) => leaderPlace(s, p))),
@@ -216,7 +215,7 @@ describe("[#388] a big company's screens", () => {
   it("an alert names a dozen people and says how many more there are", () => {
     const s = company();
     for (let i = 0; i < 40; i++) hire(s, "backend", { name: `N${i} Q`, hours: 8, activities: [] });
-    const alert = insights(s).find((x) => x.title === "40 people have nothing to do");
+    const alert = alerts(s).find((x) => x.title === "40 people have nothing to do");
     expect(alert?.text).toMatch(/^N0, .*N11 and 28 more: put them on a team/);
   });
 });

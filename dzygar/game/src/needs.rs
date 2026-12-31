@@ -51,6 +51,8 @@ pub struct Load {
     pub capacity: f64,
     pub demand: f64,
     pub ratio: f64,
+    /// support people the products with tickets need
+    pub need: f64,
 }
 
 /// What is worked out once for all the teams looked at in one go: nobody may move or change in between.
@@ -155,7 +157,7 @@ impl Needs {
         n
     }
     pub fn support_load(&mut self, s: &mut GameState) -> Load {
-        let (mut capacity, mut demand) = (0.0, 0.0);
+        let (mut capacity, mut demand, mut need) = (0.0, 0.0, 0.0);
         for p in 0..s.products.len() {
             if s.products[p].stage == "dev" {
                 continue;
@@ -163,11 +165,15 @@ impl Needs {
             let rate = ticket_rate(&s.products[p]);
             demand += rate;
             capacity += self.support_have(s, p) * TICKETS_A_DAY * (5.0 / 7.0);
+            if rate > 0.8 {
+                need += support_need(&s.products[p]);
+            }
         }
         Load {
             capacity,
             demand,
             ratio: if demand > 0.0 { capacity / demand } else { 0.0 },
+            need,
         }
     }
     fn enough_support(&mut self, s: &mut GameState) -> bool {

@@ -81,7 +81,7 @@ pub fn risk(s: &GameState, p: &Person) -> f64 {
     (r * (1.0 - 0.5 * legal(s))).min(0.6)
 }
 /// What it costs then: social security for the months worked, and a fine.
-fn exposure(s: &GameState, p: &Person) -> f64 {
+pub fn exposure(s: &GameState, p: &Person) -> f64 {
     let months = ((*s.day - *p.hired) / 30.4).clamp(1.0, 48.0);
     let rate = security_rate(employment_country(s, p), s.year());
     round(*p.salary * rate * months * (1.3 - 0.25 * legal(s)))

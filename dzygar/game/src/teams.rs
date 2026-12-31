@@ -4,7 +4,7 @@ use crate::actions::Reply;
 use crate::careers::log_career;
 use crate::crew::{Crew, is_c_level, is_founder};
 use crate::deals::COLORS;
-use crate::feed::{Value, feed, msg};
+use crate::feed::{FeedText, Value, feed, msg};
 use crate::hiring::team_name;
 use crate::js::{round, text};
 use crate::json::Num;
@@ -750,4 +750,61 @@ pub fn split(s: &mut GameState, id: &str) -> Reply {
     let head = msg("Team split into squads", &[]);
     feed(s, "good", head, body, None, None);
     None
+}
+
+/// Names the game gives teams: the first one, empty ones, and those with one duty.
+const OURS: [&str; 14] = [
+    "Just me",
+    "Founding team",
+    "New team",
+    "Client delivery",
+    "Product",
+    "Support",
+    "Growth",
+    "Platform",
+    "Client work",
+    "Finance",
+    "People",
+    "Legal",
+    "Security",
+    "SRE",
+];
+/// How an organization's director calls its teams: "<product> squad", "<product> support"…
+const ENDINGS: [&str; 11] = [
+    "squad",
+    "support",
+    "growth",
+    "platform",
+    "security",
+    "SRE",
+    "client delivery",
+    "finance",
+    "people",
+    "legal",
+    "reserve",
+];
+/// A team's name for the player to read: translated if the game made it up, as typed if they did.
+pub fn shown_name(t: &Team) -> FeedText {
+    if t.user_named == Some(true) {
+        return t.name.as_str().into();
+    }
+    let last = t.name.rsplit_once(' ');
+    let last = last.and_then(|(name, n)| Some((name, n.parse::<u32>().ok()?)));
+    let (name, number) = last.map_or((t.name.as_str(), None), |(name, n)| (name, Some(n)));
+    let ending = ENDINGS.iter().find_map(|e| {
+        let base = name.strip_suffix(e)?.strip_suffix(' ')?;
+        (!base.is_empty()).then(|| msg(&format!("{{{{base}}}} {e}"), &[("base", base.into())]))
+    });
+    let known = || OURS.contains(&name).then(|| msg(name, &[]));
+    let Some(m) = ending.or_else(known) else {
+        return t.name.as_str().into();
+    };
+    match number {
+        Some(n) => msg(
+            "{{name}} {{n}}",
+            &[("name", m.into()), ("n", f64::from(n).into())],
+        )
+        .into(),
+        None => m.into(),
+    }
 }

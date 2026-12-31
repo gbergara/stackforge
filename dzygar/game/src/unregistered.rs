@@ -58,19 +58,28 @@ pub fn unregistered(s: &mut GameState) {
     if *f.owed <= 0.0 {
         return;
     }
+    let odds = inspections(s) / 365.0;
+    if s.rng().chance(odds) {
+        inspection(s);
+    }
+}
+/// Inspections to expect a year: more for each client who reported what they paid you.
+pub fn inspections(s: &GameState) -> f64 {
+    let (y, f) = (s.year(), &s.informal);
+    if *f.owed <= 0.0 {
+        return 0.0;
+    }
     let online = |k: &str| k.starts_with("online:");
     let stores = f.by.iter().filter(|(k, _)| online(k));
     let stores = stores.fold(0.0, |a, (_, v)| a + **v);
     let told = f.by.iter().filter(|(k, v)| !online(k) && ***v > REPORTED);
     // from 2023 online platforms report their sellers too (DAC7)
     let told = told.count() as f64 + f64::from(y >= 2023.0 && stores > 2_000.0);
-    if s.rng().chance((0.1 + 0.45 * told) / 365.0) {
-        inspection(s);
-    }
+    0.1 + 0.45 * told
 }
 
-/// The back bill, with a surcharge on contributions and a penalty on tax. Returns the total.
-pub fn settle(s: &mut GameState, surcharge: f64, penalty: f64, why: &str) -> f64 {
+/// What you owe for the time you didn't register: contributions with a surcharge, and tax with a penalty.
+pub fn back_bill(s: &GameState, surcharge: f64, penalty: f64) -> (f64, f64) {
     let (y, cc) = (s.year(), s.home_country());
     let (owed, untaxed) = (*s.informal.owed, *s.informal.untaxed);
     let full = contribution(cc, y, untaxed / 12.0);
@@ -83,7 +92,13 @@ pub fn settle(s: &mut GameState, surcharge: f64, penalty: f64, why: &str) -> f64
         0.1
     };
     let more = if penalty == 0.0 { surcharge } else { penalty };
-    let tax = round(untaxed * rate * (1.0 + more));
+    (contributions, round(untaxed * rate * (1.0 + more)))
+}
+/// Pays the back bill. Returns the total.
+pub fn settle(s: &mut GameState, surcharge: f64, penalty: f64, why: &str) -> f64 {
+    let (y, cc) = (s.year(), s.home_country());
+    let (owed, untaxed) = (*s.informal.owed, *s.informal.untaxed);
+    let (contributions, tax) = back_bill(s, surcharge, penalty);
     let percent = |x: f64| text(round(x * 100.0));
     if contributions != 0.0 {
         let name = if cc == "ES" {

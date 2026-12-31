@@ -382,14 +382,24 @@ export interface GoalNow {
   now: number;
   score: number;
   steps: StepNow[];
+  /** the advisor's urgent findings it works on */
+  solves: string[];
+  /** it costs money the company doesn't have */
+  tooDear: boolean;
+  /** the grade it should have by now, and how it's doing against it */
+  pace: { due: number; daysLeft: number; k: "done" | "early" | "ok" | "behind" };
 }
 interface Progress {
   goals: GoalNow[];
   stale: string[];
   coo: Record<string, { pending: number; done: number; seats: number }>;
+  /** goals a plan should carry today */
+  size: number;
+  /** each seat's most pressing finding */
+  worries: [string, string][];
 }
 /** How the quarter's goals are going, by the rules that run them (dzygar/game/src/exec.rs). */
-const progress = (s: GameState) => ask<Progress>(s, { q: "goals" });
+export const progress = (s: GameState) => ask<Progress>(s, { q: "goals" });
 /** One of this quarter's goals now. */
 export const goalNow = (s: GameState, o: Okr): GoalNow => progress(s).goals.find((g) => g.id === o.id)!;
 /** Its steps, each with how it stands. */
@@ -472,25 +482,6 @@ export const secFloor = (s: GameState) => lowest(s, "security");
 export const testedCount = (s: GameState) => s.products.reduce((a, p) => a + p.features.filter((f) => f.seen != null).length, 0);
 /** What the COO carries for the others in a quarter's plan: steps waiting on their desk, and done by them. */
 export const cooWork = (s: GameState, q = s.exec?.q ?? "") => progress(s).coo[q] ?? { pending: 0, done: 0, seats: 0 };
-/** Inverse of the standard normal CDF (Acklam's rational approximation). */
-export function normInv(p: number): number {
-  const a = [-39.6968302866538, 220.946098424521, -275.928510446969, 138.357751867269, -30.6647980661472, 2.50662827745924],
-    b = [-54.4760987982241, 161.585836858041, -155.698979859887, 66.8013118877197, -13.2806815528857],
-    c = [-0.00778489400243029, -0.322396458041136, -2.40075827716184, -2.54973253934373, 4.37466414146497, 2.93816398269878],
-    d = [0.00778469570904146, 0.32246712907004, 2.445134137143, 3.75440866190742];
-  const q = Math.min(Math.max(p, 1e-9), 1 - 1e-9);
-  if (q < 0.02425) {
-    const r = Math.sqrt(-2 * Math.log(q));
-    return (((((c[0] * r + c[1]) * r + c[2]) * r + c[3]) * r + c[4]) * r + c[5]) / ((((d[0] * r + d[1]) * r + d[2]) * r + d[3]) * r + 1);
-  }
-  if (q > 1 - 0.02425) return -normInv(1 - q);
-  const r = q - 0.5,
-    t = r * r;
-  return (
-    ((((((a[0] * t + a[1]) * t + a[2]) * t + a[3]) * t + a[4]) * t + a[5]) * r) /
-    (((((b[0] * t + b[1]) * t + b[2]) * t + b[3]) * t + b[4]) * t + 1)
-  );
-}
 
 /** [M116] C-levels sit in Leadership, not in a delivery team: the CEO, and Executive-level managers (7: CTO, CMO, CFO, VP of Sales…). */
 export const isCLevel = (p: Person) => !p.founder && (topRole(p.role) || (p.track === "mgr" && p.level >= TOP_MGR));

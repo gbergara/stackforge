@@ -1,6 +1,6 @@
 //! What moves people's morale (`moraleParts` in `src/engine/people.ts` and the files it asks).
 use crate::careers::next_step_ready;
-use crate::crew::{Roster, compute_index, is_founder, lead_share};
+use crate::crew::{Roster, is_founder, lead_share, pc_output, pc_speed};
 use crate::events::{EVENTS, Event};
 use crate::js::round;
 use crate::state::{GameState, Office, Person};
@@ -33,11 +33,7 @@ fn office(s: &GameState, p: &Person) -> f64 {
 fn equipment(s: &GameState, p: &Person) -> f64 {
     let t = tables();
     let g = &p.gear;
-    let (y, m, _) = s.date().map_or((1996, 1, 1), |d| d.parts());
-    let now = compute_index(y as f64 + (m - 1) as f64 / 12.0);
-    let pc = t.gear(&g.pc);
-    let speed = (compute_index(pc.from) * pc.cls) / now;
-    let output = (1.0 + 0.06 * speed.log2()).clamp(0.82, 1.08);
+    let output = pc_output(pc_speed(s, &g.pc));
     let ergo = t.gear(&g.chair).ergo
         + t.gear(&g.desk).ergo
         + t.gear(g.per.as_deref().unwrap_or_default()).ergo;

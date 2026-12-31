@@ -31,8 +31,6 @@ export function odLimit(s: GameState) {
  * Insolvency follows Spain's "second chance" law (Ley 25/2015, now TRLC 2020 arts. 486–502): the debt becomes a
  * five-year payment plan with no interest, taken from what you earn each month, and banks won't lend until it's paid. */
 export const DEBT_STEPS = { collect: 30, insolvent: 180, planMonths: 60, fee: 40 } as const;
-/** [M129] Yearly interest on a negative personal balance. */
-export const OVERDRAFT = 0.2;
 export const baseLiving = (s: GameState) => dailyLiving(s) + utilities(s);
 export function netPay(gross: number, s?: GameState): number {
   return netMonthly(s ? homeCc(s) : "ES", s ? year(s) : 2024, gross);

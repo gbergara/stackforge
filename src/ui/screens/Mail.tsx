@@ -1,4 +1,5 @@
 import { displayFeed } from "../../engine/feedText";
+import { say } from "../../i18n/messages";
 import { tr, tx } from "../../i18n";
 import { afterChoice } from "../links";
 import { openDeep } from "../kit";
@@ -7,11 +8,11 @@ import { useRef, useState } from "react";
 import { shortDate, year, type GameState } from "../../engine";
 import { MAIL_CATS, mailCat, type MailCat } from "../../engine/core";
 import { dispatch } from "../store";
-import { ACK_DAYS, alertKey, insights, unseen, type Insight } from "../../engine/insights";
+import { ACK_DAYS, insights, type Insight } from "../../engine/insights";
 
 type FeedRow = ReturnType<typeof displayFeed>;
 type MailEntry =
-  | { id: string; kind: "alert"; alert: Insight; key: string; unseen: boolean }
+  | { id: string; kind: "alert"; alert: Insight; unseen: boolean }
   | { id: string; kind: "mail"; item: FeedRow; decision: boolean; unread: boolean };
 
 /** Important messages as email: decisions, money, people. Kept after the news feed moves on. */
@@ -28,15 +29,14 @@ export function Mail({ s, go }: { s: GameState; go?: (x: string) => void }) {
     .map((x) => (x.done && !x.read ? { ...x, read: true } : x));
   const quiet = s.feed.filter((x) => x.quiet && s.day - x.day < 7).map(displayFeed);
   const alerts = insights(s);
-  const freshAlerts = unseen(s, alerts);
+  const freshAlerts = alerts.filter((a) => a.fresh);
   const ackedN = alerts.length - freshAlerts.length;
   const goTo = go ?? ((x: string) => (typeof location !== "undefined" ? (location.hash = x) : undefined));
   const decide = (x: FeedRow) => !!x.choices?.length && !x.done;
   const byF = all.filter((x) => f === "all" || (f === "unread" ? !x.read : decide(x)));
   const alertBase = f === "decide" ? [] : f === "all" && showAcked ? alerts : freshAlerts;
   const alertEntries: MailEntry[] = alertBase.map((a, i) => {
-    const key = alertKey(a);
-    return { id: `alert:${key}:${i}`, kind: "alert", alert: a, key, unseen: freshAlerts.includes(a) };
+    return { id: `alert:${a.key}:${i}`, kind: "alert", alert: a, unseen: a.fresh };
   });
   const mailEntries: MailEntry[] = byF.map((x) => ({
     id: `mail:${x.id}`,
@@ -59,7 +59,7 @@ export function Mail({ s, go }: { s: GameState; go?: (x: string) => void }) {
   const totalByF = alertEntries.length + mailEntries.length;
   const unread = all.filter((x) => !x.read).length,
     pend = all.filter(decide).length;
-  const ackAlert = (a: Insight) => dispatch({ t: "ack", key: alertKey(a), level: a.level });
+  const ackAlert = (a: Insight) => dispatch({ t: "ack", key: a.key, level: a.level });
   const openEntry = (e: MailEntry) => {
     if (readerRef.current) readerRef.current.scrollTop = 0;
     setSel(e.id);
@@ -163,8 +163,8 @@ export function Mail({ s, go }: { s: GameState; go?: (x: string) => void }) {
                       </span>
                       <span className="dim tiny">{shortDate(s, s.day)}</span>
                     </span>
-                    <span className={"small ell" + (e.unseen ? " unread" : "")}>{tx(e.alert.title)}</span>
-                    <span className="dim tiny ell">{tx(e.alert.text)}</span>
+                    <span className={"small ell" + (e.unseen ? " unread" : "")}>{say(e.alert.title)}</span>
+                    <span className="dim tiny ell">{say(e.alert.text)}</span>
                   </button>
                 ) : (
                   <button
@@ -232,8 +232,8 @@ export function Mail({ s, go }: { s: GameState; go?: (x: string) => void }) {
                 </span>
                 <span className="dim small">{shortDate(s, s.day)}</span>
               </div>
-              <h2 style={{ margin: 0 }}>{tx(cur.alert.title)}</h2>
-              <p className="mailbody">{tx(cur.alert.text)}</p>
+              <h2 style={{ margin: 0 }}>{say(cur.alert.title)}</h2>
+              <p className="mailbody">{say(cur.alert.text)}</p>
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                 {cur.alert.go && (
                   <button
@@ -241,7 +241,7 @@ export function Mail({ s, go }: { s: GameState; go?: (x: string) => void }) {
                     className="btn sm primary"
                     onClick={() => {
                       ackAlert(cur.alert);
-                      goTo(cur.alert.go!);
+                      goTo(cur.alert.go);
                     }}
                   >
                     {tr("Open")}
@@ -251,7 +251,7 @@ export function Mail({ s, go }: { s: GameState; go?: (x: string) => void }) {
                   <button
                     type="button"
                     className="btn sm ghost"
-                    aria-label={tr("Dismiss: {{title}}", { title: cur.alert.title })}
+                    aria-label={tr("Dismiss: {{title}}", { title: say(cur.alert.title) })}
                     title={tr("Hide for {{ACK_DAYS}} days, or until it gets worse", { ACK_DAYS })}
                     onClick={() => {
                       ackAlert(cur.alert);

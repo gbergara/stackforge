@@ -15,8 +15,8 @@ use crate::tables::tables;
 /// A day's part of a month.
 const DAY: f64 = 12.0 / 365.0;
 /// Days until a debt goes to collectors, and until insolvency; months of the court's plan; the collectors' fee.
-const COLLECT: f64 = 30.0;
-const INSOLVENT: f64 = 180.0;
+pub const COLLECT: f64 = 30.0;
+pub const INSOLVENT: f64 = 180.0;
 const PLAN: f64 = 60.0;
 const FEE: f64 = 40.0;
 /// What buying a home cost on top, and the tax on gains.
@@ -158,7 +158,7 @@ fn own_home(s: &mut GameState) {
 }
 
 /// How far below zero your bank lets you go.
-fn limit(s: &GameState) -> f64 {
+pub fn limit(s: &GameState) -> f64 {
     let pay = match (&s.employment, &s.company) {
         (Some(e), _) => net_monthly(s.home_country(), s.year(), *e.salary),
         (None, Some(_)) => s.founder().map_or(0.0, |i| *s.people[i].salary),

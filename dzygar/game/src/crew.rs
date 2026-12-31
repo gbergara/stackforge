@@ -122,6 +122,16 @@ pub fn family(dept: &str) -> &str {
     }
 }
 
+/// How fast a computer is next to a new one today.
+pub fn pc_speed(s: &GameState, id: &str) -> f64 {
+    let (y, m, _) = s.date().map_or((1996, 1, 1), |d| d.parts());
+    let pc = tables().gear(id);
+    (compute_index(pc.from) * pc.cls) / compute_index(y as f64 + (m - 1) as f64 / 12.0)
+}
+/// Response time and output (Doherty & Thadani 1982).
+pub fn pc_output(speed: f64) -> f64 {
+    (1.0 + 0.06 * speed.log2()).clamp(0.82, 1.08)
+}
 /// [M43] Single-thread performance growth by era (Hennessy & Patterson 2017).
 pub fn compute_index(y: f64) -> f64 {
     let eras = [

@@ -14,8 +14,7 @@ import { gigLambda, projectLambda } from "./contracts";
 import { effOf, learnSpeed } from "./people";
 import { inboundLambda } from "./hiring";
 import { graicunas } from "./leadership";
-import { ceoSkill } from "./exec";
-import { review, strategist } from "./strategist";
+import { advisor } from "./advisor";
 import { pcSpeed } from "./gear";
 import { demand, gdpAt } from "./macro";
 import { livingCost } from "./people";
@@ -2419,9 +2418,8 @@ export const DOCS: Doc[] = [
       ["Chief strategy officer", "https://en.wikipedia.org/wiki/Chief_strategy_officer"],
     ],
     live: (s) => {
-      const p = strategist(s),
-        v = review(s);
-      return p ? `CSO ${p.name}, skill ${Math.round(ceoSkill(p))}` : v ? `last review ${s.day - v.day} days ago` : "nobody";
+      const { strategist: p, review: v } = advisor(s);
+      return p ? `CSO, skill ${Math.round(p.skill)}` : v ? `last review ${s.day - v.day} days ago` : "nobody";
     },
   },
   {

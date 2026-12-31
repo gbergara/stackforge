@@ -1,21 +1,24 @@
 //! [#374] The strategic advisor is a person: how much of the advisor's report reaches you (`src/engine/strategist.ts`).
+use serde::Serialize;
+
 use crate::actions::Reply;
-use crate::advisor::{Area, Finding, Report, Severity};
+use crate::advisor::{self, Area, Finding, Report, Severity};
 use crate::careers::{log_career, manager_title, title};
 use crate::crew::TOP_MANAGER;
 use crate::crew::department;
 use crate::crew::is_founder;
+use crate::exec::has_team;
 use crate::feed::{feed, msg};
 use crate::goals::normal_at;
 use crate::hiring::seat_taken;
 use crate::js::{euros, exp, round};
-use crate::json::Num;
+use crate::json::{Json, Num};
 use crate::living::Place;
 use crate::money::spend;
-use crate::planning::solves;
+use crate::planning::{area_seat, solves};
 use crate::rivals::leader_skill;
 use crate::rng::hash_gauss;
-use crate::staff::seat_title;
+use crate::staff::{seat_holder, seat_title};
 use crate::state::{GameState, GameStateStratReview, GameStateStratWas, Okr, Person};
 
 /// Days a bought review stays good for.
@@ -118,21 +121,54 @@ fn home_area(s: &GameState, p: &Person) -> Area {
     }
 }
 
+/// How well they know the company, from 0 to 1: someone promoted knows it from day one.
+fn knows(s: &GameState, p: &Person) -> f64 {
+    if old_job(s, p).is_some() {
+        return 1.0;
+    }
+    ((*s.day - *p.hired) / LEARN_DAYS).clamp(0.0, 1.0)
+}
+/// The last review you bought, while it is still good.
+fn review(s: &GameState) -> Option<&GameStateStratReview> {
+    let v = s.strat.as_ref()?.review.as_ref();
+    v.filter(|v| *s.day - *v.day < REVIEW_DAYS)
+}
+/// Working days a review takes: more people, more to look at.
+fn review_days(s: &GameState) -> f64 {
+    (3.0 + (s.people.len() as f64 / 10.0).floor()).min(20.0)
+}
+/// The rule of three of professional firms (Maister 1993): a third pay, a third costs, a third profit.
+fn review_fee(s: &GameState, level: f64) -> f64 {
+    let cc = s.company.as_ref().and_then(|c| c.cc.clone());
+    let cc = cc.unwrap_or_else(|| s.head_country().to_owned());
+    let pay = s.market_role(Place::Country(&cc), "cso", level, false);
+    round(((pay * 3.0) / 21.0) * review_days(s))
+}
+/// Who can be promoted to strategist: leaders, from Manager up, other than the CEO.
+fn can_lead(p: &Person) -> bool {
+    let leads = !is_founder(p) && p.track == "mgr" && *p.level >= 4.0;
+    leads && p.notice.is_none() && p.role != "ceo" && p.role != "cso"
+}
+/// How well they would judge as a chief: business and operations.
+fn leader_skill_of_chief(p: &Person) -> f64 {
+    0.6 * *p.sk[3] + 0.4 * *p.sk[2]
+}
+/// The market for a CSO, never less than now.
+fn chief_pay(s: &GameState, p: &Person) -> f64 {
+    let pay = s.market_role(Place::Country(&p.cc), "cso", TOP_MANAGER, true);
+    p.salary.max(pay)
+}
+
 impl Report {
     /// The report as it reaches you. An open advisor goal keeps the problems it already works on.
     pub fn seen(self, s: &GameState, own: Option<&Okr>) -> Self {
         let judge = strategist(s).map(|p| {
-            let new = if old_job(s, p).is_some() {
-                0.0
-            } else {
-                1.0 - ((*s.day - *p.hired) / LEARN_DAYS).clamp(0.0, 1.0)
-            };
+            let new = 1.0 - knows(s, p);
             let (year, month, _) = s.date().map_or((1996, 1, 1), |d| d.parts());
             let key = format!("{year}:{}:{}", (month - 1) / 3, p.id);
             (key, leader_skill(p) - OUTSIDER * new, home_area(s, p))
         });
-        let review = s.strat.as_ref().and_then(|x| x.review.as_ref());
-        let review = review.filter(|v| *s.day - *v.day < REVIEW_DAYS);
+        let review = review(s);
         let sees = |f: &Finding| {
             within(&PLAIN, &f.id)
                 || review.is_some_and(|v| v.ids.contains(&f.id))
@@ -150,15 +186,10 @@ impl Report {
 /// A consultant looks at the company once, for a fee.
 pub fn buy_review(s: &mut GameState, kind: &str) -> Reply {
     let (id, level, skill) = *REVIEWS.iter().find(|k| k.0 == kind)?;
-    let Some(company) = &s.company else {
+    if s.company.is_none() {
         return Some(msg("Register a company first (Company screen).", &[]));
-    };
-    let cc = company.cc.clone();
-    let cc = cc.unwrap_or_else(|| s.head_country().to_owned());
-    let days = (3.0 + (s.people.len() as f64 / 10.0).floor()).min(20.0);
-    let pay = s.market_role(Place::Country(&cc), "cso", level, false);
-    // the rule of three of professional firms (Maister 1993)
-    let fee = round(((pay * 3.0) / 21.0) * days);
+    }
+    let fee = review_fee(s, level);
     if *s.cash < fee {
         return Some(msg(
             "You need {{v0}} for this review.",
@@ -215,12 +246,11 @@ pub fn appoint(s: &mut GameState, id: &str) -> Reply {
         ));
     }
     let p = &s.people[at];
-    let leads = !is_founder(p) && p.track == "mgr" && *p.level >= 4.0;
-    if !leads || p.notice.is_some() || p.role == "ceo" {
+    if !can_lead(p) {
         return Some(msg("Only a manager or above can become CSO.", &[]));
     }
     let before = *p.salary;
-    let pay = s.market_role(Place::Country(&p.cc), "cso", TOP_MANAGER, true);
+    let pay = chief_pay(s, p);
     let was = GameStateStratWas {
         id: p.id.clone(),
         role: p.role.clone(),
@@ -230,7 +260,7 @@ pub fn appoint(s: &mut GameState, id: &str) -> Reply {
     s.strat.get_or_insert_default().was = Some(was);
     let day = s.day;
     let p = &mut s.people[at];
-    p.salary = Num(before.max(pay));
+    p.salary = Num(pay);
     p.role = "cso".into();
     p.level = Num(TOP_MANAGER);
     p.level_since = day;
@@ -290,4 +320,110 @@ pub fn go_back(s: &mut GameState) -> Reply {
         "{{name}} is back in their old job, on the same pay.",
         &[("name", name.into())],
     ))
+}
+
+/// [#335] The advisor's page: what reaches you of the report, who gives it and how to get someone better.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Page<'a> {
+    report: Json,
+    /// who answers for each area: a hired chief, or nobody (you)
+    owners: Vec<(Area, Option<&'a str>)>,
+    metrics: advisor::Metrics,
+    products: Vec<advisor::Row<'a>>,
+    categories: Vec<advisor::Category>,
+    strategist: Option<Holder<'a>>,
+    review: Option<Bought<'a>>,
+    /// working days a review takes, and what each seller asks
+    review_days: f64,
+    reviews: Vec<(&'static str, f64)>,
+    leaders: Vec<Leader<'a>>,
+    /// whether there's an executive team to set goals
+    team: bool,
+}
+/// The strategist, and how well they judge.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Holder<'a> {
+    id: &'a str,
+    /// how well they know the company, 0 to 1
+    knows: f64,
+    home: Area,
+    skill: f64,
+    /// areas where they would miss most ordinary problems
+    weak: Vec<Area>,
+    /// whether their old job waits for them
+    promoted: bool,
+}
+/// The review you bought.
+#[derive(Serialize)]
+struct Bought<'a> {
+    kind: &'a str,
+    day: f64,
+    /// days it stays good for
+    left: f64,
+    found: f64,
+    open: f64,
+}
+/// Someone who could be promoted to strategist, and the pay it takes.
+#[derive(Serialize)]
+struct Leader<'a> {
+    id: &'a str,
+    skill: f64,
+    pay: f64,
+}
+/// How hard an ordinary problem is to see.
+const ORDINARY: f64 = 50.0;
+fn holder<'a>(s: &GameState, p: &'a Person) -> Holder<'a> {
+    let (home, knows) = (home_area(s, p), knows(s, p));
+    let skill = |a: Area| {
+        let more = if a == home { HOME_AREA } else { 0.0 };
+        leader_skill(p) - OUTSIDER * (1.0 - knows) + more
+    };
+    let away = AREAS.into_iter().find(|a| *a != home);
+    Holder {
+        id: &p.id,
+        knows,
+        home,
+        skill: skill(away.unwrap_or(home)),
+        weak: AREAS.into_iter().filter(|a| skill(*a) < ORDINARY).collect(),
+        promoted: old_job(s, p).is_some(),
+    }
+}
+pub fn page<'a>(s: &'a GameState, report: &Report) -> Page<'a> {
+    let owner = |seat| seat_holder(s, seat).filter(|p| !is_founder(p));
+    let mut leaders: Vec<&Person> = s.people.iter().filter(|p| can_lead(p)).collect();
+    leaders.sort_by(|a, b| leader_skill_of_chief(b).total_cmp(&leader_skill_of_chief(a)));
+    let review = review(s).map(|v| Bought {
+        kind: &v.kind,
+        day: *v.day,
+        left: REVIEW_DAYS - (*s.day - *v.day),
+        found: v.ids.len() as f64,
+        open: v.ids.iter().filter(|id| report.has(id)).count() as f64,
+    });
+    Page {
+        report: serde_json::to_value(report.parts()).unwrap_or_default(),
+        owners: AREAS
+            .map(|a| (a, owner(area_seat(a)).map(|p| p.id.as_str())))
+            .to_vec(),
+        metrics: advisor::metrics(s),
+        products: advisor::portfolio_rows(s),
+        categories: advisor::category_rows(s),
+        strategist: strategist(s).map(|p| holder(s, p)),
+        review,
+        review_days: review_days(s),
+        reviews: REVIEWS
+            .map(|(id, level, _)| (id, review_fee(s, level)))
+            .to_vec(),
+        leaders: leaders
+            .into_iter()
+            .take(4)
+            .map(|p| Leader {
+                id: &p.id,
+                skill: leader_skill_of_chief(p),
+                pay: chief_pay(s, p),
+            })
+            .collect(),
+        team: has_team(s),
+    }
 }

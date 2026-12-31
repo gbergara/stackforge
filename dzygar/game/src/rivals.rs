@@ -34,7 +34,7 @@ fn stars(p: &Product) -> f64 {
     if *p.rating == 0.0 { 3.0 } else { *p.rating }
 }
 /// [M102] How attractive everyone in a market is: ours first, then the rivals.
-fn market(s: &GameState, c: &Category) -> Vec<(String, f64)> {
+pub fn pulls(s: &GameState, c: &Category) -> Vec<(String, f64)> {
     let ours = s
         .products
         .iter()
@@ -85,7 +85,7 @@ pub fn rivals(s: &mut GameState) {
     }
 }
 fn market_month(s: &mut GameState, c: &Category) {
-    let all = market(s, c);
+    let all = pulls(s, c);
     let total = all.iter().fold(0.0, |a, x| a + x.1);
     let total = if total == 0.0 { 1.0 } else { total };
     let hot = hype(s, c);
@@ -360,7 +360,7 @@ fn advice(s: &GameState, x: &Rival, p: &Product, price: f64) -> Option<Value> {
     let mut all = seats.iter();
     let (who, seat) = all.find_map(|(key, seat)| Some((seat_holder(s, key)?, *seat)))?;
     let c = p.category();
-    let others = market(s, c);
+    let others = pulls(s, c);
     let total = others.iter().fold(0.0, |a, x| a + x.1);
     let me = others.iter().find(|(id, _)| *id == p.id)?.1;
     if *p.price <= 0.0 || price <= 0.0 {

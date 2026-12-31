@@ -9,7 +9,6 @@ import { tr } from "../i18n/core";
 import { groupSubHeads } from "./outsourcing";
 import type { GameState, Person } from "./types";
 import { goalNow, fmtOkr, SEATS, SEAT_INFO, seatHolder, cooWork, productManagers, secFloor, testedCount } from "./exec";
-import { seenReport } from "./strategist";
 import { atRisk, legalCov } from "./employment";
 import { dateOf, fmt$, fmtN } from "./core";
 import { maDeals, type MaRationale } from "./maHistory";
@@ -536,8 +535,7 @@ export function execNotes(s: GameState, r: QReport, prev?: QReport): ExecNote[] 
   const staff = s.people.filter((p) => !p.founder),
     morale = staff.length ? Math.round(staff.reduce((a, p) => a + p.morale, 0) / staff.length) : 0;
   const run = runway(s),
-    seen = seenReport(s),
-    worries = seatWorries(seen);
+    worries = seatWorries(s);
   const out: ExecNote[] = [];
   for (const [d, seat, from] of SEATS) {
     const h = seatHolder(s, d),
@@ -642,14 +640,14 @@ export function execNotes(s: GameState, r: QReport, prev?: QReport): ExecNote[] 
       );
       if (w.seats) lines.push(tr("Covering {{v0}} empty seat{{v1}} on the executive team.", { v0: w.seats, v1: w.seats === 1 ? "" : "s" }));
     } else if (d === "cso" && h.who) {
-      const n = problems(seen).length;
+      const n = problems(s).length;
       lines.push(n ? tr("Problems I see across the company: {{n}}.", { n }) : tr("I see no problem that needs a plan across the company."));
     }
     const gs = h.who ? allGoals.filter((g) => g.whoId === h.who!.id) : [];
     if (gs.length) lines.push(tr("My goals: {{v0}}.", { v0: gs.map((g) => `${say(g.title)} ${Math.round(g.pct * 100)}%`).join("; ") }));
     // [#352] the same worry the advisor and the Leadership screen show for this seat
     const w = h.who ? worries.get(d) : undefined;
-    if (w) lines.push(tr("What worries me now: {{v0}}.", { v0: w.title }));
+    if (w) lines.push(tr("What worries me now: {{v0}}.", { v0: say(w.title) }));
     out.push({ d, seat, who: h.who, you: h.you, scope: info?.is ?? "", lines, lack: h.who ? undefined : info?.lack });
   }
   return out;

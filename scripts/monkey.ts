@@ -15,7 +15,8 @@ import { TECHS } from "../src/engine/research";
 import { openable } from "../src/engine/accounts";
 import { advise, playKey } from "../src/engine/advice";
 import { ceoOf, ceoSkill, hasExecTeam, mySeat } from "../src/engine/exec";
-import { canLeadStrategy, csoPay, review, reviewFee, REVIEWS, strategist } from "../src/engine/strategist";
+import { advisor } from "../src/engine/advisor";
+import { marketRole } from "../src/engine/wages";
 import { TOP_MGR, topRole } from "../src/engine/data/people";
 // Monkey test: random valid actions every day + invariant checks. Bug hunting only.
 import { dateStr, type Action, type GameState } from "../src/engine";
@@ -261,24 +262,31 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
   if (s.people.length >= 15 && d % 30 === 0) A(s, { t: "autoOrgs" } as never); // departments and directors, as teams grow (#348)
   if (s.products.length && s.people.length >= 15 && mySeat(s) === "exec" && !ceoOf(s)) A(s, { t: "mySeat", d: "product" } as never); // [#348] hold the CPO seat until a PM reaches Executive
   // [#374] strategic advice the three ways: a review while small, a promotion, a hire
-  if (d % 45 === 0 && s.company && !strategist(s)) {
-    const lead = s.people.filter(canLeadStrategy).sort((a, b) => ceoSkill(b) - ceoSkill(a))[0];
+  if (d % 45 === 0 && s.company && !s.people.some((p) => p.role === "cso" && !p.founder)) {
+    const lead = s.people
+      .filter((p) => !p.founder && p.track === "mgr" && p.level >= 4 && !p.notice && !["ceo", "cso"].includes(p.role))
+      .sort((a, b) => ceoSkill(b) - ceoSkill(a))[0];
     if (lead && s.people.length >= 12) A(s, { t: "appointCso", id: lead.id } as never);
-    else if (s.people.length >= 12 && s.cash > 12 * csoPay(s, s.people[0]) && !s.jobs.some((j) => j.role === "cso"))
+    else if (
+      s.people.length >= 12 &&
+      s.cash > 12 * marketRole(s, { cc: s.people[0].cc }, "cso", TOP_MGR, s.day, false, true) &&
+      !s.jobs.some((j) => j.role === "cso")
+    )
       A(s, {
         t: "postJob",
         role: "cso",
         lvl: TOP_MGR,
         mgr: true,
-        sal: csoPay(s, s.people[0]),
+        sal: marketRole(s, { cc: s.people[0].cc }, "cso", TOP_MGR, s.day, false, true),
         remote: "remote",
         lang: "",
         chan: "board",
         team: "",
       } as never);
     else {
-      const k = REVIEWS.filter((x) => reviewFee(s, x) < s.cash * 0.05).at(-1);
-      if (k && !review(s)) A(s, { t: "buyReview", kind: k.id } as never);
+      const { reviews, review } = advisor(s),
+        k = reviews.filter(([, fee]) => fee < s.cash * 0.05).at(-1);
+      if (k && !review) A(s, { t: "buyReview", kind: k[0] } as never);
     }
   }
   if (hasExecTeam(s) && !s.exec?.props.some((o) => o.kind === "advisor" && o.end == null)) A(s, { t: "advisorAdopt" } as never); // [#348] exercise the strategic advisor plan
@@ -968,7 +976,7 @@ for (const seed of seeds) {
       },
       // [#348] strategy advisor, executive plan, seats and events
       () => act(s, { t: "advisorAdopt" }),
-      () => act(s, { t: "buyReview", kind: pick(REVIEWS)!.id }),
+      () => act(s, { t: "buyReview", kind: pick(["solo", "firm", "top"])! }),
       () => act(s, { t: "appointCso", id: pick(s.people)!.id }),
       () => {
         if (rnd() < 0.2) act(s, { t: "returnCso" });

@@ -4,9 +4,9 @@ import type { Okr } from "./exec";
 import type { GameState } from "./types";
 
 export type Question =
-  | { q: "funding" | "reliability" | "privacy" | "goals" | "agenda" | "cuts" }
+  | { q: "funding" | "reliability" | "privacy" | "goals" | "agenda" | "cuts" | "advisor" | "alerts" }
   // what the chiefs would say before a meeting, for the tests and the bots
-  | { q: "strategy" }
+  | { q: "strategy" | "everything" }
   | { q: "proposals"; focus?: string }
   | { q: "steps" | "goal"; goal: Okr };
 type Answerer = (s: GameState, question: string) => unknown;

@@ -13,7 +13,6 @@ export interface Insolv {
   deadline?: number;
   since?: number;
 }
-export const insolv = (s: GameState): Insolv | null => (s.insolv && (s.insolv.late || s.insolv.deadline) ? s.insolv : null);
 
 /** Morale from late wages (non-founders): −15 the first month, −25 from the second. */
 export const lateWagesMorale = (s: GameState) => {

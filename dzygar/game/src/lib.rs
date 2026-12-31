@@ -5,6 +5,7 @@ mod actions;
 pub mod activity;
 pub mod advisor;
 pub mod agents;
+mod alerts;
 pub mod allhands;
 pub mod applicants;
 mod ask;

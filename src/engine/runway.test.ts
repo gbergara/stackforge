@@ -1,7 +1,6 @@
 // [#93] Before a company, runway is measured on your own account, not the (empty) company cash.
-import { createProduct, newGame } from "../testPlay";
+import { alerts, createProduct, newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { insights } from "./insights";
 import { burn, mrr } from "./ledger";
 
 describe("[#93] runway before a company", () => {
@@ -21,9 +20,9 @@ describe("[#93] runway before a company", () => {
     expect(s.company).toBeFalsy();
     expect(s.cash).toBe(0);
     s.savings = 4995;
-    expect(insights(s).some((i) => /^Runway/.test(i.title))).toBe(false);
+    expect(alerts(s).some((i) => /^Runway/.test(i.title))).toBe(false);
     s.savings = Math.round(-net * 1.5);
-    const r = insights(s).find((i) => /^Runway/.test(i.title));
+    const r = alerts(s).find((i) => /^Runway/.test(i.title));
     expect(r?.title).toMatch(/Runway: 1\.5 months/);
   });
 });
