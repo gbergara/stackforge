@@ -5,7 +5,7 @@ import { tr } from "../i18n/core";
 import { eorMonthly, entitiesMonthly } from "./employment";
 import type { GameState, Person } from "./types";
 import { MONTHS, dateOf, fmt$ } from "./core";
-import { burn, employerSS, hostingOf, hqCountry, mrr, payroll, rentNow, hostingNow, sumO } from "./ledger";
+import { burn, employerSS, hostingOf, hqCountry, mrr, payroll, rentNow, hostingNow, sumO, funds } from "./ledger";
 import { citRate, countryOf } from "./data/countries";
 import { suggestedBudget } from "./payreview";
 import { bestLender, debtService } from "./finance";
@@ -85,8 +85,8 @@ export function projection(s: GameState, months = 12): { rows: FcMonth[]; outDat
   const mean = nets.length ? nets.reduce((a, b) => a + b, 0) / nets.length : 0;
   const sd = nets.length > 2 ? Math.sqrt(nets.reduce((a, b) => a + (b - mean) ** 2, 0) / (nets.length - 1)) : Math.max(500, burn(s) * 0.25);
   const d0 = dateOf(s);
-  let c = s.cash,
-    e = s.cash,
+  let c = funds(s),
+    e = funds(s),
     out: string | null = null;
   const loans = s.loans.map((l) => ({ pmt: l.pmt, left: l.left }));
   const rows: FcMonth[] = [];
@@ -222,7 +222,7 @@ export function advice(s: GameState): Advice[] {
         { outDate: pj.outDate },
       ),
     });
-  else if (pj.rows[11].committed > s.cash * 1.5 && s.cash > burn(s) * 6)
+  else if (pj.rows[11].committed > funds(s) * 1.5 && funds(s) > burn(s) * 6)
     out.push({
       level: "good",
       text: tr("Cash keeps growing. You could afford about {{v0}} more hires and still keep six months of runway.", {
@@ -270,7 +270,7 @@ export function advice(s: GameState): Advice[] {
       text: tr("Rent is {{v0}}% of costs. That's high for your size.", { v0: Math.round((rentNow(s) / burn(s)) * 100) }),
     });
   const hi = s.loans.filter((l) => l.apr > 12);
-  if (hi.length && s.cash > burn(s) * 6)
+  if (hi.length && funds(s) > burn(s) * 6)
     out.push({
       level: "warn",
       text: tr("{{lender}} charges {{v1}}%. You have the cash to repay it early and save the interest.", {
@@ -278,7 +278,7 @@ export function advice(s: GameState): Advice[] {
         v1: hi[0].apr.toFixed(1),
       }),
     });
-  if ((pj.outDate || s.cash < burn(s) * 3) && !s.loans.length) {
+  if ((pj.outDate || funds(s) < burn(s) * 3) && !s.loans.length) {
     const L = bestLender(s);
     if (L)
       out.push({

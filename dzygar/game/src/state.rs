@@ -3387,6 +3387,8 @@ pub struct GameState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub route: Option<GameStateRoute>,
     pub ptx: Vec<GameStatePacctTx>,
+    #[serde(rename = "cashAcc", default, skip_serializing_if = "Option::is_none")]
+    pub cash_acc: Option<Map<Num>>,
     #[serde(rename = "stmtAcc", default, skip_serializing_if = "Option::is_none")]
     pub stmt_acc: Option<Map<Num>>,
     #[serde(rename = "stmtFrom", default, skip_serializing_if = "Option::is_none")]

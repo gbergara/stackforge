@@ -29,4 +29,5 @@ export const stmtLabels = () => [
   tr("Debt due again after the court's plan"),
   tr("Debt frozen by the court"),
   tr("Your closed business's debts"),
+  tr("Total until the company closed"),
 ];

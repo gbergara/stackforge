@@ -87,7 +87,7 @@ pub fn deals(s: &mut GameState) {
     let (at, y, day) = (year_month(s), s.year(), *s.day);
     let last = &s.monthly[s.monthly.len().saturating_sub(12)..];
     let me = last.iter().fold(0.0, |a, m| a + *m.rev).max(80_000.0);
-    let cash = *s.cash;
+    let cash = s.funds();
     let main = s.rng;
     let Some(w) = s.world.as_mut().filter(|_| s.company.is_some()) else {
         return;

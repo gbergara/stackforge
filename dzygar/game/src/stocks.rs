@@ -172,7 +172,7 @@ fn fundamental(s: &GameState, shares: f64) -> f64 {
         0.0
     };
     let debts = s.loans.iter().fold(0.0, |a, l| a + *l.bal);
-    let worth = recurring(s) * 12.0 * multiple(s.year()) - losses + *s.cash - debts;
+    let worth = recurring(s) * 12.0 * multiple(s.year()) - losses + s.funds() - debts;
     (worth / shares).max(0.01)
 }
 fn shares(s: &mut GameState, market: f64, friday: bool) {

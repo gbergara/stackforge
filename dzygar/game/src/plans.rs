@@ -318,7 +318,7 @@ impl Plan<'_> {
             self.go(format!("nav:enter:{}", o.cat.id), l, why, "products", None);
         }
         let deals = self.s.world.iter().flat_map(|w| w.deals.iter().flatten());
-        let deals = deals.filter(|d| *d.price < *self.s.cash * 0.6);
+        let deals = deals.filter(|d| *d.price < self.s.funds() * 0.6);
         let deal = deals.reduce(|a, b| if *b.rev > *a.rev { b } else { a });
         if let Some(d) = deal {
             let l = one("Look at buying {{v0}}", d.name.clone());

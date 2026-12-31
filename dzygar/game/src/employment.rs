@@ -472,7 +472,7 @@ fn subsidiaries(s: &mut GameState, done: &mut Vec<FeedMessage>) {
         let each = |p: &&Person| provider(p.eor.as_ref()).map_or(0.0, |x| fee(s, x));
         let fees = there.iter().map(each).fold(0.0, |a, v| a + v);
         let cost = setup_cost(s, &cc);
-        let worth = fees > 1.5 * entity_monthly(&cc) && *s.cash > 3.0 * cost;
+        let worth = fees > 1.5 * entity_monthly(&cc) && s.funds() > 3.0 * cost;
         if worth && !has_or_awaits(s, &cc) {
             if s.company.is_some() {
                 open_entity(s, &cc, cost);

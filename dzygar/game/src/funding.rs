@@ -400,7 +400,7 @@ pub fn advice(s: &GameState) -> Option<Advice> {
     })
 }
 fn qualified(s: &GameState, r: &Round, cl: f64, seen: f64, run: f64) -> (bool, FeedMessage) {
-    let rich = run >= 24.0 && *s.cash > r.brings;
+    let rich = run >= 24.0 && s.funds() > r.brings;
     let raise = !rich && (seen >= 0.6 || run < EASY_MONTHS);
     let text = if raise {
         let v0 = if run < EASY_MONTHS {

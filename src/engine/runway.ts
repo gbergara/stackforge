@@ -1,6 +1,6 @@
 // [#352] One runway for the whole game: how many months the money lasts at today's pace.
 import type { GameState } from "./types";
-import { burn, mrr } from "./ledger";
+import { burn, mrr, funds } from "./ledger";
 import { debtService } from "./finance";
 
 /** Income that keeps coming but isn't a subscription; one-off money (asset sales, returned deposits) stays out. */
@@ -31,7 +31,7 @@ export interface CashPace {
 export function cashPace(s: GameState, extra = 0): CashPace {
   const m = s.monthly.slice(-3),
     avg = (f: (x: GameState["monthly"][number]) => number) => (m.length ? m.reduce((a, x) => a + f(x), 0) / m.length : 0),
-    cash = s.company ? s.cash : s.savings, // [#93] before a company, your money is your own account
+    cash = s.company ? funds(s) : s.savings, // [#93] before a company, your money is your own account
     recurring = mrr(s),
     earned = avg((x) => sumOf(x.books?.rev, EARNED)),
     costs = burn(s) + avg((x) => sumOf(x.books?.exp, RUNNING)) + extra,

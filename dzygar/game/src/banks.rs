@@ -182,13 +182,13 @@ fn books(s: &GameState) -> Books {
         a + (*x.cost * (1.0 - (day - *x.day) / *x.life)).max(0.0)
     };
     let owed = s.receivables.iter().fold(0.0, |a, i| a + *i.amt);
-    let assets = (*s.cash + owed + s.assets.iter().fold(0.0, value)).max(1.0);
+    let assets = (s.funds() + owed + s.assets.iter().fold(0.0, value)).max(1.0);
     let debt = s.loans.iter().fold(0.0, |a, l| a + *l.bal);
     let soon = s
         .loans
         .iter()
         .fold(0.0, |a, l| a + l.bal.min(12.0 * *l.pmt));
-    let working = *s.cash + owed - soon;
+    let working = s.funds() + owed - soon;
     let last = &s.monthly[s.monthly.len().saturating_sub(12)..];
     let (rev, cost) = last
         .iter()
@@ -720,7 +720,7 @@ fn most(s: &GameState, l: &Lender, b: &Books, months: f64) -> f64 {
         cap = cap.min(t.sales * last.iter().fold(0.0, |a, m| a + *m.rev));
     }
     if t.own > 0.0 {
-        cap = cap.min(*s.cash / t.own);
+        cap = cap.min(s.funds() / t.own);
     }
     ((cap / 500.0).floor() * 500.0).max(0.0)
 }

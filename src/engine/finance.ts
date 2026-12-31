@@ -1,3 +1,4 @@
+import { funds } from "./ledger";
 import { demand } from "./macro";
 // Loans, credit scoring and lending decisions.
 import type { GameState, Loan } from "./types";
@@ -47,10 +48,10 @@ export const reqs = (s: GameState, L: Lender) => {
 
 /** [M20] Altman Z''-score (private, non-manufacturing) + debt service coverage. */
 export function credit(s: GameState) {
-  const TA = Math.max(1, s.cash + owedTotal(s) + equipNet(s)),
+  const TA = Math.max(1, funds(s) + owedTotal(s) + equipNet(s)),
     L = debt(s);
   const cur = s.loans.reduce((a, l) => a + Math.min(l.bal, 12 * l.pmt), 0),
-    WC = s.cash + owedTotal(s) - cur;
+    WC = funds(s) + owedTotal(s) - cur;
   const ms = s.monthly.slice(-12),
     n = ms.length,
     rev = ms.reduce((a, m) => a + m.rev, 0),
@@ -98,7 +99,7 @@ export function maxLoan(s: GameState, L: Lender, c: Credit, term: number): numbe
     cap = Math.min(cap, room > 0 ? pvAnnuity(room, r, term - (L.grace || 0)) : 0);
   }
   if (L.revCap) cap = Math.min(cap, L.revCap * s.monthly.slice(-3).reduce((a, m) => a + m.rev, 0));
-  if (L.match) cap = Math.min(cap, s.cash / L.match);
+  if (L.match) cap = Math.min(cap, funds(s) / L.match);
   return Math.max(0, Math.floor(cap / 500) * 500);
 }
 export function approveP(s: GameState, L: Lender, c: Credit): number {

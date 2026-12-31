@@ -12,8 +12,9 @@ import { BackOfficeCard, BudgetView } from "./Budget";
 import { marketAt } from "../../engine/wages";
 import { useState } from "react";
 import { fmt$, fmtK, shortDate, year, type GameState } from "../../engine";
+import { PendingLine } from "../bankAccount";
 import { owedTotal } from "../../engine/contracts";
-import { businessAssets, sumO, profitStreak, bookLabel, ssLabel } from "../../engine/ledger";
+import { businessAssets, funds, pendingCash, sumO, profitStreak, bookLabel, ssLabel } from "../../engine/ledger";
 import { credit, debt, debtService, isGuaranteed, lendersNow, loanLender, loanOffer, loanQuote, maxLoan, reqs } from "../../engine/finance";
 import { baseRate, type Lender } from "../../engine/data/finance";
 import { advice, financeTier, monthEnd, projection, unitEconomics } from "../../engine/forecast";
@@ -38,6 +39,27 @@ import { CollectionHistoryByCustomer, CollectionTimeline, CollectionsOverviewCar
 import { collectionsPolicy } from "../../engine/collectionsPolicy";
 import { dispatch } from "../store";
 
+/** [#406] what's coming in and out of the company's account when the month is booked, by category */
+function PendingCash({ s }: { s: GameState }) {
+  const rows = Object.entries(s.cashAcc ?? {}).filter(([, v]) => Math.abs(v) >= 0.5);
+  if (!rows.length) return null;
+  return (
+    <details style={{ padding: "10px 14px" }}>
+      <summary>
+        <b>{tr("Pending this month (booked on the 1st)")}</b> <span className="num">{fmt$(pendingCash(s))}</span>
+      </summary>
+      {rows.map(([k, v]) => (
+        <div key={k} className="row between small stmtrow">
+          <span className="mute">{tx(k.replace("|", " · "))}</span>
+          <span className={"num " + (v >= 0 ? "good" : "")}>
+            {v >= 0 ? "+" : ""}
+            {fmt$(v)}
+          </span>
+        </div>
+      ))}
+    </details>
+  );
+}
 function Books({ s }: { s: GameState }) {
   const periods = [
     { label: tr("This month so far ({{v0}} days)", { v0: Math.round(s.books.days) }), books: s.books },
@@ -468,11 +490,11 @@ function Forecast({ s }: { s: GameState }) {
           fmt={fmtK}
           labels={["now", pj.rows[pj.rows.length - 1].label]}
           series={[
-            { v: [s.cash, ...pj.rows.map((r) => r.committed)], c: "var(--acc)", name: "Committed: recurring, invoices, contracts" },
+            { v: [funds(s), ...pj.rows.map((r) => r.committed)], c: "var(--acc)", name: "Committed: recurring, invoices, contracts" },
             ...(tier
               ? [
                   {
-                    v: [s.cash, ...pj.rows.map((r) => r.expected)],
+                    v: [funds(s), ...pj.rows.map((r) => r.expected)],
                     c: "var(--info)",
                     name: tr("Expected, with usual client work"),
                     dash: true,
@@ -481,7 +503,9 @@ function Forecast({ s }: { s: GameState }) {
               : []),
           ]}
           band={
-            tier ? { lo: [s.cash, ...pj.rows.map((r) => r.lo)], hi: [s.cash, ...pj.rows.map((r) => r.hi)], c: "var(--info)" } : undefined
+            tier
+              ? { lo: [funds(s), ...pj.rows.map((r) => r.lo)], hi: [funds(s), ...pj.rows.map((r) => r.hi)], c: "var(--info)" }
+              : undefined
           }
         />
         {!tier && (
@@ -724,6 +748,7 @@ function FinanceBody({ s, go }: Props) {
           </button>
         </div>
       </div>
+      {s.company && <PendingLine v={pendingCash(s)} bal={s.cash} />}
       <Tabs
         tabs={[
           ["fc", tr("Overview")],
@@ -783,6 +808,7 @@ function FinanceBody({ s, go }: Props) {
       {tab === "eq" && <Investors s={s} />}
       {tab === "tx" && (
         <div className="card pad0 scroll">
+          <PendingCash s={s} />
           {!!s.pastCos?.length && (
             <p className="mute small">{tr("Recent transactions span your career and can include closed companies.")}</p>
           )}
@@ -1681,6 +1707,7 @@ function Balance({ s }: { s: GameState }) {
           <h3>{tr("Balance sheet today")}</h3>
           <b className="small">{tr("What the business owns")}</b>
           {line(tr("Cash in the bank"), s.cash)}
+          {Math.abs(pendingCash(s)) >= 0.5 && line(tr("Pending this month"), pendingCash(s), tr("booked on the 1st"))}
           {recv > 0 && line(tr("Invoices owed to you"), recv)}
           {owned > 0 && line(tr("Offices you own"), owned, tr("market value"))}
           {gear > 0 && line(tr("Equipment"), gear, tr("after depreciation"))}

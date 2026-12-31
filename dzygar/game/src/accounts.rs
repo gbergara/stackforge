@@ -28,16 +28,24 @@ fn add(all: &mut Map<Num>, k: &str, v: f64) {
         **all.entry(k.into()).or_default() += v;
     }
 }
+/// The company's account pays and is paid when the month is booked; until then it's pending.
+fn moves(s: &mut GameState, cat: &str, v: f64) {
+    if s.company.is_some() {
+        add(s.cash_acc.get_or_insert_default(), cat, v);
+    } else {
+        *s.cash += v;
+    }
+}
 fn earned(s: &mut GameState, cat: &str, v: f64) {
     if v != 0.0 {
         add(&mut s.books.rev, cat, v * DAY);
-        *s.cash += v * DAY;
+        moves(s, cat, v * DAY);
     }
 }
 fn cost(s: &mut GameState, cat: &str, v: f64) {
     if v != 0.0 {
         add(&mut s.books.exp, cat, v * DAY);
-        *s.cash += -v * DAY;
+        moves(s, cat, -v * DAY);
     }
 }
 

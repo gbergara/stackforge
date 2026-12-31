@@ -153,10 +153,15 @@ export const bookLabel = (s: GameState, c: string) => (c === SS_KEY ? ssLabel(s)
 export const ledgerLabels = () => [tr("Depreciation (non-cash)")];
 export const burn = (s: GameState) => payroll(s) + rentNow(s) + hostingNow(s) + perksMonthly(s) + cuota(s) - subletIncome(s);
 
+/** [#406] what's coming in or out of the company's account when the month is booked */
+export const pendingCash = (s: GameState) => sumO(s.cashAcc ?? {});
+/** The company's money with what's pending: what plans, forecasts and valuations count on. */
+export const funds = (s: GameState) => s.cash + pendingCash(s);
+
 /** The asset side of Finance → Balance sheet, also used for company size. */
 export function businessAssets(s: GameState) {
   const recv = s.receivables.filter((i) => !i.bad).reduce((a, i) => a + i.amt, 0);
   const owned = s.offices.filter((o) => o.own).reduce((a, o) => a + o.value, 0);
   const gear = s.assets.reduce((a, x) => a + Math.max(0, x.cost * (1 - (s.day - x.day) / x.life)), 0);
-  return { recv, owned, gear, total: s.cash + recv + owned + gear };
+  return { recv, owned, gear, total: funds(s) + recv + owned + gear };
 }

@@ -1042,6 +1042,8 @@ export interface GameState {
     k?: "rent" | "pcost" | "pmort" | "ptax" | "xto" | "xfrom" | "xfee";
   }[];
   /** [#98] this month's small flows, booked on the 1st; the day the statement started; rounding carried */
+  /** [#406] the month's running income and costs by category, pending in the company's account until it's booked */
+  cashAcc?: Record<string, number>;
   stmtAcc?: Record<string, number>;
   stmtFrom?: number;
   /** only in saves of format 1 */

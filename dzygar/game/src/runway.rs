@@ -55,7 +55,7 @@ pub fn pace(s: &GameState, extra: f64) -> Pace {
     };
     // [#93] before a company, your money is your own account
     let cash = if s.company.is_some() {
-        *s.cash
+        s.funds()
     } else {
         *s.savings
     };

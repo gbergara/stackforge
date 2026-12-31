@@ -97,7 +97,7 @@ const newGame = (seed?: number, city?: string, name?: string, y?: number) => vet
 import { acceptP } from "./hiring";
 import { probationDays } from "./people";
 import { gigPayFor, teamMeetsBar } from "./contracts";
-import { sumO } from "./ledger";
+import { sumO, funds } from "./ledger";
 import { eligible, leadShare, perfOf, quitHazard } from "./people";
 import { teamOverhead } from "./work";
 import { managerOf, teamNeeds } from "./leadership";
@@ -194,7 +194,7 @@ describe("invariants over long autoplayed games", () => {
       let peakPeople = s.people.length;
       for (let d = 0; d < 4 * 365; d++) {
         autoplay(s);
-        const cash0 = s.cash,
+        const cash0 = funds(s),
           f0 = flow(s.books),
           m0 = s.monthly.length,
           last0 = s.monthly[s.monthly.length - 1],
@@ -205,7 +205,7 @@ describe("invariants over long autoplayed games", () => {
         const ms = (s.pastCos?.length ?? 0) !== pc0 ? (s.pastCos!.at(-1)!.monthly ?? []) : s.monthly;
         const closed = ms.length !== m0 || ms[ms.length - 1]?.day !== last0?.day;
         const moved = closed && ms.length ? flow(ms[ms.length - 1].books) - f0 + flow(s.books) : flow(s.books) - f0;
-        expect(s.cash - cash0).toBeCloseTo(moved, 4);
+        expect(funds(s) - cash0).toBeCloseTo(moved, 4);
         for (const p of s.people) {
           expect(Number.isFinite(p.morale) && p.morale >= 0 && p.morale <= 100).toBe(true);
           expect(Number.isFinite(p.fatigue) && p.fatigue >= 0).toBe(true);
@@ -1075,6 +1075,32 @@ describe("registering as self-employed", () => {
 });
 
 import { annuity, mortgageFor, outgoings, carValue, rentOf, income } from "./life";
+describe("[#406] the company's account", () => {
+  it("moves only with a booked line; what's pending is booked on the 1st, and plans count it", () => {
+    const s = newGame98(7);
+    act(s, { t: "register", name: "Me", form: "sole" });
+    s.cash = 50_000;
+    act(s, { t: "mySalary", v: 2000 });
+    let booked = 0;
+    for (let i = 0; i < 100; i++) {
+      const [cash, n] = [s.cash, s.ledger.length];
+      tick(s);
+      const lines = s.ledger.slice(n);
+      expect(s.cash - cash, `day ${s.day}`).toBeCloseTo(
+        lines.reduce((a, l) => a + l.amt, 0),
+        6,
+      );
+      const month = lines.filter((l) => l.kind === "recurring");
+      if (month.length) {
+        booked++;
+        expect(month.map((l) => l.cat)).toContain("Taxes|Social security (RETA)");
+        expect(s.cashAcc ?? {}).toEqual({});
+      }
+    }
+    expect(booked).toBe(3);
+    expect(funds(s)).toBeLessThan(s.cash);
+  });
+});
 describe("your private life", () => {
   it("you start at your parents': no rent, but less privacy", () => {
     const s = newGame98(100);

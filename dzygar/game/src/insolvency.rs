@@ -153,6 +153,7 @@ pub fn wind_up(s: &mut GameState) {
         return;
     };
     let sole = company.form == "sole";
+    crate::closing::book_pending(s, "Total until the company closed");
     let debt = (-*s.cash).max(0.0);
     for i in 0..s.people.len() {
         if is_founder(&s.people[i]) {

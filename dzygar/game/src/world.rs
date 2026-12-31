@@ -553,7 +553,7 @@ pub fn assets(s: &GameState) -> f64 {
     let gear = s.assets.iter().fold(0.0, |a, x| {
         a + (*x.cost * (1.0 - (*s.day - *x.day) / *x.life)).max(0.0)
     });
-    *s.cash + owed + owned + gear
+    s.funds() + owed + owned + gear
 }
 /// How big the company is.
 pub struct Size {

@@ -10,7 +10,7 @@ import { gigPayFor, offerEta, teamMeetsBar } from "../src/engine/contracts";
 import { checks } from "./invariants";
 import { marketCap } from "../src/engine/market";
 import { usedPCs } from "../src/engine/gear";
-import { burn } from "../src/engine/ledger";
+import { burn, funds } from "../src/engine/ledger";
 import { TECHS } from "../src/engine/research";
 import { openable } from "../src/engine/accounts";
 import { advise, playKey } from "../src/engine/advice";
@@ -63,17 +63,17 @@ const net = (s: GameState) => {
 };
 /** run f and check cash moved exactly as the books did (revenue − costs + financing) */
 function audited(s: GameState, what: string, seed: number, f: () => unknown) {
-  const c0 = s.cash,
+  const c0 = funds(s),
     sv0 = s.savings,
     b0 = s.books,
     n0 = net(s),
     cap0 = s.books.capex;
   const r = f();
   if (!s.company || s.books !== b0) return r; // month closed: new books
-  const dc = s.cash - c0,
+  const dc = funds(s) - c0,
     db = net(s) - n0,
     dcap = s.books.capex - cap0;
-  const ok = [db, db - dcap].some((x) => Math.abs(dc - x) < 0.5) || Math.abs(s.cash + s.savings - c0 - sv0 - db) < 0.5;
+  const ok = [db, db - dcap].some((x) => Math.abs(dc - x) < 0.5) || Math.abs(funds(s) + s.savings - c0 - sv0 - db) < 0.5;
   if (!ok) {
     cashN++;
     const k = `CASH≠BOOKS after ${what}`;

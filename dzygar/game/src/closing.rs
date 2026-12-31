@@ -5,7 +5,7 @@ use crate::feed::{feed, msg};
 use crate::js::{MONTHS, euros, fixed, round, text};
 use crate::json::{Map, Num};
 use crate::money::{log, of_year, spend};
-use crate::state::{GameState, MonthClose};
+use crate::state::{Books, GameState, MonthClose};
 use crate::tables::tables;
 
 /// Months kept in the books: twenty years.
@@ -40,6 +40,41 @@ fn debts(s: &GameState) -> f64 {
     loans + homes.fold(0.0, |a, l| a + *l.bal)
 }
 
+impl GameState {
+    /// The company's money with what's pending this month: what plans, forecasts and valuations count on.
+    pub fn funds(&self) -> f64 {
+        *self.cash + self.cash_acc.as_ref().map_or(0.0, sum)
+    }
+}
+/// Books what was pending in the company's account: a line each, and only then the balance moves.
+pub fn book_pending(s: &mut GameState, note: &str) {
+    for (k, v) in s.cash_acc.take().unwrap_or_default() {
+        *s.cash += *v;
+        log(s, &k, *v, note.to_owned(), "recurring");
+    }
+}
+
+/// Before a company, the ledger says what the month's running income and costs were.
+fn unregistered_lines(s: &mut GameState, books: &Books, note: &str) {
+    for (k, v) in &books.rev {
+        let steady = ["Subscriptions|", "Employment|", "Office|Sublet income"];
+        if steady.iter().any(|x| k.starts_with(x)) {
+            log(s, k, **v, note.to_owned(), "recurring");
+        }
+    }
+    for (k, v) in &books.exp {
+        let pay = k.starts_with("Salaries|") || k.starts_with("Living costs|");
+        let steady = [
+            "Office|Rent",
+            "Infrastructure|Hosting",
+            "Taxes|Social security (RETA)",
+        ];
+        if (pay && k != "Salaries|Severance") || steady.contains(&k.as_str()) {
+            log(s, k, -**v, note.to_owned(), "recurring");
+        }
+    }
+}
+
 /// On the 1st: the books of last month are closed. Says whether it did.
 pub fn close_month(s: &mut GameState) -> bool {
     let Some(date) = s.date().filter(|d| d.parts().2 == 1) else {
@@ -52,22 +87,10 @@ pub fn close_month(s: &mut GameState) -> bool {
     let label = format!("{} {year}", MONTHS[month as usize - 1]);
     let books = std::mem::take(&mut s.books);
     let note = || format!("Monthly total · {label}");
-    for (k, v) in &books.rev {
-        let steady = ["Subscriptions|", "Employment|", "Office|Sublet income"];
-        if steady.iter().any(|x| k.starts_with(x)) {
-            log(s, k, **v, note(), "recurring");
-        }
-    }
-    for (k, v) in &books.exp {
-        let pay = k.starts_with("Salaries|") || k.starts_with("Living costs|");
-        let steady = [
-            "Office|Rent",
-            "Infrastructure|Hosting",
-            "Taxes|Social security (RETA)",
-        ];
-        if (pay && k != "Salaries|Severance") || steady.contains(&k.as_str()) {
-            log(s, k, -**v, note(), "recurring");
-        }
+    if s.company.is_some() {
+        book_pending(s, &note());
+    } else {
+        unregistered_lines(s, &books, &note());
     }
     let (rev, cost) = (sum(&books.rev), sum(&books.exp));
     s.monthly.push(MonthClose {

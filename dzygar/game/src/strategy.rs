@@ -103,7 +103,7 @@ fn scores(s: &GameState) -> Vec<(f64, Strategy)> {
         add(urgency, "enter", title, why, &["enter", "heads", "rev"]);
     }
     let deals = s.world.iter().flat_map(|w| w.deals.iter().flatten());
-    let mut deals = deals.filter(|d| *d.price < *s.cash * 0.5 && *d.g > 0.0);
+    let mut deals = deals.filter(|d| *d.price < s.funds() * 0.5 && *d.g > 0.0);
     if let Some(d) = deals.next().filter(|_| safe && st >= 2) {
         let why = msg(
             "We have the cash for {{v0}} ({{v1}} a year) and similar deals: faster than building.",

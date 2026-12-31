@@ -55,12 +55,12 @@ export function BankHead({ s }: { s: GameState }) {
 }
 
 /** what's coming in or out when the month is booked, and what the balance will be then */
-export function PendingNote({ s }: { s: GameState }) {
-  const v = pending(s).reduce((a, [, x]) => a + x, 0);
+export const PendingNote = ({ s }: { s: GameState }) => <PendingLine v={pending(s).reduce((a, [, x]) => a + x, 0)} bal={s.savings} />;
+export function PendingLine({ v, bal }: { v: number; bal: number }) {
   if (Math.abs(v) < 0.5) return null;
   return (
     <p className="small mute" style={{ margin: 0 }}>
-      {tr("Pending this month: {{v}} · balance after it: {{b}}", { v: sg(v), b: fmt$(s.savings + v) })}
+      {tr("Pending this month: {{v}} · balance after it: {{b}}", { v: sg(v), b: fmt$(bal + v) })}
     </p>
   );
 }

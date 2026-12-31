@@ -424,7 +424,7 @@ impl Meeting<'_> {
         ));
         let deals = s.world.iter().flat_map(|w| w.deals.iter().flatten());
         let good = deals
-            .filter(|d| *d.price < *s.cash * 0.6 && (*d.lo + *d.hi) / 2.0 > 0.08 && *d.g > 0.0);
+            .filter(|d| *d.price < s.funds() * 0.6 && (*d.lo + *d.hi) / 2.0 > 0.08 && *d.g > 0.0);
         let deal = good.reduce(|a, b| {
             if *b.rev / *b.price > *a.rev / *a.price {
                 b

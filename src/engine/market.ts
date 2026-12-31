@@ -16,7 +16,7 @@ import { kept } from "../i18n/core";
 //    on the gain; buybacks and new share issues change everyone's stake in proportion.
 import type { GameState } from "./types";
 import { dateOf, year } from "./core";
-import { mrr, preTax } from "./ledger";
+import { mrr, preTax, funds } from "./ledger";
 import { multiple } from "./funding";
 
 export type ExId = "nasdaq" | "ibex" | "dax" | "ftse" | "cac";
@@ -307,7 +307,7 @@ export function lossDrag(s: GameState) {
  * equity value (Damodaran, Investment Valuation, ch. 2 and 12: discounted cash flow over an explicit forecast period). */
 export const fundamental = (s: GameState) =>
   s.stock
-    ? Math.max(0.01, (mrr(s) * 12 * multiple(s) - lossDrag(s) + s.cash - s.loans.reduce((a, l) => a + l.bal, 0)) / s.stock.shares)
+    ? Math.max(0.01, (mrr(s) * 12 * multiple(s) - lossDrag(s) + funds(s) - s.loans.reduce((a, l) => a + l.bal, 0)) / s.stock.shares)
     : 0;
 export const LOCKUP = 180;
 /** [#91] Euronext's members, and the year each joined: Paris, Amsterdam and Brussels merged in September 2000; Lisbon

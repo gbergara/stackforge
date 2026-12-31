@@ -566,7 +566,7 @@ impl Report {
                 "At today's pace {{v0}} more goes out than comes in each month, and {{v1}} is left in the bank. Hiring and new bets wait until income covers more of it, or new money comes in.",
                 &[
                     ("v0", euros(-pace(s, 0.0).net).into()),
-                    ("v1", euros(*s.cash).into()),
+                    ("v1", euros(s.funds()).into()),
                 ],
             );
             let mut found = note(
@@ -576,7 +576,7 @@ impl Report {
                 detail,
                 "finance",
             )
-            .shows(is("Cash"), money(*s.cash))
+            .shows(is("Cash"), money(s.funds()))
             .shows(is("Monthly payroll"), money(payroll(s)));
             for c in cost_cuts(s).into_iter().take(3) {
                 found = found.shows(is("Could be cut"), c.l);
@@ -707,12 +707,12 @@ impl Report {
             self.add(found, vec![]);
         }
         let costs = costs.max(1.0);
-        let covered = *s.cash / costs;
-        if *s.cash > 1_000_000.0 && covered > 24.0 {
+        let covered = s.funds() / costs;
+        if s.funds() > 1_000_000.0 && covered > 24.0 {
             let found = note(
                 "cash-not-constraint",
                 Info,
-                msg("Idle cash: {{v0}}", &[("v0", euros(*s.cash).into())]),
+                msg("Idle cash: {{v0}}", &[("v0", euros(s.funds()).into())]),
                 msg(
                     "It covers {{v1}} months of costs. Two years is a careful reserve; the rest earns more in products, people or companies.",
                     &[("v1", round(covered).into())],
@@ -720,7 +720,7 @@ impl Report {
                 "finance",
             )
             .shows(is("Monthly burn"), money(costs))
-            .shows(is("Free above two years"), money(*s.cash - 24.0 * costs));
+            .shows(is("Free above two years"), money(s.funds() - 24.0 * costs));
             let deploy = fix(
                 "deploy-cash",
                 is("Put idle cash to work"),
@@ -1746,7 +1746,7 @@ pub fn metrics(s: &GameState) -> Metrics {
     let rows = ranking(s);
     let me = rows.iter().find(|x| x.me);
     Metrics {
-        cash: *s.cash,
+        cash: s.funds(),
         runway: pace(s, 0.0).months,
         mrr: live(s).fold(0.0, |a, p| a + *p.mrr),
         deals: deals(s),
