@@ -68,6 +68,7 @@ game.onload = async () => {
     check(sf.act({ t: "newOrg", duty: "security" }) === "", "create Security org");
     const org = sf.S().orgs[0];
     check(sf.act({ t: "orgTeam", org: org.id, team: security.id, on: true }) === "", "add Security team to org");
+    check(sf.act({ t: "orgManual", org: org.id, manual: false }) === "", "use automatic org split for fixture");
     check(sf.act({ t: "orgDirector", org: org.id, who: ciso.id }) === "", "assign CISO");
     await wait();
     [...d.querySelectorAll("[role=tab]")].find(t => t.textContent.startsWith("Hiring")).click();

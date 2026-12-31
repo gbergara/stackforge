@@ -12,9 +12,23 @@ game.onload = async () => {
   const check = (v, why) => { if (!v) throw Error(why); };
   let context;
   try {
-    const state = STATES.map(JSON.parse).find(s => s.company && s.products.filter(x => x.stage === "live").length >= 2);
-    state.speed = 0;
+    const state = STATES.map(JSON.parse).filter(s => s.company).sort((a, b) => b.products.length - a.products.length)[0];
+    check(state, "no company state");
+    check(state.products.length >= 3, "no state with an extra product for the uncovered row");
     const lives = state.products.filter(x => x.stage === "live");
+    // Bots may leave a second product in development or beta under manual organizations: make it live for the fixture.
+    for (const p of state.products) {
+      if (lives.length >= 2) break;
+      if (p.stage !== "live" && p.closing == null) {
+        p.stage = "live";
+        p.launchDay = p.launchDay ?? Math.max(0, state.day - 30);
+        p.frozen = undefined;
+        p.users = Math.max(p.users ?? 0, 1000);
+        lives.push(p);
+      }
+    }
+    check(lives.length >= 2, "no state with two live products");
+    state.speed = 0;
     const [p,q]=lives;
     // Keep the live products first so the portfolio table's first row is p.
     state.products = [...lives, ...state.products.filter(x => x.stage !== "live")];
