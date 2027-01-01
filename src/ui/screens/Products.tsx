@@ -1,5 +1,5 @@
 import { HistoryEvent } from "../DealProducts";
-import { MarketPrice, PriceReview } from "../PriceReview";
+import { KeptPrice, MarketPrice, PriceReview } from "../PriceReview";
 import { ProductTeams } from "./ProductTeams";
 import { LEGACY_CHURN, LEGACY_MAINT, LEGACY_NOTICE, legacyUsers } from "../../engine/oldVersion";
 import { TestPill } from "../testPill";
@@ -346,6 +346,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
   const { ready: launch, council } = launchAdvice(s, p),
     launchBy = launch?.by ? person(s, launch.by) : undefined;
   const [allChanges, setAllChanges] = useState(false);
+  const [keep, setKeep] = useState(false);
   const page = product(s, p),
     lam = page.tickets,
     wait = p.fx.backlog / Math.max(0.1, lam);
@@ -1047,9 +1048,16 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                   max={page.price.most}
                   step={p.model === "ads" ? 0.05 : 0.5}
                   defaultValue={p.price}
-                  onBlur={(e) => dispatch({ t: "price", id: p.id, price: +e.target.value })}
+                  onBlur={(e) => dispatch({ t: "price", id: p.id, price: +e.target.value, keep })}
                 />
               </label>
+              {(p.model === "sub" || p.model === "freemium") && (
+                <label className="row small" style={{ gap: 6, flexWrap: "nowrap" }}>
+                  <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+                  {tr("If it goes up, current customers keep the price they pay")}
+                </label>
+              )}
+              <KeptPrice s={s} p={p} />
               <div className="row between small">
                 <span className="mute">{p.model === "ads" ? tr("Ad load vs normal") : tr("Price vs market")}</span>
                 <span className="num">
@@ -1063,7 +1071,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 </span>
               </div>
               {p.model !== "ads" && <MarketPrice s={s} p={p} />}
-              <PriceReview s={s} p={p} />
+              <PriceReview s={s} p={p} keep={keep} />
               {p.model === "ads" && Math.abs(p.price - page.price.ads) > 0.01 && (
                 <div className="row between small">
                   <span className="mute">

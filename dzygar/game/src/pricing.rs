@@ -20,6 +20,8 @@ const FIRST_YEAR: f64 = 0.5;
 const MISREAD: f64 = 0.3;
 /// The most a price moves at once, and the least worth the trouble.
 const STEP: f64 = 0.2;
+/// The most a chief you let change prices moves one without asking.
+const SMALL: f64 = 0.1;
 const LEAST: f64 = 0.03;
 const WORTH: f64 = 0.01;
 /// A chief defends their side as long as it keeps this much of the best revenue.
@@ -110,8 +112,18 @@ pub struct Review {
     /// revenue and buyers a year from now against today's pace, lowest and highest 8 times in 10
     takings: [f64; 2],
     buyers: [f64; 2],
-    why: FeedMessage,
+    pub why: FeedMessage,
     others: Vec<Voice>,
+    /// the strategist, and whose price they back
+    side: Option<[String; 2]>,
+    /// a raise only new customers pay: the same a year from now
+    keep: Option<Kept>,
+}
+/// What a raise brings when today's customers keep their price.
+#[derive(Serialize)]
+struct Kept {
+    takings: [f64; 2],
+    buyers: [f64; 2],
 }
 fn review(s: &GameState, who: &Person, p: &Product) -> Review {
     let (now, usual) = (*p.price, p.usual_price());
@@ -143,6 +155,7 @@ fn review(s: &GameState, who: &Person, p: &Product) -> Review {
         let key = "Rivals pull hard here: a lower price brings in more than it costs.";
         ("cut", msg(key, &[]))
     };
+    let others = others(s, who, p);
     Review {
         id: p.id.clone(),
         says,
@@ -150,8 +163,34 @@ fn review(s: &GameState, who: &Person, p: &Product) -> Review {
         takings,
         buyers,
         why,
-        others: others(s, who, p),
+        side: side(s, who, p, to, &others),
+        others,
+        keep: (says == "raise" && p.model != "once").then(|| {
+            // those still here in a year pay as today; the rest of the customers by then are new
+            let stay = pow(1.0 - p.category().churn, 12.0);
+            let mix = |x: f64| stay + (1.0 - stay) * (1.0 + x) - 1.0;
+            Kept {
+                takings: takings.map(mix),
+                buyers: buyers.map(mix),
+            }
+        }),
     }
+}
+/// [#412] The strategist backs whoever is closest to the price they would set.
+fn side(
+    s: &GameState,
+    owner: &Person,
+    p: &Product,
+    to: f64,
+    others: &[Voice],
+) -> Option<[String; 2]> {
+    let cso = seat_holder(s, "cso").filter(|x| !is_founder(x) && x.id != owner.id)?;
+    let theirs = step(p, best(&Reader::new(s, cso, p).sees(s, p)).0);
+    let far = |x: f64| (x - theirs).abs();
+    let all = others.iter().map(|v| (&v.who, v.to));
+    let first = (&owner.id, to);
+    let with = all.fold(first, |a, b| if far(b.1) < far(a.1) { b } else { a });
+    (!others.is_empty()).then(|| [cso.id.clone(), with.0.clone()])
 }
 /// The CFO would rather serve fewer customers at a higher price; the CPO, win more at a lower one.
 fn others(s: &GameState, owner: &Person, p: &Product) -> Vec<Voice> {
@@ -199,6 +238,8 @@ pub struct Pricing<'a> {
     seat: Option<&'static str>,
     skill: f64,
     all: Vec<Review>,
+    /// they make small changes without asking
+    auto: bool,
 }
 pub fn pricing(s: &GameState) -> Pricing<'_> {
     let Some((who, seat)) = owner(s) else {
@@ -207,6 +248,7 @@ pub fn pricing(s: &GameState) -> Pricing<'_> {
             seat: None,
             skill: 0.0,
             all: Vec::new(),
+            auto: false,
         };
     };
     let all = s.products.iter().filter(|p| priced(p));
@@ -215,6 +257,7 @@ pub fn pricing(s: &GameState) -> Pricing<'_> {
         seat,
         skill: leader_skill(who).clamp(0.0, 100.0),
         all: all.map(|p| review(s, who, p)).collect(),
+        auto: s.price_auto == Some(true),
     }
 }
 /// What they say about one product: the advisor and the quarter's plans say the same.
@@ -222,13 +265,47 @@ pub fn price_advice(s: &GameState, p: &Product) -> Option<Review> {
     let (who, _) = owner(s).filter(|_| priced(p))?;
     Some(review(s, who, p))
 }
+/// What a customer pays a month on average, without big contracts.
+pub fn per_customer(s: &GameState) -> f64 {
+    let all = s.products.iter().filter(|p| monthly(p));
+    let (pays, n) = all.fold((0.0, 0.0), |a, p| {
+        (a.0 + p.customers_pay(), a.1 + *p.paying)
+    });
+    if n > 0.0 { pays / n } else { 0.0 }
+}
+fn monthly(p: &Product) -> bool {
+    priced(p) && p.model != "once" && *p.paying > 0.0
+}
+/// How much more each customer would pay, and the products that would charge it, if the owner's raises went through.
+pub fn raises(s: &GameState) -> Option<(f64, Vec<&Product>)> {
+    let (who, _) = owner(s)?;
+    let (mut pays, mut n, mut up) = (0.0, 0.0, Vec::new());
+    for p in s.products.iter().filter(|p| monthly(p)) {
+        let r = review(s, who, p);
+        let to = if r.says == "raise" { r.to } else { *p.price };
+        let stay = *p.paying * buyers(s, p, to);
+        pays += stay * to;
+        n += stay;
+        if r.says == "raise" {
+            up.push(p);
+        }
+    }
+    let more = pays / n.max(1e-9) / per_customer(s).max(1e-9) - 1.0;
+    (!up.is_empty() && more > 0.0).then_some((more, up))
+}
+/// Who answers for prices, for a goal about them.
+pub fn prices_owner(s: &GameState) -> Option<(&Person, &'static str)> {
+    owner(s).map(|(p, seat)| (p, seat.unwrap_or("CEO")))
+}
 /// The first day of a quarter: the chief who answers for prices brings the ones to change.
 pub fn quarter(s: &mut GameState) {
     let first = s.date().is_some_and(|d| (d.parts().1 - 1) % 3 == 0);
     let Some((who, Some(seat))) = owner(s).filter(|_| first) else {
         return;
     };
+    let auto = s.price_auto == Some(true);
     let (mut lines, mut to) = (Vec::new(), Vec::new());
+    let (mut done, mut small, mut raised) = (Vec::new(), Vec::new(), false);
     for p in s.products.iter().filter(|p| priced(p)) {
         let r = review(s, who, p);
         if r.says != "hold" {
@@ -242,9 +319,29 @@ pub fn quarter(s: &mut GameState) {
                 ("c0", signed(r.buyers[0]).into()),
                 ("c1", signed(r.buyers[1]).into()),
             ];
+            if auto && (r.to / *p.price - 1.0).abs() <= SMALL {
+                done.push(msg("{{name}}: from {{v0}} to {{v1}}. {{why}}", &v));
+                small.push((r.id, r.to));
+                continue;
+            }
+            raised |= r.says == "raise" && p.model != "once";
             lines.push(msg("{{name}}: from {{v0}} to {{v1}}. {{why}} Expected in a year: revenue {{r0}} to {{r1}}, customers {{c0}} to {{c1}}.", &v));
             to.push((r.id, r.to));
         }
+    }
+    let name = who.name.clone();
+    let from = msg(
+        "{{name}}, {{seat}}",
+        &[("name", name.into()), ("seat", seat.into())],
+    );
+    for (id, price) in small {
+        if let Some(p) = s.products.iter_mut().find(|p| p.id == id) {
+            p.set_price(price, false);
+        }
+    }
+    if let Some(body) = join("{{a}}\n{{b}}", done) {
+        let head = msg("Small price changes made this quarter", &[]);
+        feed(s, "", head, body, None, Some(from.clone()));
     }
     let Some(lines) = join("{{a}}\n{{b}}", lines) else {
         return;
@@ -254,14 +351,12 @@ pub fn quarter(s: &mut GameState) {
         &[("n", (to.len() as f64).into())],
     );
     let body = lines;
-    let name = who.name.clone();
-    let from = msg(
-        "{{name}}, {{seat}}",
-        &[("name", name.into()), ("seat", seat.into())],
-    );
-    let choices = vec![
-        (msg("Change them", &[]), json!({ "t": "prices", "to": to })),
-        (msg("Keep today's prices", &[]), json!({ "t": "noop" })),
-    ];
+    let change = json!({ "t": "prices", "to": to });
+    let mut choices = vec![(msg("Change them", &[]), change)];
+    if raised {
+        let l = msg("Raise them for new customers only", &[]);
+        choices.push((l, json!({ "t": "prices", "to": to, "keep": true })));
+    }
+    choices.push((msg("Keep today's prices", &[]), json!({ "t": "noop" })));
     feed(s, "decision", head, body, Some(choices), Some(from));
 }

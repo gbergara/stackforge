@@ -1440,6 +1440,12 @@ pub struct ProductPress {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ProductKept {
+    pub n: Num,
+    pub price: Num,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductStack {
     pub backend: Option<String>,
     pub frontend: Option<String>,
@@ -1643,6 +1649,8 @@ pub struct Product {
     pub mkt: Option<Num>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ease: Option<Num>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kept: Option<ProductKept>,
     pub conv: Num,
     pub color: String,
     pub stack: ProductStack,
@@ -3327,6 +3335,8 @@ pub struct GameState {
     pub sale_co: Option<GameStateSaleCo>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub top100: Option<Num>,
+    #[serde(rename = "priceAuto", default, skip_serializing_if = "Option::is_none")]
+    pub price_auto: Option<bool>,
     #[serde(rename = "vacNudged", default, skip_serializing_if = "Option::is_none")]
     pub vac_nudged: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

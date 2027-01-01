@@ -5,7 +5,7 @@ use crate::founders::founder;
 use crate::js::{exp, pow, round};
 use crate::json::Num;
 use crate::money::demand;
-use crate::state::{GameState, Product, ProductStack, Rival};
+use crate::state::{GameState, Product, ProductKept, ProductStack, Rival};
 use crate::tables::{Category, Industry, Rule, interp, tables};
 
 /// How far buyers' budgets spread (the deviation of their logarithm) for businesses and for consumers, who are closer to
@@ -87,39 +87,81 @@ impl Product {
     }
     /// Sales at this price against the usual one.
     pub fn price_effect(&self) -> f64 {
-        if self.ads() {
-            return 1.0;
-        }
-        if self.mkt.is_none() {
-            return self.old_effect();
-        }
-        self.buyers_at(*self.price) * self.ease.map_or(1.0, |e| *e)
+        self.effect_at(*self.price)
     }
-    /// Changes the price: buyers the new one is too much for cancel at once, but who owns a licence keeps it.
-    pub fn set_price(&mut self, to: f64) {
+    pub fn effect_at(&self, price: f64) -> f64 {
+        if self.ads() {
+            1.0
+        } else if self.mkt.is_none() {
+            self.old_effect(price)
+        } else {
+            self.buyers_at(price) * self.ease.map_or(1.0, |e| *e)
+        }
+    }
+    /// Changes the price: buyers the new one is too much for cancel at once, but who owns a licence keeps it. With
+    /// `keep`, today's customers go on paying what they pay, and only new ones pay more.
+    pub fn set_price(&mut self, to: f64, keep: bool) {
+        let to = to.min(self.usual_price() * 1_000.0).max(0.1);
+        let now = *self.price;
+        if (to - now).abs() < 1e-9 {
+            return;
+        }
         let before = self.price_effect();
-        let habit = |p: &Self| p.old_effect() / p.buyers_at(*p.price).max(1e-6) - 1.0;
+        let habit = |p: &Self, at: f64| p.old_effect(at) / p.buyers_at(at).max(1e-6) - 1.0;
         // what's left of an older game's buyers' habits, now at the new price
         let left = self.ease.map(|e| {
-            let all = habit(self);
+            let all = habit(self, now);
             if all.abs() < 0.02 {
                 0.0
             } else {
                 ((*e - 1.0) / all).clamp(0.0, 1.0)
             }
         });
-        self.price = Num(to.min(self.usual_price() * 1_000.0).max(0.1));
+        let monthly = !self.ads() && self.model != "once";
+        if keep && monthly && to > now && *self.paying > 0.0 {
+            let (n, price) = self.kept.as_ref().map_or((0.0, now), |k| (*k.n, *k.price));
+            let n = n.min(*self.paying);
+            let all = (n * price + (*self.paying - n) * now) / *self.paying;
+            self.kept = Some(ProductKept {
+                n: self.paying,
+                price: Num(all),
+            });
+        } else if self.kept.as_ref().is_some_and(|k| to <= *k.price) {
+            self.kept = None;
+        }
+        self.price = Num(to);
         self.ease = left
             .filter(|x| *x > 0.0)
-            .map(|x| Num(1.0 + x * habit(self)));
-        if before > 0.0 && self.model != "once" {
-            *self.paying *= (self.price_effect() / before).min(1.0);
+            .map(|x| Num(1.0 + x * habit(self, to)));
+        if before > 0.0 && monthly {
+            let n = self.kept.as_ref().map_or(0.0, |k| k.n.min(*self.paying));
+            let rest = *self.paying - n;
+            self.paying = Num(n + rest * (self.price_effect() / before).min(1.0));
         }
     }
+    /// What its customers pay a month, without big contracts.
+    pub fn customers_pay(&self) -> f64 {
+        let less = self.kept.as_ref().map_or(0.0, |k| {
+            let n = k.n.min(*self.paying);
+            n * (*self.price - *k.price)
+        });
+        *self.paying * *self.price - less
+    }
+    /// Customers who kept an older price and would cancel if they had to pay today's.
+    pub fn kept_leave(&self) -> f64 {
+        let Some(k) = &self.kept else { return 0.0 };
+        let stay = self.price_effect() / self.effect_at(*k.price).max(1e-9);
+        *k.n * (1.0 - stay.min(1.0))
+    }
+    /// Everyone pays today's price from now on.
+    pub fn end_kept(&mut self) {
+        self.paying = Num((*self.paying - self.kept_leave()).max(0.0));
+        self.kept = None;
+    }
     /// [#413] How buyers reacted in games from before v0.166: where those products start from.
-    fn old_effect(&self) -> f64 {
+    fn old_effect(&self, price: f64) -> f64 {
         let e = if self.category().b2b { 1.1 } else { 1.8 };
-        let ratio = self.price.max(0.1) / self.base_price();
+        let ratio = price.max(0.1) / self.base_price();
         let share = |ratio: f64| 1.0 - normal((ratio.max(1e-9) / 3.0).ln() / 0.8);
         pow(1.0 / ratio, e).clamp(0.0, 3.0) * (share(ratio) / share(1.0)).min(1.0)
     }

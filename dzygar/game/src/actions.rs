@@ -94,9 +94,19 @@ pub enum Action {
     Price {
         id: String,
         price: f64,
+        #[serde(default)]
+        keep: bool,
     },
     Prices {
         to: Vec<(String, f64)>,
+        #[serde(default)]
+        keep: bool,
+    },
+    EndKept {
+        id: String,
+    },
+    PriceAuto {
+        v: bool,
     },
     Priorities {
         id: String,
@@ -1084,15 +1094,24 @@ fn run(s: &mut GameState, a: Action) -> Reply {
         Action::CloseAcct { id } => private_accounts::close(s, &id),
         Action::Transfer { from, to, amt } => private_accounts::transfer(s, &from, &to, amt),
         Action::SetRoute { what, id } => private_accounts::route(s, &what, &id),
-        Action::Price { id, price } => {
+        Action::Price { id, price, keep } => {
             let at = product(s, &id)?;
-            s.products[at].set_price(price);
+            s.products[at].set_price(price, keep);
             None
         }
-        Action::Prices { to } => {
+        Action::EndKept { id } => {
+            let at = product(s, &id)?;
+            s.products[at].end_kept();
+            None
+        }
+        Action::PriceAuto { v } => {
+            s.price_auto = v.then_some(true);
+            None
+        }
+        Action::Prices { to, keep } => {
             for (id, price) in to {
                 if let Some(at) = product(s, &id) {
-                    s.products[at].set_price(price);
+                    s.products[at].set_price(price, keep);
                 }
             }
             None

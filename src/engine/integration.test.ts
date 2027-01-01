@@ -5551,6 +5551,7 @@ describe("goals link to where their number lives", () => {
       "cover",
       "rev",
       "mrr",
+      "arpu",
       "runway",
       "profit",
       "heads",

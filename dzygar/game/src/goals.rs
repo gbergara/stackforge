@@ -9,12 +9,13 @@ use crate::crew::{department, is_c_level, is_founder};
 use crate::feed::{FeedText, Value, msg};
 use crate::funding::{advice, next_round};
 use crate::hr::legal;
-use crate::js::{euros, fixed, grouped, ln, round, text};
+use crate::js::{euros, euros_cents, fixed, grouped, ln, round, text};
 use crate::json::{Json, Num};
 use crate::needs::{Demand, demand, pooled};
 use crate::office_advice::{Desks, total};
 use crate::planning::solves;
 use crate::plans::{at_risk, plan_for, post, step_done};
+use crate::pricing::{per_customer, prices_owner, raises};
 use crate::privacy::security;
 use crate::rivals::{best_opening, leader_skill};
 use crate::rng::hash_gauss;
@@ -125,6 +126,7 @@ pub fn measure(s: &mut GameState, o: &Okr) -> f64 {
         "rev" if o.rev_basis.as_deref() == Some("operating") => operating_revenue(s),
         "rev" => crate::world::my_revenue(s).0,
         "mrr" => recurring(s),
+        "arpu" => per_customer(s),
         "runway" => months_left(s),
         "profit" => good_months(s),
         "heads" => company_size(s).heads,
@@ -175,6 +177,7 @@ pub fn shown(o: &Okr, v: f64) -> FeedText {
         "advisor" => text(round(v)).into(),
         "raise" => either("raised", "not yet", v >= 1.0),
         "rev" | "mrr" | "clientRev" | "rpe" => big_money(v).into(),
+        "arpu" => euros_cents(v).into(),
         "cover" => format!("{}%", text(round(v * 100.0))).into(),
         "legalCov" | "security" => format!("{}%", text(round(v))).into(),
         "runway" if v >= 99.0 => "∞".into(),
@@ -780,6 +783,9 @@ fn bring(
             }
         }
     }
+    if let Some(o) = dearer(s, format!("o{day}-{}", meeting.out.len())) {
+        meeting.add(o);
+    }
     let count = meeting.out.len();
     // [#35] a hired exec reads their domain only as well as their skill: each issue they should raise is missed with
     // the same chance a step of theirs fails, the same draw all quarter
@@ -807,6 +813,25 @@ fn bring(
         advised(steps, format!("o{day}-{count}"), who, title)
     });
     (keep, advised)
+}
+/// [#412] Whoever answers for prices wants each customer to bring in more, when their review says prices can go up.
+fn dearer(s: &GameState, id: String) -> Option<Okr> {
+    let (more, which) = raises(s).filter(|x| x.0 >= 0.05)?;
+    let (who, seat) = prices_owner(s)?;
+    let (now, up) = (per_customer(s), round(more.min(0.15) * 100.0));
+    let title = one("Raise revenue per customer by {{v0}}%", up);
+    let names = which.iter().map(|p| p.name.as_str());
+    let why = two(
+        "{{v0}} a month from each customer now. The price review says these can charge more: {{v1}}.",
+        euros_cents(now),
+        names.collect::<Vec<_>>().join(", "),
+    );
+    Some(Okr {
+        id,
+        who: who.id.clone(),
+        seat: seat.to_owned(),
+        ..goal("arpu", now, now * (1.0 + up / 100.0), title, why)
+    })
 }
 pub fn advised(
     steps: Vec<Step>,

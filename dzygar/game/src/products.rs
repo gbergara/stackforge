@@ -14,8 +14,8 @@ use crate::research::bug_mult;
 use crate::rng::fnv;
 use crate::split::ticket_rate;
 use crate::state::{
-    Feature, GameState, Product, ProductFxWhy, ProductGtmAvg, ProductHist, ProductPress,
-    ProductSponsorship, Task,
+    Feature, GameState, Product, ProductFxWhy, ProductGtmAvg, ProductHist, ProductKept,
+    ProductPress, ProductSponsorship, Task,
 };
 use crate::tables::{Category, Rule, tables};
 
@@ -850,6 +850,23 @@ fn annual_sales(s: &GameState, p: &Product) -> f64 {
         .filter(|(k, _)| k.split('|').nth(1) == Some(&p.name));
     (*p.mrr * 12.0).max(ours.fold(0.0, |a, (_, v)| a + **v))
 }
+/// Customers on an older price leave as any user does. Returns the users they are, and how many pay it.
+fn kept(p: &mut Product, each: f64) -> (f64, f64) {
+    let Some(k) = &p.kept else { return (0.0, 0.0) };
+    let w = p.fx.why.as_ref();
+    let month = w.map_or(0.0, |w| {
+        *w.base + *w.support + *w.ads + *w.rating + *w.rivals
+    });
+    let gone = (month / 30.0 / p.users.max(1.0)).clamp(0.0, 1.0);
+    let (n, price) = ((*k.n * (1.0 - gone)).min(*p.paying), k.price);
+    if n < 1.0 {
+        p.kept = None;
+        return (0.0, 0.0);
+    }
+    p.kept = Some(ProductKept { n: Num(n), price });
+    let pays = (each * p.effect_at(*price)).max(1e-9);
+    ((n / pays).min(*p.users), n)
+}
 fn income(s: &mut GameState, at: usize, gain: f64, day: &Effects) {
     let p = &mut s.products[at];
     if p.model == "once" {
@@ -886,7 +903,9 @@ fn income(s: &mut GameState, at: usize, gain: f64, day: &Effects) {
         } else {
             day.convert * p.price_effect()
         };
-        let target = *p.users * *p.conv * sell;
+        let each = *p.conv * day.convert;
+        let (users, stay) = kept(p, each);
+        let target = stay + (*p.users - users).max(0.0) * *p.conv * sell;
         let paying = *p.paying;
         p.paying = Num(match (paying > 0.0, p.gtm_avg.is_some()) {
             (true, true) => paying + (target - paying) / 10.0,
@@ -894,7 +913,7 @@ fn income(s: &mut GameState, at: usize, gain: f64, day: &Effects) {
             _ if paying == 0.0 => target,
             _ => paying,
         });
-        p.mrr = Num(round(*p.paying * *p.price + *p.bonus_mrr));
+        p.mrr = Num(round(p.customers_pay() + *p.bonus_mrr));
         *p.revenue += (*p.mrr * 12.0) / 365.0;
     }
     let p = &mut s.products[at];

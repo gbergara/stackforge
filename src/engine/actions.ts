@@ -122,8 +122,10 @@ export type Action =
   | { t: "priorities"; id: string; features?: number; bugs?: number; debt?: number; mig?: number; ops?: number }
   | { t: "pickFeature"; id: string; feature: string }
   | { t: "autoPick"; id: string; v: boolean }
-  | { t: "price"; id: string; price: number }
-  | { t: "prices"; to: [id: string, price: number][] }
+  | { t: "price"; id: string; price: number; keep?: boolean }
+  | { t: "prices"; to: [id: string, price: number][]; keep?: boolean }
+  | { t: "endKept"; id: string }
+  | { t: "priceAuto"; v: boolean }
   | { t: "setClauses"; nc: number; ip: boolean; conf: boolean }
   | { t: "updateClauses"; id?: string }
   | { t: "ipClaim"; name: string; amt: number; fight: boolean }

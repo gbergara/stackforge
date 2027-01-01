@@ -28,6 +28,8 @@ struct Price {
     most: f64,
     /// the price for its kind, which rivals' prices are in times of, and what moves the market's from there
     base: f64,
+    /// customers on an older price, what they pay, and how many would leave at today's
+    kept: Option<[f64; 3]>,
     going: Going,
     /// buyers against the usual price
     buyers: f64,
@@ -99,6 +101,7 @@ fn page(s: &GameState, p: &Product) -> Page {
         price: Price {
             usual: p.usual_price(),
             base: p.base_price(),
+            kept: p.kept.as_ref().map(|k| [*k.n, *k.price, p.kept_leave()]),
             going: going(s, p),
             most: p.usual_price() * 1_000.0,
             buyers: p.price_effect(),

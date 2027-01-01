@@ -32,6 +32,8 @@ export interface ProductPage {
     ads: number;
     /** [#412] the price for its kind, which rivals' prices are in times of, and what moves the market's from there */
     base: number;
+    /** customers on an older price, what they pay, and how many would leave at today's */
+    kept: [n: number, price: number, leave: number] | null;
     going: { year: number; rivals: number; rating: number };
   };
   /** seats businesses could take in its market, those your products there have, and the part left */
@@ -70,10 +72,14 @@ export interface PriceReview {
   why: FeedMessage;
   /** chiefs who would rather charge something else */
   others: { who: string; seat: string; to: number; why: FeedMessage }[];
+  /** the strategist, and whose price they back */
+  side: [cso: string, backs: string] | null;
+  /** the same for a raise only new customers pay */
+  keep: { takings: [number, number]; buyers: [number, number] } | null;
 }
 /** Every product's price review, and who did it (`seat` is null when it's you). */
 export const priceReview = (s: GameState) =>
-  ask<{ who: string | null; seat: string | null; skill: number; all: PriceReview[] }>(s, { q: "pricing" });
+  ask<{ who: string | null; seat: string | null; skill: number; all: PriceReview[]; auto: boolean }>(s, { q: "pricing" });
 /** What a part of it could move to. */
 export const moveOptions = (s: GameState, p: { id: string }, g: StackGroup) =>
   product(s, p).moves[g].to.map(([v, quality]) => ({ ...stackOpt(g, v)!, quality }));

@@ -321,6 +321,8 @@ export interface Product {
   mkt?: number;
   /** [#413] buyers against what its price should bring, left from before buyers reacted as they do now; fades in months */
   ease?: number;
+  /** [#412] customers who kept an older, lower price when it went up: how many, and what they pay */
+  kept?: { n: number; price: number };
   conv: number;
   color: string;
   stack: Record<StackGroup, string | null>;
@@ -885,6 +887,8 @@ export interface GameState {
   saleCoAt?: number;
   saleCo?: { price: number; by: string; until: number };
   top100?: number;
+  /** [#412] the chief who answers for prices makes small changes without asking */
+  priceAuto?: boolean;
   /** [#31] the tip to delegate holiday requests was shown */
   vacNudged?: boolean;
   /** [#30] your age when the game started (17 if missing) */

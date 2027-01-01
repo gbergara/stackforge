@@ -1,6 +1,6 @@
 import { tr } from "../i18n";
 import { say } from "../i18n/messages";
-import { fmt$2, type GameState, type Product } from "../engine";
+import { fmt$2, fmtN, type GameState, type Product } from "../engine";
 import { person } from "../engine/core";
 import { judgement } from "../engine/exec";
 import { priceReview, product } from "../engine/products";
@@ -32,11 +32,34 @@ export function MarketPrice({ s, p }: { s: GameState; p: Product }) {
   );
 }
 
+/** Customers who kept an older price when it went up, and moving them to today's. */
+export function KeptPrice({ s, p }: { s: GameState; p: Product }) {
+  const kept = product(s, p).price.kept;
+  if (!kept) return null;
+  const [n, price, leave] = kept;
+  return (
+    <div className="row between small wrap" style={{ gap: 8 }}>
+      <span>
+        {tr("{{n}} customers still pay {{v0}}. At today's price about {{leave}} would cancel.", {
+          n: fmtN(n),
+          v0: fmt$2(price),
+          leave: fmtN(leave),
+        })}
+      </span>
+      <button type="button" className="btn sm" onClick={() => dispatch({ t: "endKept", id: p.id })}>
+        {tr("Move them to {{v0}}", { v0: fmt$2(p.price) })}
+      </button>
+    </div>
+  );
+}
+
 /** What whoever answers for prices would charge, what they expect from it, and where the other chiefs disagree. */
-export function PriceReview({ s, p }: { s: GameState; p: Product }) {
-  const { who, seat, skill, all } = priceReview(s),
+export function PriceReview({ s, p, keep }: { s: GameState; p: Product; keep: boolean }) {
+  const { who, seat, skill, all, auto } = priceReview(s),
     r = all.find((x) => x.id === p.id);
   if (!r) return null;
+  const only = keep && r.keep,
+    { takings, buyers } = only || r;
   const name = (id: string) => person(s, id)?.name.split(" ")[0] ?? "";
   return (
     <section className="stack" style={{ gap: 6, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
@@ -56,9 +79,9 @@ export function PriceReview({ s, p }: { s: GameState; p: Product }) {
       {r.says !== "hold" && (
         <div className="row between small wrap" style={{ gap: 8 }}>
           <span>
-            {tr("Expected in a year: revenue {{takings}}, customers {{buyers}}", { takings: span(r.takings), buyers: span(r.buyers) })}
+            {tr("Expected in a year: revenue {{takings}}, customers {{buyers}}", { takings: span(takings), buyers: span(buyers) })}
           </span>
-          <button type="button" className="btn sm" onClick={() => dispatch({ t: "price", id: p.id, price: r.to })}>
+          <button type="button" className="btn sm" onClick={() => dispatch({ t: "price", id: p.id, price: r.to, keep })}>
             {tr("Set {{v0}}", { v0: fmt$2(r.to) })}
           </button>
         </div>
@@ -73,6 +96,15 @@ export function PriceReview({ s, p }: { s: GameState; p: Product }) {
           })}
         </p>
       ))}
+      {r.side && (
+        <p className="small mute">{tr("{{name}} (CSO) backs {{who}}'s price.", { name: name(r.side[0]), who: name(r.side[1]) })}</p>
+      )}
+      {seat && who && (
+        <label className="row small" style={{ gap: 6, flexWrap: "nowrap" }}>
+          <input type="checkbox" checked={auto} onChange={(e) => dispatch({ t: "priceAuto", v: e.target.checked })} />
+          {tr("Let {{name}} make changes of up to 10% on any product without asking", { name: name(who) })}
+        </label>
+      )}
       <p className="dim tiny">
         {seat
           ? tr("Judgement: {{word}} ({{n}}/100)", { word: tr(judgement(skill)), n: Math.round(skill) })

@@ -1,6 +1,6 @@
 import { ask } from "./ask";
 import { type FeedText, feedMsg, say } from "../i18n/messages";
-import { numLoc } from "./core";
+import { fmt$2, numLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M113] Quarterly executive meetings: each C-level brings proposals with measurable key results; you (the CEO) pick
 // up to five; at quarter end every key result is scored 0–1 and reviewed.
@@ -19,6 +19,7 @@ export type OkrKind =
   | "cover"
   | "rev"
   | "mrr"
+  | "arpu"
   | "runway"
   | "profit"
   | "heads"
@@ -351,19 +352,21 @@ export const okrValue = (o: { kind: string }, v: number): FeedText =>
         : feedMsg("not yet")
       : ["rev", "mrr", "clientRev", "rpe"].includes(o.kind)
         ? fmtRev(v)
-        : o.kind === "cover" || o.kind === "legalCov" || o.kind === "security"
-          ? `${Math.round(o.kind === "cover" ? v * 100 : v)}%` // [#352] legal and security are measured from 0 to 100 already
-          : o.kind === "runway"
-            ? v >= 99
-              ? "∞"
-              : feedMsg("{{n}} mo", { n: v.toFixed(1) })
-            : o.kind === "rating"
-              ? v.toFixed(1)
-              : o.kind === "enter" || o.kind === "launch"
-                ? v
-                  ? feedMsg("yes")
-                  : feedMsg("no")
-                : Math.round(v).toLocaleString(numLoc());
+        : o.kind === "arpu"
+          ? fmt$2(v)
+          : o.kind === "cover" || o.kind === "legalCov" || o.kind === "security"
+            ? `${Math.round(o.kind === "cover" ? v * 100 : v)}%` // [#352] legal and security are measured from 0 to 100 already
+            : o.kind === "runway"
+              ? v >= 99
+                ? "∞"
+                : feedMsg("{{n}} mo", { n: v.toFixed(1) })
+              : o.kind === "rating"
+                ? v.toFixed(1)
+                : o.kind === "enter" || o.kind === "launch"
+                  ? v
+                    ? feedMsg("yes")
+                    : feedMsg("no")
+                  : Math.round(v).toLocaleString(numLoc());
 export const fmtOkr = (o: { kind: string }, v: number) => say(okrValue(o, v));
 
 /** [M116] C-levels sit in Leadership, not in a delivery team: the CEO, and Executive-level managers (7: CTO, CMO, CFO, VP of Sales…). */
@@ -393,6 +396,8 @@ export function okrWhere(o: Okr): { go: string; tabs: Record<string, string>; pr
               ? tr("Products · rating")
               : tr("Products · bugs and priorities"),
       };
+    case "arpu":
+      return { go: "products", tabs: { prodtab: "market" }, l: tr("Products · pricing") };
     case "cover":
       return { go: "products", tabs: { prodtab: "reliability" }, prod: o.pid, l: tr("Products · reliability") };
     case "mrr":

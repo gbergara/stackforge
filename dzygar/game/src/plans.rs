@@ -33,7 +33,15 @@ use crate::tables::tables;
 use crate::world::big_money;
 
 /// Goals about income: with little money left they don't start with new salaries or new bets.
-const INCOME: [&str; 6] = ["rev", "mrr", "profit", "runway", "clientRev", "users"];
+const INCOME: [&str; 7] = [
+    "rev",
+    "mrr",
+    "arpu",
+    "profit",
+    "runway",
+    "clientRev",
+    "users",
+];
 /// Teams a smaller company grows by its current mix of.
 const MIXED: [&str; 7] = [
     "eng",
@@ -154,6 +162,10 @@ impl Plan<'_> {
     fn prices(&mut self, all: &[Product]) {
         for p in all {
             let (usual, now) = (p.usual_price(), *p.price);
+            let dearer = self.o.kind == "arpu";
+            if p.ads() && dearer {
+                continue;
+            }
             if p.ads() {
                 if now > p.best_ads() * 1.1 {
                     let why = one(
@@ -174,12 +186,14 @@ impl Plan<'_> {
                 ];
                 msg(key, &v)
             };
-            if r.says == "raise" && now < usual * 0.9 {
+            if r.says == "raise" && dearer && now >= usual {
+                self.price(p, r.to, "Raise {{v0}}'s price to €{{v1}}", r.why);
+            } else if r.says == "raise" && (dearer || now < usual * 0.9) {
                 let why = at(
                     "{{price}} is under the market's {{v1}}: you lose revenue on every customer for little extra demand.",
                 );
                 self.price(p, r.to, "Raise {{v0}}'s price to €{{v1}}", why);
-            } else if r.says == "cut" && now > usual {
+            } else if r.says == "cut" && now > usual && !dearer {
                 let why =
                     at("At {{price}} vs the market's {{v1}}, price is what holds growth back.");
                 self.price(p, r.to, "Lower {{v0}}'s price to €{{v1}}", why);
@@ -345,6 +359,10 @@ impl Plan<'_> {
             "bugs" | "rating" => self.quality(p),
             "cover" => self.cover(),
             "users" => self.users(p),
+            "arpu" => {
+                let all = self.used();
+                self.prices(&all);
+            }
             "rev" | "mrr" | "profit" | "runway" => self.income(),
             "rpe" => self.per_head(),
             "clientRev" => self.client_work(),

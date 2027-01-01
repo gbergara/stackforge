@@ -296,6 +296,9 @@ export function scrambleProducts(s: GameState, seed: number) {
     p.autoPick = r.chance(0.7);
     p.users = r.chance(0.1) ? 0 : r.lognormal(6_000, 2);
     p.paying = r.chance(0.2) ? 0 : p.users * r.range(0, 0.1);
+    if (r.chance(0.3)) p.kept = { n: p.paying * r.range(0, 1.2), price: p.price * r.range(0.3, 1) };
+    if (r.chance(0.7)) p.mkt = r.range(0.5, 1.5);
+    if (r.chance(0.2)) p.ease = r.range(0.5, 2);
     p.conv = r.range(0.005, 0.1);
     p.mrr = r.chance(0.2) ? 0 : r.int(1, 90_000);
     p.bonusMrr = r.range(0, 4_000);

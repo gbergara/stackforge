@@ -1,6 +1,7 @@
 // [#77] A price nobody can pay brings no revenue: neither self-serve customers nor enterprise deals.
-import { act, createProduct, launch, makePerson, newGame, productDay, registerNow, tick } from "../testPlay";
+import { act, createProduct, launch, makePerson, newGame, productDay, proposals, registerNow, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
+import { deserialize, serialize } from "./index";
 import { priceReview, product, salesQuota } from "./products";
 import { tx } from "../i18n/core";
 import type { GameState, Product, RoleId } from "./types";
@@ -207,7 +208,7 @@ describe("[#412] who answers for prices", () => {
     expect(priceReview(s)).toMatchObject({ who: cmo.id, seat: "CMO" });
     quarter(s);
     const f = mail(s)!;
-    expect(f.choices).toHaveLength(2);
+    expect(f.choices).toHaveLength(3); // everyone, only new customers, nobody
     const was = s.products[0].price;
     act(s, { t: "resolve", feed: f.id, choice: 0 });
     expect(s.products[0].price).toBeGreaterThan(was);
@@ -237,6 +238,102 @@ describe("[#412] who answers for prices", () => {
       cpo = chief(s, "pm", 90);
     const to = (id: string) => review(s, p).others.find((x) => x.who === id)!.to;
     expect(to(cfo.id)).toBeGreaterThan(to(cpo.id));
+  });
+});
+
+describe("[#412] raising a price without losing customers, and the goal for it", () => {
+  const chief = (s: GameState, role: RoleId) => {
+    const x = makePerson(s, { name: `Chief ${role}`, cc: "ES", sk: [90, 90, 90, 90], techs: [], trait: "Calm" }, role, 5000);
+    Object.assign(x, { hired: s.day - 200, track: "mgr", level: 7, lead: 90 });
+    s.people.push(x);
+    return x;
+  };
+  /** sells at 60% of the market for two months, and then raises it */
+  const raised = (keep: boolean) => {
+    const { s } = setup(12);
+    const p = s.products[0];
+    act(s, { t: "price", id: p.id, price: product(s, p).price.usual * 0.6 });
+    for (let i = 0; i < 60; i++) tick(s);
+    const before = { ...s.products[0] };
+    act(s, { t: "price", id: p.id, price: product(s, p).price.usual * 1.2, keep });
+    return { s, before };
+  };
+  it("customers who keep their price stay and pay it; the rest pay the new one", () => {
+    const lost = raised(false);
+    expect(lost.s.products[0].paying).toBeLessThan(lost.before.paying * 0.8);
+    expect(lost.s.products[0].kept).toBeUndefined();
+    const { s, before } = raised(true);
+    const p = () => s.products[0];
+    expect(p().paying).toBe(before.paying);
+    expect(p().kept).toEqual({ n: before.paying, price: before.price });
+    tick(s);
+    expect(p().mrr - p().bonusMrr).toBeGreaterThan((before.mrr - before.bonusMrr) * 0.95); // nobody was scared away
+    expect(p().mrr - p().bonusMrr).toBeLessThan((before.mrr - before.bonusMrr) * 1.1); // and they don't pay more
+    const n = p().kept!.n;
+    for (let i = 0; i < 120; i++) tick(s);
+    expect(p().kept!.n).toBeLessThan(n); // they leave as users do
+    const old = deserialize(serialize(s)) as GameState;
+    expect(old.products[0].kept).toEqual(p().kept);
+    const [kept, , leave] = product(s, p()).price.kept!,
+      paying = p().paying;
+    expect(leave).toBeGreaterThan(0);
+    expect(leave).toBeLessThan(kept);
+    act(s, { t: "endKept", id: p().id });
+    expect(p().kept).toBeUndefined();
+    expect(p().paying).toBeCloseTo(paying - leave, 6);
+  });
+  it("a cut is for everyone, and saving the same price changes nothing", () => {
+    const { s } = raised(true);
+    const p = () => s.products[0],
+      kept = { ...p().kept! };
+    act(s, { t: "price", id: p().id, price: p().price });
+    expect(p().kept).toEqual(kept);
+    act(s, { t: "price", id: p().id, price: kept.price * 0.9 });
+    expect(p().kept).toBeUndefined();
+  });
+  it("a cheap product brings a goal to the meeting, and its step raises the price and the number", () => {
+    const { s } = setup(15); // 14: this CMO overlooks it, as chiefs do now and then
+    for (let i = 0; i < 40; i++) tick(s);
+    const p = () => s.products[0];
+    act(s, { t: "price", id: p().id, price: product(s, p()).price.usual * 0.5 });
+    const cmo = chief(s, "marketer");
+    const o = proposals(s).find((x) => x.kind === "arpu")!;
+    expect(o).toMatchObject({ who: cmo.id, seat: "CMO" });
+    expect(o.target / o.base).toBeGreaterThan(1.04);
+    expect(o.target / o.base).toBeLessThan(1.16);
+    const st = o.steps!.find((x) => x.key.startsWith("price:"))!;
+    expect(st.act).toMatchObject({ t: "price", id: p().id, price: priceReview(s).all[0].to });
+    act(s, st.act!);
+    tick(s);
+    expect((p().mrr - p().bonusMrr) / p().paying).toBeGreaterThan(o.target);
+    expect(proposals(s).some((x) => x.kind === "arpu" && x.target > x.base * 1.16)).toBe(false);
+  });
+  it("lets the chief make small changes alone, never big ones", () => {
+    const { s } = setup(15);
+    const p = () => s.products[0];
+    chief(s, "marketer");
+    act(s, { t: "priceAuto", v: true });
+    expect(priceReview(s).auto).toBe(true);
+    act(s, { t: "price", id: p().id, price: product(s, p()).price.usual * 0.4 });
+    for (let i = 0; i < 95; i++) {
+      const was = p().price;
+      tick(s);
+      expect(Math.abs(p().price / was - 1)).toBeLessThanOrEqual(0.1);
+    }
+    expect(s.feed.some((f) => tx(f.title).startsWith("Price review"))).toBe(true);
+    const f = s.feed.find((x) => tx(x.title).startsWith("Price review"))!;
+    expect(f.choices).toHaveLength(3); // change, only for new customers, keep
+    act(s, { t: "resolve", feed: f.id, choice: 1 });
+    expect(p().kept?.n).toBeGreaterThan(0);
+  });
+  it("the strategist backs one of them", () => {
+    const { s } = setup(16);
+    const all = [chief(s, "marketer"), chief(s, "accountant"), chief(s, "pm")].map((x) => x.id);
+    expect(priceReview(s).all[0].side).toBeNull();
+    const cso = chief(s, "cso");
+    const [who, backs] = priceReview(s).all[0].side!;
+    expect(who).toBe(cso.id);
+    expect(all).toContain(backs);
   });
 });
 const usualHalf = (s: GameState, p: Product) => product(s, p).price.usual / 2;

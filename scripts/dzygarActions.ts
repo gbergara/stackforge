@@ -520,8 +520,10 @@ const spares = (s: GameState, r: Rng) => {
   return id;
 };
 export const ACTIONS: Record<string, Make> = {
-  price: (s, r) => ({ t: "price", id: one(r, s.products), price: r.pick([0, r.range(0.5, 200), r.range(0, 1e5)]) }),
-  prices: (s, r) => ({ t: "prices", to: [[one(r, s.products), r.range(0.5, 200)]] }),
+  price: (s, r) => ({ t: "price", id: one(r, s.products), price: r.pick([0, r.range(0.5, 200), r.range(0, 1e5)]), keep: r.chance(0.5) }),
+  prices: (s, r) => ({ t: "prices", to: [[one(r, s.products), r.range(0.5, 200)]], keep: r.chance(0.5) }),
+  endKept: (s, r) => ({ t: "endKept", id: one(r, s.products) }),
+  priceAuto: (_, r) => ({ t: "priceAuto", v: r.chance(0.7) }),
   priorities: (s, r) => ({
     t: "priorities",
     id: one(r, s.products),
