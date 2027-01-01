@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.165.1](https://github.com/gbergara/stackforge/compare/v0.165.0...v0.165.1) (2027-01-01)
+
+### 🐛 Fixes
+
+* **hiring:** the CSO is in the list of positions, and C-level jobs no longer ask for a team (refs [#411](https://github.com/gbergara/stackforge/issues/411)) ([0564adb](https://github.com/gbergara/stackforge/commit/0564adb488463c4ebf0aec4dda00122a7f1c489e))
+
 ## [0.165.0](https://github.com/gbergara/stackforge/compare/v0.164.0...v0.165.0) (2027-01-01)
 
 ### ✨ Features
