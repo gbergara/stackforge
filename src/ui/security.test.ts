@@ -78,7 +78,7 @@ describe("[#130] security", () => {
     const ciso = makePerson(s, { name: "Cris Iso", cc: "ES", sk: [80, 10, 80, 100], techs: [], trait: "Calm" }, "security", 6000);
     Object.assign(ciso, { track: "mgr", level: 7, lead: 100 });
     s.people.push(ciso);
-    expect(seatOf(ciso)).toBe("CISO");
+    expect(seatOf(ciso, s)).toBe("CISO");
     expect(seatHolder(s, "security").who?.id).toBe(ciso.id);
     const o = proposals(s).find((x) => x.kind === "security");
     expect(o?.target).toBe(30);

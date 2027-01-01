@@ -65,6 +65,7 @@ pub mod pulse;
 mod quarter;
 pub mod registration;
 mod registration_page;
+mod role_page;
 pub mod runway;
 mod seats;
 pub mod stocks;

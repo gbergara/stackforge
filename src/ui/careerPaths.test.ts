@@ -98,7 +98,7 @@ describe("[#308] career levels", () => {
     expect(act(s, { t: "promote", id: p.id })).toBe("");
     expect(p.level).toBe(5);
     expect(titleOf(p)).toBe("Principal Backend dev");
-    expect(isCLevel(p)).toBe(false);
+    expect(isCLevel(s, p)).toBe(false);
 
     p.level = 8;
     expect(titleOf(p)).toBe("Fellow Backend dev");
@@ -107,11 +107,11 @@ describe("[#308] career levels", () => {
     expect(p.level).toBe(8);
 
     const q = dev(s, "Grace Principal", 6);
-    expect(isCLevel(q)).toBe(false);
+    expect(isCLevel(s, q)).toBe(false);
     expect(act(s, { t: "toManagement", id: q.id })).toBe("");
     expect(q.track).toBe("mgr");
     expect(q.level).toBe(4); // Manager, not Director/C-level
-    expect(isCLevel(q)).toBe(false);
+    expect(isCLevel(s, q)).toBe(false);
   });
 
   it("uses management pay bands for manager market rates, job posts and local market", () => {
@@ -129,13 +129,13 @@ describe("[#308] career levels", () => {
     const titles = [titleOf(m)];
     for (let lvl = 5; lvl <= 7; lvl++) {
       expect(staffRow(s, m.id).eligible).toBe(true);
-      expect(isCLevel(m)).toBe(false);
+      expect(isCLevel(s, m)).toBe(false);
       expect(act(s, { t: "promote", id: m.id })).toBe("");
       expect(m.level).toBe(lvl);
       titles.push(titleOf(m));
     }
     expect(titles).toEqual(["Engineering Manager", "Senior Engineering Manager", "Engineering Director", "CTO"]);
-    expect(isCLevel(m)).toBe(true);
+    expect(isCLevel(s, m)).toBe(true);
     expect(s.teams.some((t) => t.members.includes(m.id))).toBe(false);
   });
 

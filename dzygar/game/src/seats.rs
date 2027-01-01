@@ -6,6 +6,7 @@ use serde::Serialize;
 
 use crate::applicants::recruiting;
 use crate::budget::tier;
+use crate::careers::role_label;
 use crate::crew::{Leadership, department, family, is_c_level, is_founder};
 use crate::exec::{coo_for, director, org_seats, step_now};
 use crate::goals::{ideas_tested, least_secure, product_managers};
@@ -15,9 +16,9 @@ use crate::leavers::first_word;
 use crate::plans::at_risk;
 use crate::rivals::openings;
 use crate::skills::Roles;
-use crate::staff::{SEATS, seat_holder, seat_name};
+use crate::staff::{SEATS, my_seat, seat_holder, seat_name, seat_title, top_role};
 use crate::state::{GameState, Person, Product, Step};
-use crate::strategy::least_covered;
+use crate::strategy::{ceo, least_covered};
 
 #[derive(Serialize)]
 struct Fact {
@@ -206,5 +207,70 @@ pub fn seats(s: &mut GameState) -> Seats {
             .collect(),
         directors: directors(s),
         lifts,
+    }
+}
+
+/// The executive team: who holds each seat, and what they are called.
+#[derive(Serialize)]
+pub struct Chiefs {
+    /// the seat you hold
+    mine: Option<String>,
+    /// your job title
+    founder: String,
+    /// a hired chief executive, and how good they are at it, out of 100
+    ceo: Option<(String, f64)>,
+    /// somebody hired is in it, or you hold a seat other than chief executive
+    team: bool,
+    holders: BTreeMap<&'static str, String>,
+    /// the size from which a company usually has each
+    from: BTreeMap<&'static str, f64>,
+    /// seats a company of this size should have and doesn't
+    missing: Vec<&'static str>,
+    /// what everyone in it is called, by person
+    titles: BTreeMap<String, String>,
+}
+/// The founder's job title: it depends on the seat they hold, and on whether somebody else runs the company.
+fn founder_title(s: &GameState, p: &Person, mine: Option<&str>) -> String {
+    let own = role_label(&p.role);
+    let seat = mine.filter(|x| *x != "exec" && s.company.is_some());
+    if top_role(&p.role) {
+        p.role.to_uppercase()
+    } else if let Some(seat) = seat {
+        format!("Founder & {}", seat_name(seat).unwrap_or("Chair"))
+    } else if s.people.iter().any(|x| x.role == "ceo") {
+        match p.role == "founder" {
+            true => "Founder & Chair".into(),
+            false => format!("Founder & Chair · {own}"),
+        }
+    } else if p.role == "founder" {
+        "Founder".into()
+    } else {
+        own.into()
+    }
+}
+pub fn chiefs(s: &GameState) -> Chiefs {
+    let mine = my_seat(s).filter(|x| !x.is_empty());
+    let hired = ceo(s);
+    let size = s.people.len() as f64;
+    let held = |d: &str| match d {
+        "exec" => hired.is_some(),
+        _ => seat_holder(s, d).is_some(),
+    };
+    let missing = SEATS.iter().filter(|(d, from)| size >= *from && !held(d));
+    let named = s.people.iter().filter(|p| is_founder(p) || is_c_level(p));
+    let me = s.people.iter().find(|p| is_founder(p));
+    Chiefs {
+        mine: mine.map(Into::into),
+        founder: me.map_or_else(|| "Founder".into(), |p| founder_title(s, p, mine)),
+        ceo: hired.map(|p| (p.id.clone(), 0.6 * *p.sk[3] + 0.4 * *p.sk[2])),
+        team: s.people.iter().any(is_c_level) || mine.is_some_and(|x| x != "exec"),
+        holders: (SEATS.iter())
+            .filter_map(|(d, _)| Some((*d, seat_holder(s, d)?.id.clone())))
+            .collect(),
+        from: SEATS.into(),
+        missing: missing.map(|(d, _)| *d).collect(),
+        titles: named
+            .filter_map(|p| Some((p.id.clone(), seat_title(s, p)?)))
+            .collect(),
     }
 }

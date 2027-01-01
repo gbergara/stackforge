@@ -46,7 +46,7 @@ describe("[#274] Product vs Design roles", () => {
     const designRoles = ROLE_OPTIONS.filter((r) => r.d === "design").map((r) => r.l);
     expect(productRoles).toEqual(["Product manager"]);
     expect(designRoles).toEqual(["UX/UI designer"]);
-    const matrix = roleMatrix(setup(), 2012);
+    const matrix = roleMatrix(setup());
     expect(matrix.find((r) => r.id === "designer")?.d).toBe("design");
     expect(matrix.find((r) => r.id === "pm")?.d).toBe("product");
   });

@@ -292,11 +292,11 @@ export function PeopleList({ s }: { s: GameState }) {
             onChange={(v) => {
               if (!v) return;
               const target = v === "-" ? "" : v,
-                ids = sel.filter((id) => !isCLevel(s.people.find((x) => x.id === id)!)),
+                ids = sel.filter((id) => !isCLevel(s, s.people.find((x) => x.id === id)!)),
                 managers = target
                   ? ids.filter((id) => {
                       const p = s.people.find((x) => x.id === id);
-                      return p && isTeamManager(p);
+                      return p && isTeamManager(s, p);
                     })
                   : [];
               if (target && managers.length && otherManagers(s, target).some((m) => !ids.includes(m.id))) {
@@ -336,7 +336,7 @@ export function PeopleList({ s }: { s: GameState }) {
               exclude={sel}
               onConfirm={() => {
                 for (const id of sel)
-                  if (!isCLevel(s.people.find((x) => x.id === id)!)) dispatch({ t: "moveMember", person: id, team: bulkPending });
+                  if (!isCLevel(s, s.people.find((x) => x.id === id)!)) dispatch({ t: "moveMember", person: id, team: bulkPending });
                 setSel([]);
                 setBulkPending("");
               }}
@@ -523,7 +523,7 @@ export function PeopleList({ s }: { s: GameState }) {
                   label={tr("Team of {{name}}", { name: p.name })}
                   value={movePending || (t?.id ?? "")}
                   onChange={(v) => {
-                    if (v && v !== (t?.id ?? "") && isTeamManager(p) && otherManagers(s, v, p.id).length) {
+                    if (v && v !== (t?.id ?? "") && isTeamManager(s, p) && otherManagers(s, v, p.id).length) {
                       setMovePending(v);
                       return;
                     }
@@ -1088,7 +1088,7 @@ export function Unassigned({ s }: { s: GameState }) {
                   onChange={(e) => {
                     const v = e.target.value;
                     if (!v) return;
-                    if (isTeamManager(p) && otherManagers(s, v, p.id).length) {
+                    if (isTeamManager(s, p) && otherManagers(s, v, p.id).length) {
                       setPending({ person: p.id, team: v });
                       return;
                     }
@@ -1127,7 +1127,7 @@ export function Unassigned({ s }: { s: GameState }) {
 /** On a team card: add anyone from another team or from nowhere. */
 export function AddMember({ s, t }: { s: GameState; t: Team }) {
   const [pending, setPending] = useState("");
-  const others = s.people.filter((p) => !t.members.includes(p.id) && !isCLevel(p));
+  const others = s.people.filter((p) => !t.members.includes(p.id) && !isCLevel(s, p));
   if (!others.length) return null;
   const teamName = (p: Person) => {
     const t = s.teams.find((x) => x.members.includes(p.id));
@@ -1150,7 +1150,7 @@ export function AddMember({ s, t }: { s: GameState; t: Team }) {
         onChange={(v) => {
           if (!v) return;
           const p = s.people.find((x) => x.id === v);
-          if (p && isTeamManager(p) && otherManagers(s, t.id, p.id).length) {
+          if (p && isTeamManager(s, p) && otherManagers(s, t.id, p.id).length) {
             setPending(v);
             return;
           }

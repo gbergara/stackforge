@@ -5,7 +5,7 @@ import { loadDzygar, packed } from "virtual:dzygar";
 import { type Action, type GameState, serialize } from "../engine";
 import { answerWith } from "../engine/ask";
 import { touchPeople } from "../engine/core";
-import { syncTitles } from "../engine/exec";
+import { ownTitles } from "../engine/people";
 import { HOME_CITY } from "../engine/data/offices";
 import { START_YEAR, upgrade } from "../engine/state";
 import { tr } from "../i18n/core";
@@ -78,7 +78,7 @@ function copy(k: Kernel, s: GameState) {
     for (const [i, news] of now) update(all[name][i], news);
   }
   if (day) place(s, people, day);
-  syncTitles(s);
+  ownTitles(s);
   touchPeople(s); // nothing worked out from the people before is reused
   answers.clear();
 }

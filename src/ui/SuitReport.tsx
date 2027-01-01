@@ -18,7 +18,7 @@ const dateOf = (s: GameState, d: number) => `${shortDate(s, d)} ${year(s, d)}`;
 
 /** Full lawsuit record, reused on the Legal page, the product Market tab and Finance. */
 export function SuitReport({ s, x }: { s: GameState; x: Suit }) {
-  const b = suitBreakdown(x),
+  const b = suitBreakdown(s, x),
     [status, tone] = statusOf(x),
     totalLabel = x.outcome === "won" ? tr("Net cost") : x.done == null ? tr("Paid so far") : tr("Total cost");
   const detail =

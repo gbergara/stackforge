@@ -11,7 +11,6 @@ import { useState } from "react";
 import { dispatch } from "../store";
 import type { GameState } from "../../engine";
 import {
-  jobsProgress,
   okrWhere,
   seatOf,
   agenda,
@@ -19,13 +18,10 @@ import {
   stepsNow,
   fmtOkr,
   ceoOf,
-  ceoSkill,
-  gaps,
+  chiefs,
   SEATS,
   SEAT_INFO,
   seatHolder,
-  mySeat,
-  hasExecTeam,
   judgement,
   EXEC_PICK_MAX,
   type Okr,
@@ -117,7 +113,7 @@ function Steps({ s, o, live }: { s: GameState; o: Okr; live?: boolean }) {
   return (
     <div className="stack" style={{ gap: 6 }}>
       {saves > 0 && <span className="tiny good">{tr("Saves up to {{v0}}/month", { v0: fmt$(saves) })}</span>}
-      {steps.map(({ st, done: ok, who: [ex, back], chance }) => {
+      {steps.map(({ st, done: ok, who: [ex, back], chance, hires }) => {
         const gap = st.key.startsWith("nav:costgap");
         return (
           <div key={st.id} className="planstep small">
@@ -134,17 +130,12 @@ function Steps({ s, o, live }: { s: GameState; o: Okr; live?: boolean }) {
               <span className={ok ? "faded" : undefined} style={{ textDecoration: ok ? "line-through" : undefined }}>
                 {say(st.l)}
               </span>
-              {st.key.startsWith("jobs:") &&
-                (() => {
-                  const [, r, n] = st.key.split(":"),
-                    g = jobsProgress(s, r);
-                  return (
-                    <span className="tiny dim">
-                      {" "}
-                      {tr("· {{hired}} hired, {{open}} posted of {{n}}", { hired: g.hired, open: g.open, n })}
-                    </span>
-                  );
-                })()}
+              {hires && (
+                <span className="tiny dim">
+                  {" "}
+                  {tr("· {{hired}} hired, {{open}} posted of {{n}}", { hired: hires[0], open: hires[1], n: st.key.split(":")[2] })}
+                </span>
+              )}
               {st.save ? <span className="good tiny"> {tr("−{{v0}}/mo", { v0: fmt$(st.save) })}</span> : null}
               {!ok && (
                 <span
@@ -510,12 +501,13 @@ function LiveGoal({ s, o }: { s: GameState; o: Okr }) {
 
 /** One chair at the table: who sits there, what worries them, what the seat changes. */
 function Seat({ s, d, w }: { s: GameState; d: string; w?: AdvisorFinding }) {
-  const [, seat, from] = SEATS.find((x) => x[0] === d)!,
+  const seat = seatName(d),
+    from = chiefs(s).from[d],
     h = seatHolder(s, d),
     info = SEAT_INFO[d],
     ceo = ceoOf(s),
-    mine = mySeat(s) === d,
-    need = s.people.length >= from,
+    mine = chiefs(s).mine === d,
+    need = chiefs(s).missing.includes(d),
     st = seatStatus(s, d),
     n = st.facts.find((f) => f.k === "staff")?.v ?? 0,
     facts = st.facts
@@ -616,6 +608,7 @@ export function Leadership({ s }: { s: GameState }) {
   const [cuts, setCuts] = useState(false);
   const e = s.exec,
     ceo = ceoOf(s),
+    judges = chiefs(s).ceo?.[1] ?? 0,
     me = s.people.find((p) => p.founder)!,
     worries = seatWorries(s),
     critical = problems(s).filter((f) => f.severity === "critical").length,
@@ -626,15 +619,15 @@ export function Leadership({ s }: { s: GameState }) {
     choosing = !!e && !e.held && e.props.length > 0,
     options = choosing && !ceo ? agenda(s).focus : [],
     seats = SEATS.map(([d]) => d),
-    needed = new Set(gaps(s).map((g) => g.d)),
+    needed = chiefs(s).missing,
     // filled seats first, then the ones a company this size needs
     order = [...seats].sort((a, b) => rank(a) - rank(b));
   function rank(d: string) {
-    return seatHolder(s, d).who ? 0 : needed.has(d) ? 1 : 2;
+    return seatHolder(s, d).who ? 0 : needed.includes(d) ? 1 : 2;
   }
   return (
     <div className="stack" style={{ gap: 14 }}>
-      {hasExecTeam(s) ? (
+      {chiefs(s).team ? (
         <div className="card boardhero">
           <div className="stack" style={{ gap: 6 }}>
             <span className="eyebrow">{tr("Focus of {{q}}", { q: e?.q || tr("the quarter") })}</span>
@@ -647,8 +640,8 @@ export function Leadership({ s }: { s: GameState }) {
                 <span title={tr("A weaker CEO misreads the numbers more often and drops more of the work")}>
                   {tr("Set by {{name}}, CEO. Judgement: {{v0}} ({{v1}}/100)", {
                     name: ceo.name,
-                    v0: tr(judgement(ceoSkill(ceo))),
-                    v1: Math.round(ceoSkill(ceo)),
+                    v0: tr(judgement(judges)),
+                    v1: Math.round(judges),
                   })}
                 </span>
                 <span>
@@ -726,7 +719,7 @@ export function Leadership({ s }: { s: GameState }) {
         </div>
       )}
 
-      {hasExecTeam(s) && !e?.props.length && (
+      {chiefs(s).team && !e?.props.length && (
         <div className="card row between">
           <span className="small">{tr("No meeting yet this quarter.")}</span>
           <button type="button" className="btn primary" onClick={() => dispatch({ t: "execMeet" })}>

@@ -3,7 +3,7 @@ import { act, advisorReport, createProduct, executor, makePerson, newGame, postJ
 import { beforeEach, describe, expect, it } from "vitest";
 import { deserialize, serialize } from "./index";
 import { advisor } from "./advisor";
-import { hasExecTeam, isCLevel, seatOf } from "./exec";
+import { chiefs, isCLevel, seatOf } from "./exec";
 import type { GameState, Person, RoleId, Sk } from "./types";
 
 let s: GameState;
@@ -122,9 +122,9 @@ describe("[#374] three ways to get one", () => {
     const pay = boss.salary;
     expect(act(s, { t: "appointCso", id: boss.id })).toBe("");
     expect(advisor(s).strategist?.id).toBe(boss.id);
-    expect(isCLevel(boss)).toBe(true);
-    expect(seatOf(boss)).toBe("CSO");
-    expect(hasExecTeam(s)).toBe(true);
+    expect(isCLevel(s, boss)).toBe(true);
+    expect(seatOf(boss, s)).toBe("CSO");
+    expect(chiefs(s).team).toBe(true);
     expect(boss.salary).toBeGreaterThan(pay);
     expect(s.teams.every((t) => !t.members.includes(boss.id))).toBe(true);
     expect(advisor(s).strategist?.home).toBe("tech");

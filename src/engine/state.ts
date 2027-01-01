@@ -1,5 +1,5 @@
 import { tr } from "../i18n/core";
-import { syncTitles } from "./exec";
+import { ownTitles } from "./people";
 import type { GameState } from "./types";
 /** [M131] A new game starts on the first Monday after Epiphany, 1996: the web is a year old in Spain (Infovía opened Dec 1995). */
 export const START_YEAR = 1996;
@@ -27,7 +27,7 @@ export function upgrade(raw: unknown, conversions = CONVERSIONS): GameState {
   if (!from) throw new Error(tr("it's from before version 0.156, and this version can't open it"));
   for (const convert of conversions.slice(from - 1)) convert(s);
   s.format = Math.max(from, conversions.length + 1);
-  syncTitles(s);
+  ownTitles(s);
   return s;
 }
 export const serialize = (s: GameState) => JSON.stringify(s);

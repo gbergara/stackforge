@@ -64,7 +64,7 @@ import { manualProducts } from "../../engine/orgs";
 import { person } from "../../engine/core";
 import { isTeamManager, otherManagers, teamAsks, teamForRole, teamNeeds, teamPage, teamState } from "../../engine/teamPage";
 import { teamWork } from "../../engine/clientWork";
-import { applicantSkills, leadShare } from "../../engine/people";
+import { applicantSkills } from "../../engine/people";
 import { adSkills, SKILL_DEF } from "../../engine/data/skills";
 import { core, SCHED_DAYS, statusText, titleOf, SUSTAIN, nextTitle, LEAD_MIN } from "../../engine/people";
 import { DUTIES } from "../../engine/work";
@@ -290,7 +290,7 @@ function People({ s }: { s: GameState }) {
               </div>
               {open === p.id && (
                 <div className="stack" style={{ background: "var(--panel2)", borderRadius: 8, padding: 10, gap: 8 }}>
-                  {isCLevel(p) ? (
+                  {isCLevel(s, p) ? (
                     <span className="small mute">
                       {tr("{{v0}}: C-levels lead from the leadership team, not inside a team.", { v0: leaderPlace(s, p) })}
                     </span>
@@ -300,7 +300,7 @@ function People({ s }: { s: GameState }) {
                       label={tr("Team of {{name}}", { name: p.name })}
                       value={t?.id ?? ""}
                       onChange={(v) => {
-                        if (v && v !== (t?.id ?? "") && isTeamManager(p) && otherManagers(s, v, p.id).length) {
+                        if (v && v !== (t?.id ?? "") && isTeamManager(s, p) && otherManagers(s, v, p.id).length) {
                           setPending({ kind: "move", person: p.id, team: v });
                           return;
                         }
@@ -756,7 +756,7 @@ function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
 
 /** [M116] Leadership: not a team, a group that appears once you have a C-level. They run departments, not projects. */
 function LeadershipGroup({ s }: { s: GameState }) {
-  const cl = s.people.filter(isCLevel),
+  const cl = s.people.filter((p) => isCLevel(s, p)),
     me = s.people.find((p) => p.founder);
   if (!cl.length) return null;
   return (
@@ -824,7 +824,7 @@ function Teams({ s }: { s: GameState }) {
       )}
       <PromoRounds s={s} />
       {(() => {
-        const leads = s.people.filter((p) => leadShare(p) > 0 && !p.founder);
+        const leads = s.people.filter((p) => isTeamManager(s, p));
         return (
           <div className="card stack">
             <div className="cardh">
@@ -867,7 +867,7 @@ function Teams({ s }: { s: GameState }) {
                   [
                     "rebalance",
                     tr("Move people between teams (a Manager or Director)"),
-                    !s.people.some((p) => !p.founder && leadShare(p) > 0 && p.level >= 4),
+                    !s.people.some((p) => isTeamManager(s, p) && p.level >= 4),
                   ],
                 ] as const
               ).map(([k, l, off]) => (
@@ -1322,7 +1322,7 @@ function PromoRounds({ s }: { s: GameState }) {
       <div className="cardh">
         <h3>{tr("Promotion rounds")}</h3>
         <span className="mute small">
-          {cur.length ? tr("next: {{v0}}", { v0: nextRound(s) }) : tr("people ask when ready")}
+          {cur.length ? tr("next: {{v0}}", { v0: nextRound(s) ?? tr("now") }) : tr("people ask when ready")}
           {waiting ? tr(" · {{waiting}} ready, waiting for the round", { waiting }) : ""}
         </span>
       </div>

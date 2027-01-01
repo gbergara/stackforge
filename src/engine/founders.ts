@@ -61,29 +61,9 @@ export interface Suit {
 }
 export const adviserLabels = () => [tr("CMO"), tr("VP of Sales"), tr("CEO"), tr("confident"), tr("fairly sure"), tr("a hunch")];
 
-/** Their costs the loser pays: at most a third of the claim (LEC art. 394). */
-export const costsCap = (x: Suit) => Math.min(x.fees, Math.round(x.claim / 3));
-
-/** Every euro a case has cost, split into the lines Finance books separately.
- *  Delivering to the log is collecting the charge; the player still should see the whole bill. */
-export function suitBreakdown(x: Suit) {
-  const defended = x.ends != null;
-  const fees = defended ? x.fees : 0;
-  const settlement = x.outcome === "settled" ? x.demand : 0;
-  const lost = x.outcome === "lost" || x.outcome === "default";
-  const damages = lost ? x.claim : 0;
-  const costs = lost ? costsCap(x) : 0;
-  const awarded = x.outcome === "won" ? costsCap(x) : 0;
-  return {
-    fees,
-    settlement,
-    damages,
-    costs,
-    awarded,
-    spent: fees + settlement + damages + costs,
-    total: fees + settlement + damages + costs - awarded,
-  };
-}
+/** Every euro a case has cost, as Finance books it, and what the other side paid of your costs (dzygar/game/src/suits.rs). */
+export const suitBreakdown = (s: GameState, x: Suit) =>
+  ask<Record<"fees" | "settlement" | "damages" | "costs" | "awarded" | "total", number>>(s, { q: "lawsuit", id: x.id });
 
 /** Find the rival lawsuit behind a ledger charge, so Finance can reopen its report. */
 export function suitForTx(s: GameState, t: Tx): Suit | undefined {

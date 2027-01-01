@@ -21,7 +21,8 @@ import { chances } from "./engine/career";
 import { candidate } from "./engine/jobMarket";
 import { staffRow } from "./engine/people";
 import { rng, touchPeople } from "./engine/core";
-import { agenda, type GoalNow, type Okr, type Step, type Strategy, syncTitles } from "./engine/exec";
+import { ownTitles } from "./engine/people";
+import { agenda, type GoalNow, type Okr, type Step, type Strategy } from "./engine/exec";
 import { serialize, START_YEAR } from "./engine/state";
 import { feedMsg, renderMessage } from "./i18n/messages";
 
@@ -68,10 +69,24 @@ function load(s: GameState) {
   game.query(3); // all of it: the test has it already
   known = now;
 }
-answerWith((s, question) => {
+const asked = (s: GameState, question: string): unknown => {
   load(s);
   return JSON.parse(text.decode(game.query(5, bytes.encode(question))));
-});
+};
+answerWith(asked);
+/** Does something that leaves the game as it is, with every answer kept: the screens ask once until it changes. */
+export function asScreens<T>(work: () => T): T {
+  const kept = new Map<string, unknown>();
+  answerWith((s, question) => {
+    if (!kept.has(question)) kept.set(question, asked(s, question));
+    return kept.get(question);
+  });
+  try {
+    return work();
+  } finally {
+    answerWith(asked);
+  }
+}
 
 function send(s: GameState, what: Uint8Array) {
   load(s);
@@ -95,7 +110,7 @@ function send(s: GameState, what: Uint8Array) {
     }
     for (const [i, x] of now) update(all[i], x);
   }
-  syncTitles(s);
+  ownTitles(s);
   touchPeople(s); // nothing worked out from the people before is reused
   rng(s).draws = s.draws; // the same stream goes on, for the rules a test calls itself
   known = serialize(s);
@@ -244,7 +259,7 @@ export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city: string = H
   game.start(new Uint8Array([0, ...bytes.encode(JSON.stringify({ seed, city, name, year, id: `g${seed.toString(36)}` }))]));
   const s = JSON.parse(text.decode(game.query(0))) as GameState;
   game.query(3);
-  syncTitles(s);
+  ownTitles(s);
   known = serialize(s);
   return s;
 }

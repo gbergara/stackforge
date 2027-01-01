@@ -36,7 +36,7 @@ describe("[#35] CPO and COO", () => {
     expect(SEATS.map((x) => x[0])).toEqual(expect.arrayContaining(["product", "coo"]));
     expect(Object.keys(SEAT_INFO).sort()).toEqual(SEATS.map((x) => x[0]).sort());
     const cpo = hire(s, "pm", { track: "mgr", level: 7, lead: 100, sk: [50, 50, 100, 100] });
-    expect(seatOf(cpo)).toBe("Chief Product Officer");
+    expect(seatOf(cpo, s)).toBe("Chief Product Officer");
     expect(seatHolder(s, "product").who?.id).toBe(cpo.id);
     hire(s, "pm");
     const t = proposals(s).find((o) => o.kind === "tested");
@@ -74,7 +74,7 @@ describe("[#35] CPO and COO", () => {
     const st = { id: "x", l: "", why: "", key: "price:p", act: { t: "price" } as never };
     expect(executor(s, st)).toBeNull();
     const coo = hire(s, "coo", { sk: [30, 30, 80, 80] });
-    expect(seatOf(coo)).toBe("COO");
+    expect(seatOf(coo, s)).toBe("COO");
     expect(executor(s, st)?.id).toBe(coo.id);
     const html = renderToStaticMarkup(createElement(Leadership, { s }));
     expect(html).toContain("Chief Product Officer");

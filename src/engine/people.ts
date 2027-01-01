@@ -8,7 +8,7 @@ import { tr } from "../i18n/core";
 import { holidayLabel } from "./holidays";
 // People: schedule and fatigue, learning by doing, morale and the career ladder.
 import type { GameState, Person, Sk } from "./types";
-import { dateOf, dow, firstName } from "./core";
+import { dateLoc, dow, firstName } from "./core";
 import { CNAME, LV, MG, ROLES, TOP_IC, TOP_MGR, roleOf, topRole } from "./data/people";
 import { cityById } from "./data/offices";
 import { homeCity } from "./homes";
@@ -32,15 +32,12 @@ export const SUSTAIN = 45;
 export const workday = (s: GameState) => (SCHED_DAYS[s.sched.days].d as readonly number[]).includes(dow(s));
 export const core = (p: { sk: Sk }) => Math.max(...p.sk);
 /** Management titles: Team Lead (3), Manager (4), Senior Manager (5), Director (6), Executive (7) by department. */
-/** set each day by work.ts: a hired CEO exists (the founder then chairs) */
-export let hasCeo = false;
-export const setHasCeo = (v: boolean) => {
-  hasCeo = v;
-};
-/** [M117] the founder's C-level title ("Founder & CTO"…), set daily from s.meSeat (avoids an import cycle with exec.ts) */
-export let founderSeat: string | null = null;
-export const setFounderSeat = (v: string | null) => {
-  founderSeat = v;
+/** the game each founder belongs to: their title depends on who else runs the company */
+const games = new WeakMap<Person, GameState>();
+/** A game's founder gets their title from it. For every game that is loaded or moves on. */
+export const ownTitles = (s: GameState) => {
+  const me = s.people.find((p) => p.founder);
+  if (me) games.set(me, s);
 };
 export function mgrTitle(role: string, level: number): string {
   if (topRole(role)) return role.toUpperCase();
@@ -181,28 +178,22 @@ export const jobTitles = () => [
 /** The title a job post advertises. */
 export const postTitle = (role: string, lvl: number, mgr?: boolean) =>
   mgr && lvl >= 3 ? mgrTitle(role, lvl) : `${LV[Math.min(TOP_IC, Math.max(0, lvl))]} ${roleOf(role as never).l}`;
-export const titleOf = (p: Person) =>
-  topRole(p.role)
-    ? p.role.toUpperCase()
-    : p.founder && founderSeat
-      ? founderSeat
-      : p.founder && hasCeo
-        ? `Founder & Chair${p.role !== "founder" ? ` · ${roleOf(p.role).l}` : ""}`
-        : p.track === "mgr" && p.level >= 4 && !p.founder
-          ? mgrTitle(p.role, p.level)
-          : p.founder
-            ? p.role === "founder"
-              ? "Founder"
-              : roleOf(p.role).l
-            : p.internUntil != null
-              ? `Intern · ${roleOf(p.role).l}`
-              : p.track === "mgr" && p.level >= 3
-                ? `${MG[Math.min(TOP_MGR, p.level)]} · ${roleOf(p.role).l}`
-                : `${LV[Math.min(TOP_IC, Math.max(0, p.level))]} ${roleOf(p.role).l}`;
+export function titleOf(p: Person): string {
+  const s = p.founder ? games.get(p) : undefined;
+  if (s) return ask<{ founder: string }>(s, { q: "chiefs" }).founder;
+  const role = roleOf(p.role).l;
+  if (topRole(p.role)) return p.role.toUpperCase();
+  if (p.founder) return p.role === "founder" ? "Founder" : role;
+  if (p.track === "mgr" && p.level >= 4) return mgrTitle(p.role, p.level);
+  if (p.internUntil != null) return `Intern · ${role}`;
+  if (p.track === "mgr" && p.level >= 3) return `${MG[Math.min(TOP_MGR, p.level)]} · ${role}`;
+  return `${LV[Math.min(TOP_IC, Math.max(0, p.level))]} ${role}`;
+}
 /** [M120] The title someone joined with: stored at hire; for people hired before that, worked back from the
  * promotions in their log (one level each; a move to management came later, so they joined as an individual contributor). */
 export const joinedTitle = (p: Person): string => {
   if (p.joinedAs) return p.joinedAs;
+  if (p.founder) return titleOf(p);
   const promos = (p.log ?? []).filter((e) => e.k === "promo").length,
     mgr = (p.log ?? []).some((e) => e.k === "mgr");
   return titleOf({ ...p, level: Math.max(1, p.level - promos), track: mgr ? "ic" : p.track });
@@ -214,25 +205,14 @@ export const nextTitle = (p: Person, track = p.track) =>
     ? mgrTitle(p.role, Math.min(TOP_MGR, p.level + 1))
     : (LV[Math.min(TOP_IC, p.level + 1)] ?? LV[TOP_IC]);
 
-/** Share of a lead's day spent leading: Team Lead 30% (still 70% hands-on), Manager 70%, Senior Manager 80%, Director 90%, Executive 95%. */
-// the founder can lead their own team too (Team Lead time), but never decides "for you" (see leadership.ts)
-export const leadShare = (p: Person) =>
-  p.founder ? (p.leads ? 0.3 : 0) : p.track === "mgr" && p.level >= 3 ? ([0, 0, 0, 0.3, 0.7, 0.8, 0.9, 0.95][p.level] ?? 0) : 0;
-/** Morale relaxes toward its target ([M9] EWMA); promotion readiness raises a decision. */
 /** [M95] Promotion rounds (calibration cycles, as most firms run them once or twice a year): people ask only in the round's
- * month, once per round; between rounds nobody asks and waiting doesn't hurt. [] = any time (asks the day they're ready). */
-export const promoRounds = (s: GameState) => s.promoRounds ?? [2, 8];
-/** The next month promotions open, as a label ("now", "Sep 2002"…). */
-export function nextRound(s: GameState): string {
-  const r = promoRounds(s),
-    d = dateOf(s);
-  if (!r.length || r.includes(d.getMonth())) return "now";
-  for (let k = 1; k <= 12; k++) {
-    const m = (d.getMonth() + k) % 12;
-    if (r.includes(m))
-      return `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m]} ${d.getFullYear() + (d.getMonth() + k >= 12 ? 1 : 0)}`;
-  }
-  return "now";
+ * month, once per round; between rounds nobody asks and waiting doesn't hurt. No months = any time (asks the day they're ready). */
+const rounds = (s: GameState) => ask<{ months: number[]; next: [year: number, month: number] | null }>(s, { q: "rounds" });
+export const promoRounds = (s: GameState) => rounds(s).months;
+/** The next month promotions open, as a label ("Sep 2002"), or nothing when people can ask now. */
+export function nextRound(s: GameState): string | null {
+  const next = rounds(s).next;
+  return next && new Date(...next).toLocaleDateString(dateLoc(), { month: "short", year: "numeric" });
 }
 
 export { firstName };
@@ -284,6 +264,10 @@ export interface StaffRow {
   holiday: string | null;
   /** chance of leaving within a year */
   risk: number;
+  /** part of the day they spend leading a team */
+  leads: number;
+  /** their contract has the clauses new staff sign */
+  clauses: boolean;
   /** what the market pays for their level where they work */
   market: number;
   /** share of the market they earn more than, from 0 to 1 */
@@ -301,6 +285,8 @@ export interface StaffRow {
   pct: number | null;
 }
 export interface PersonCard extends StaffRow {
+  /** what their non-compete would cost you if they left */
+  noncompete: number;
   perf: { pct: number; peers: number } | null;
   /** how fast they learn, 1 being usual */
   learns: number;

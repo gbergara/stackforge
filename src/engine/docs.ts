@@ -1,3 +1,4 @@
+import { reliability } from "./reliability";
 import { activityLabel } from "./activity";
 import { tr } from "../i18n/core";
 import { ranking, fmtRev, fmtRank, stageOf } from "./ranking";
@@ -943,7 +944,7 @@ export const DOCS: Doc[] = [
     live: (s) =>
       s.products
         .filter((p) => p.stage !== "dev")
-        .map((p) => `${p.name}: SRE ${Math.round(Math.min(1, (p.sreAvg ?? 0) / (0.2 + 0.15 * Math.log10(1 + p.users / 2000))) * 100)}%`)
+        .map((p) => `${p.name}: SRE ${Math.round(reliability(s, p).sre * 100)}%`)
         .join(" · ") || "no live products",
   },
   {

@@ -46,7 +46,7 @@ describe("[#101] doing the operations yourself", () => {
     expect(p.stack.host).toBe("shared");
   });
   it("full-stack developers can do ops work, more slowly; backend developers do it as their own", () => {
-    const ops = (role: string) => roleMatrix(newGame(3), 2012).find((r) => r.id === role)!.tasks.Ops;
+    const ops = (role: string) => roleMatrix(newGame(3, undefined, undefined, 2012)).find((r) => r.id === role)!.tasks.Ops;
     expect(ops("fullstack").how).toBe("side");
     expect(ops("fullstack").pace).toBeLessThan(1);
     expect(ops("backend").pace).toBe(0.7); // [#132] side work now

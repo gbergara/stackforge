@@ -2,8 +2,6 @@
  *  sources, are in dzygar/game/src/funding.rs and on the Engine screen. */
 import type { FeedMessage } from "../i18n/messages";
 import { ask } from "./ask";
-import { year } from "./core";
-import { clamp } from "./models";
 import type { GameState } from "./types";
 
 /** What investors paid for a euro of yearly recurring revenue (Damodaran's revenue multiples; SaaS EV/Revenue indices). */
@@ -37,8 +35,6 @@ export const MULT: Record<number, number> = {
   2024: 6,
   2025: 6,
 };
-export const multiple = (s: GameState) => MULT[clamp(year(s), 1998, 2025)];
-
 export interface Funding {
   /** how easy money is this year, 1 being 2018 */
   climate: number;

@@ -1,4 +1,6 @@
 //! Lawsuits from rivals: deadlines and verdicts.
+use serde::Serialize;
+
 use crate::actions::Reply;
 use crate::feed::{feed, msg};
 use crate::hr::legal;
@@ -11,6 +13,36 @@ use crate::state::{GameState, Suit};
 const COURT: &str = "Professional services|Court costs";
 const SETTLEMENTS: &str = "Professional services|IP settlements";
 
+/// What the winner gets back: their costs, up to a third of the claim (Spain's LEC, art. 394).
+fn awarded(x: &Suit) -> f64 {
+    x.fees.min(round(*x.claim / 3.0))
+}
+/// Every euro a case has cost, as the books have it, and what the other side paid of your costs.
+#[derive(Serialize)]
+pub struct Bill {
+    fees: f64,
+    settlement: f64,
+    damages: f64,
+    costs: f64,
+    awarded: f64,
+    total: f64,
+}
+pub fn bill(s: &GameState, id: &str) -> Option<Bill> {
+    let x = s.suits.iter().flatten().find(|x| x.id == id)?;
+    let when = |on: bool, v: f64| if on { v } else { 0.0 };
+    let ended = x.outcome.as_deref();
+    let lost = matches!(ended, Some("lost" | "default"));
+    let mut b = Bill {
+        fees: when(x.ends.is_some(), *x.fees),
+        settlement: when(ended == Some("settled"), *x.demand),
+        damages: when(lost, *x.claim),
+        costs: when(lost, awarded(x)),
+        awarded: when(ended == Some("won"), awarded(x)),
+        total: 0.0,
+    };
+    b.total = b.fees + b.settlement + b.damages + b.costs - b.awarded;
+    Some(b)
+}
 pub fn suits(s: &mut GameState) {
     for i in 0..s.suits.as_ref().map_or(0, Vec::len) {
         let day = s.day;
@@ -28,8 +60,7 @@ pub fn suits(s: &mut GameState) {
         }
         x.done = Some(day);
         let claim = *x.claim;
-        // what the winner gets back is capped at a third of the claim
-        let costs = x.fees.min(round(claim / 3.0));
+        let costs = awarded(x);
         let name = x.rival.clone();
         let outcome = if unanswered {
             "default"

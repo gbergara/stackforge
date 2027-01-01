@@ -19,6 +19,9 @@ use crate::state::{
 use crate::tables::tables;
 
 /// [M12] Output lost for each point of technical debt.
+/// The smallest fit that takes a task: for one's own work, and for anything else.
+pub const OWN_FIT: f64 = 4.0;
+pub const SIDE_FIT: f64 = 1.0;
 const DEBT_DRAG: f64 = 0.008;
 /// Above this many people on one job, places are filled task by task.
 const CROWD: usize = 32;
@@ -855,7 +858,11 @@ impl Day {
             let t = &mut tasks[k];
             let fits = fit(s, &mut self.crew, i, t);
             let own = can_do(self.crew.role(i), &t.kind);
-            let least = if own && t.db != Some(true) { 4.0 } else { 1.0 };
+            let least = if own && t.db != Some(true) {
+                OWN_FIT
+            } else {
+                SIDE_FIT
+            };
             if !may_take(s, &self.crew, w, t) || fits < least {
                 continue;
             }

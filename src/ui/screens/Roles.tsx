@@ -1,10 +1,10 @@
-import { MATRIX_OWN, MATRIX_SPEC, MATRIX_TASKS, MIN_FIT, roleMatrix, type Cell, type MatrixRow } from "../../engine/roleMatrix";
+import { MATRIX_OWN, MATRIX_SPEC, MATRIX_TASKS, roleMatrix, rolePage, type Cell, type MatrixRow } from "../../engine/roleMatrix";
 import { tr, perLang, tx } from "../../i18n";
 import { useState } from "react";
 import { fmt$, year, type GameState, type RoleId } from "../../engine";
 import { LV, ROLES, SKILLS, TOP_MGR, marketPay } from "../../engine/data/people";
-import { leadShare, LEAD_MIN, mgrTitle, titleOf } from "../../engine/people";
-import { channels } from "../../engine/models";
+import { LEAD_MIN, mgrTitle, titleOf } from "../../engine/people";
+import { isTeamManager } from "../../engine/teamPage";
 import { backOffice } from "../../engine/hr";
 import { financeTier } from "../../engine/forecast";
 import { rolePay } from "../../engine/jobMarket";
@@ -174,14 +174,13 @@ const INFO: Record<string, { does: string[]; drives: string; when: string; duty?
 /** Leadership: what leads, managers and directors do here (the same numbers the engine uses). */
 function Leadership({ s }: { s: GameState }) {
   const y = year(s),
-    leads = s.people.filter((p) => leadShare(p) > 0 && !p.founder);
-  const over = (n: number, lead: number) => Math.max(0.45, 1 - ((0.1 - 0.06 * (lead / 100)) * channels(n)) / n);
+    leads = s.people.filter((p) => isTeamManager(s, p)),
+    { leading, lost } = rolePage(s);
   const LADDER = [
-    { lv: 3, t: "Team Lead", time: 30, min: LEAD_MIN[3], does: tr("Leads one team and still does 70% of their own job.") },
+    { lv: 3, t: "Team Lead", min: LEAD_MIN[3], does: tr("Leads one team and still does 70% of their own job.") },
     {
       lv: 4,
       t: "Manager (Engineering Manager, Sales Manager, Finance Manager…)",
-      time: 70,
       min: LEAD_MIN[4],
       does: tr(
         "Mostly leads; also decides for the team leads below them. A Finance Manager unlocks the CFO-level forecast and the hiring plan in the budget.",
@@ -190,14 +189,12 @@ function Leadership({ s }: { s: GameState }) {
     {
       lv: 5,
       t: "Senior Manager (Senior Engineering Manager, Senior Sales Manager, Senior Finance Manager…)",
-      time: 80,
       min: LEAD_MIN[5],
       does: tr("Leads managers and senior specialists; owns a product area's delivery and staffing."),
     },
     {
       lv: 6,
       t: "Director (Engineering Director, Sales Director, Finance Director…)",
-      time: 90,
       min: LEAD_MIN[6],
       does: tr(
         "Runs a department: owns its plan, staffing and team shape. Proposes splitting teams of 8 or more and giving sales, marketing or support their own team.",
@@ -206,7 +203,6 @@ function Leadership({ s }: { s: GameState }) {
     {
       lv: TOP_MGR,
       t: "Executive (CTO, CFO, CMO, VP of Sales, Head of People…)",
-      time: 95,
       min: LEAD_MIN[TOP_MGR],
       does: tr(
         "C-level or top department head. Almost only leads; each top title exists once per company and sits in Leadership, not in a team.",
@@ -243,7 +239,7 @@ function Leadership({ s }: { s: GameState }) {
               <b>{tr("Less overhead.")}</b>{" "}
               {tr(
                 "Without a lead, a team of 8 loses {{v0}}% of its output to coordination; with a lead at leadership 70, {{v1}}% (Brooks: channels grow with n²).",
-                { v0: Math.round((1 - over(8, 0)) * 100), v1: Math.round((1 - over(8, 70)) * 100) },
+                { v0: Math.round(lost[0] * 100), v1: Math.round(lost[1] * 100) },
               )}
             </li>
             <li>
@@ -279,7 +275,7 @@ function Leadership({ s }: { s: GameState }) {
                 {tr("· level {{lv}} · leadership ≥ {{min}} · {{time}}% of their time leading · ~{{v3}}/mo in Spain", {
                   lv: l.lv,
                   min: l.min,
-                  time: l.time,
+                  time: Math.round(leading[l.lv] * 100),
                   v3: fmt$(marketPay(l.lv, y, true)),
                 })}
               </span>
@@ -484,12 +480,12 @@ const howLabels = () => ({
 });
 const bin = (pace: number) => (pace <= 0 ? 0 : pace < 0.4 ? 1 : pace < 0.7 ? 2 : pace < 0.9 ? 3 : 4);
 function RoleMatrix({ s }: { s: GameState }) {
-  const y = year(s);
-  const all = roleMatrix(s, y);
+  const all = roleMatrix(s),
+    [own, side] = rolePage(s).fits;
   const cols: { k: string; g: string; cell: (r: MatrixRow) => Cell }[] = [
     ...MATRIX_TASKS.map((k) => ({ k: k as string, g: tr("Delivery tasks"), cell: (r: MatrixRow) => r.tasks[k] })),
     ...MATRIX_SPEC.map((k) => ({ k: k as string, g: tr("Skill-paced work"), cell: (r: MatrixRow) => r.more[k] })),
-    ...MATRIX_OWN.map(([k]) => ({ k, g: tr("Their own job"), cell: (r: MatrixRow) => r.more[k] })),
+    ...MATRIX_OWN.map((k) => ({ k: k as string, g: tr("Their own job"), cell: (r: MatrixRow) => r.more[k] })),
   ];
   const groups = [
     [tr("Engineering"), ["eng", "ops", "qa", "security"]],
@@ -537,8 +533,8 @@ function RoleMatrix({ s }: { s: GameState }) {
       if (x.how === "idle") lines.push(tr("They do this when they have nothing to build: how small teams cover everything."));
       lines.push(
         x.how === "own"
-          ? tr("Takes it when their fit is at least {{v0}}.", { v0: MIN_FIT.own })
-          : tr("Takes it as side work when their fit is at least {{v0}}.", { v0: MIN_FIT.side }),
+          ? tr("Takes it when their fit is at least {{v0}}.", { v0: own })
+          : tr("Takes it as side work when their fit is at least {{v0}}.", { v0: side }),
       );
       lines.push(tr("Doing it, they learn its skills and its technology."));
     } else if (c.g === tr("Skill-paced work")) {

@@ -19,7 +19,6 @@ import { banking } from "./banks";
 import { describe, expect, it } from "vitest";
 import { serialize, deserialize, type GameState } from "./index";
 const newGame = (seed?: number, city?: string, name?: string, y?: number) => veteran(freshGame(seed, city, name, y));
-import { hungarian, annuity, bisect } from "./models";
 
 import { roleOf } from "./data/people";
 import type { RoleId } from "./types";
@@ -49,25 +48,6 @@ function hire(s: GameState, role: RoleId, team = "t0", sk: [number, number, numb
   s.teams.find((t) => t.id === team)!.members.push(p.id);
   return p;
 }
-
-describe("models", () => {
-  it("hungarian finds the minimum-cost assignment", () => {
-    expect(
-      hungarian([
-        [4, 1, 3],
-        [2, 0, 5],
-        [3, 2, 2],
-      ]),
-    ).toEqual([1, 0, 2]);
-  });
-  it("annuity repays the principal", () => {
-    const pmt = annuity(10000, 0.005, 24);
-    let bal = 10000;
-    for (let i = 0; i < 24; i++) bal = bal * 1.005 - pmt;
-    expect(Math.abs(bal)).toBeLessThan(0.01);
-  });
-  it("bisection finds a root", () => expect(bisect((x) => x * x - 2, 0, 2)).toBeCloseTo(Math.SQRT2, 6));
-});
 
 describe("determinism and saves", () => {
   it("same seed gives the same game, and a save continues the same stream", () => {

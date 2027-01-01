@@ -2,6 +2,7 @@
 use serde::Serialize;
 use serde_json::json;
 
+use crate::actions::clauses_match;
 use crate::applicants::{recruiter_for, recruiting};
 use crate::budget::estimate_error;
 use crate::careers::{
@@ -9,15 +10,17 @@ use crate::careers::{
     probation_days, promotion_case, quit_chance, seat_taken, standings, top_level, turned_down,
     wanted_pay,
 };
-use crate::crew::{Roster, is_c_level, is_founder, role_of, tech_level};
+use crate::crew::{Roster, is_c_level, is_founder, lead_share, role_of, tech_level};
 use crate::data::schedule_days;
 use crate::fatigue::{Day, TAU, work_country};
 use crate::feed::{Value, join, msg};
+use crate::hiring::clauses;
 use crate::holidays::holidays_in;
 use crate::hr::{capacity, coverage, keeps};
 use crate::js::{euros, exp, pow, round};
 use crate::json::Json;
 use crate::learn::learning_speed;
+use crate::leavers::noncompete_owed;
 use crate::managers::back_office_lead;
 use crate::morale;
 use crate::payreview::percentile;
@@ -128,6 +131,10 @@ pub struct Row {
     holiday: Option<&'static str>,
     /// chance of leaving within a year
     risk: f64,
+    /// part of the day they spend leading a team
+    leads: f64,
+    /// their contract has the clauses new staff sign
+    clauses: bool,
     /// what the market pays for their level where they work
     market: f64,
     /// share of the market they earn more than
@@ -151,6 +158,8 @@ fn row(s: &GameState, today: &mut Option<Day>, kept: f64, p: &Person, pct: Optio
         holiday: off.then(|| today_off(s, p)).flatten(),
         status,
         risk: a_year(quit_chance(s, p, kept)),
+        leads: if is_founder(p) { 0.0 } else { lead_share(p) },
+        clauses: clauses_match(p, &clauses(s)),
         market,
         pos: percentile(p, market),
         vac_allow: allowance(s, p),
@@ -206,6 +215,8 @@ struct Morale {
 pub struct Card {
     #[serde(flatten)]
     row: Row,
+    /// what their non-compete would cost you if they left
+    noncompete: f64,
     perf: Option<Perf>,
     /// how fast they learn, 1 being usual
     learns: f64,
@@ -258,6 +269,7 @@ pub fn card(s: &GameState, id: &str) -> Option<Card> {
         msg("{{name}} is already {{t}}.", &v)
     });
     Some(Card {
+        noncompete: noncompete_owed(s, p),
         perf: perf.map(|x| Perf {
             pct: x.pct,
             peers: x.peers,

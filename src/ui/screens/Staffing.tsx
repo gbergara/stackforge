@@ -68,7 +68,7 @@ function Move({ s, product }: Pick<Props, "s"> & { product: Props["s"]["products
   const choices = options.filter((o) => o.team !== o.from);
   const key = (o: (typeof choices)[number]) => JSON.stringify([o.p.id, o.team.id]);
   const selected = choices.find((o) => key(o) === id),
-    clash = !!selected && s.speed === 0 && isTeamManager(selected.p) && otherManagers(s, selected.team.id, selected.p.id).length > 0;
+    clash = !!selected && s.speed === 0 && isTeamManager(s, selected.p) && otherManagers(s, selected.team.id, selected.p.id).length > 0;
   const work = (list: (typeof options)[number]["before"]) =>
     list.map((a) => tr("{{work}} ({{pct}}%)", { work: targetName(s, a.target), pct: Math.round(a.share * 100) })).join(", ") || tr("None");
   return (

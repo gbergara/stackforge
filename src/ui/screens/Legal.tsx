@@ -4,9 +4,9 @@ import { fmt$, shortDate, year, type GameState } from "../../engine";
 import { backOffice } from "../../engine/hr";
 import { employment } from "../../engine/employment";
 import { suitForTx } from "../../engine/founders";
-import { clausesMatch, clauseText, template } from "../../engine/clauses";
+import { clauseText } from "../../engine/clauses";
 import { roleOf } from "../../engine/data/people";
-import { titleOf } from "../../engine/people";
+import { staffRow, titleOf } from "../../engine/people";
 import { tr, tx } from "../../i18n";
 import { Bar, CardModal, Pill, openDeep } from "../kit";
 import { SuitActions, SuitReport } from "../SuitReport";
@@ -49,13 +49,12 @@ export function Legal({ s }: { s: GameState }) {
       .slice(-20)
       .reverse(),
     selected = cases.find((x) => x.id === caseId),
-    tpl = template(s),
     staff = s.people
       .filter((p) => !p.founder)
       .slice()
-      .sort((a, b) => Number(clausesMatch(a, tpl)) - Number(clausesMatch(b, tpl)) || a.name.localeCompare(b.name)),
-    needs = staff.filter((p) => !p.notice && !clausesMatch(p, tpl)).length,
-    current = staff.filter((p) => clausesMatch(p, tpl)).length;
+      .sort((a, b) => Number(staffRow(s, a.id).clauses) - Number(staffRow(s, b.id).clauses) || a.name.localeCompare(b.name)),
+    needs = staff.filter((p) => !p.notice && !staffRow(s, p.id).clauses).length,
+    current = staff.filter((p) => staffRow(s, p.id).clauses).length;
   return (
     <div className="stack" style={{ gap: 14 }}>
       <section className="card stack" style={{ gap: 10 }}>
@@ -225,7 +224,7 @@ export function Legal({ s }: { s: GameState }) {
           </thead>
           <tbody>
             {staff.map((p) => {
-              const match = clausesMatch(p, tpl);
+              const match = staffRow(s, p.id).clauses;
               return (
                 <tr key={p.id}>
                   <td>

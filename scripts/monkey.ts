@@ -3,7 +3,7 @@ import { CATS } from "../src/engine/data/categories";
 import { moveOptions, openings } from "../src/engine/products";
 import type { StackGroup } from "../src/engine/data/tech";
 import { year } from "../src/engine/core";
-import { multiple } from "../src/engine/funding";
+import { funding } from "../src/engine/funding";
 import { mrr } from "../src/engine/ledger";
 import { checks } from "./invariants";
 import { stocks } from "../src/engine/market";
@@ -12,7 +12,7 @@ import { burn, funds } from "../src/engine/ledger";
 import { TECHS } from "../src/engine/research";
 import { banking } from "../src/engine/banks";
 import { marketReading } from "../src/engine/productAdvice";
-import { ceoOf, ceoSkill, hasExecTeam, mySeat } from "../src/engine/exec";
+import { ceoOf, chiefs } from "../src/engine/exec";
 import { advisor } from "../src/engine/advisor";
 import { TOP_MGR, topRole } from "../src/engine/data/people";
 // Monkey test: random valid actions every day + invariant checks. Bug hunting only.
@@ -265,12 +265,12 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
   for (const p of s.products.filter((x) => !x.autoPick)) A(s, { t: "autoPick", id: p.id, v: true } as never);
   if (!s.research?.auto) A(s, { t: "rdSettings", auto: true, time: 0.1 } as never);
   if (s.people.length >= 15 && d % 30 === 0) A(s, { t: "autoOrgs" } as never); // departments and directors, as teams grow (#348)
-  if (s.products.length && s.people.length >= 15 && mySeat(s) === "exec" && !ceoOf(s)) A(s, { t: "mySeat", d: "product" } as never); // [#348] hold the CPO seat until a PM reaches Executive
+  if (s.products.length && s.people.length >= 15 && chiefs(s).mine === "exec" && !ceoOf(s)) A(s, { t: "mySeat", d: "product" } as never); // [#348] hold the CPO seat until a PM reaches Executive
   // [#374] strategic advice the three ways: a review while small, a promotion, a hire
   if (d % 45 === 0 && s.company && !s.people.some((p) => p.role === "cso" && !p.founder)) {
     const lead = s.people
       .filter((p) => !p.founder && p.track === "mgr" && p.level >= 4 && !p.notice && !["ceo", "cso"].includes(p.role))
-      .sort((a, b) => ceoSkill(b) - ceoSkill(a))[0];
+      .sort((a, b) => b.lead - a.lead)[0];
     if (lead && s.people.length >= 12) A(s, { t: "appointCso", id: lead.id } as never);
     else if (
       s.people.length >= 12 &&
@@ -294,7 +294,7 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
       if (k && !review) A(s, { t: "buyReview", kind: k[0] } as never);
     }
   }
-  if (hasExecTeam(s) && !s.exec?.props.some((o) => o.kind === "advisor" && o.end == null)) A(s, { t: "advisorAdopt" } as never); // [#348] exercise the strategic advisor plan
+  if (chiefs(s).team && !s.exec?.props.some((o) => o.kind === "advisor" && o.end == null)) A(s, { t: "advisorAdopt" } as never); // [#348] exercise the strategic advisor plan
   {
     const goal = s.exec?.props.find((o) => o.kind === "advisor" && o.end == null),
       step = goal?.steps?.find((st) => !st.done && st.act);
@@ -459,7 +459,7 @@ const equity = (s: GameState) =>
         mrr(s) * 12,
         s.monthly.slice(-12).reduce((a, m) => a + m.rev, 0),
       ) *
-        multiple(s)
+        funding(s).multiple
     : -1e9;
 // utility scores (Mark 2009, Behavioral Mathematics for Game AI, ch. 9–12: response curves): how much each kind of
 // decision is worth looking at now, 0–1, from a logistic curve over one measure of the state. Only candidates scoring

@@ -20,6 +20,9 @@ export type Question =
         | "companies"
         | "spinOuts"
         | "seats"
+        | "chiefs"
+        | "roleMap"
+        | "rounds"
         | "firstSteps"
         | "quarters"
         | "deals"
@@ -50,12 +53,13 @@ export type Question =
         | "equipment"
         | "registering"
         | "leavers"
+        | "returns"
         | "pay"
         | "hiring"
         | "myJob"
         | "chances";
     }
-  | { q: "person" | "asking" | "moves"; id: string }
+  | { q: "person" | "asking" | "moves" | "lawsuit"; id: string }
   | { q: "jobQuote"; id: string; team: string; share: number }
   | { q: "moreTime"; id: string; days: number }
   | { q: "movers"; id: string }
@@ -94,7 +98,8 @@ export type Question =
   | { q: "loanQuote"; id: string; amount: number; months: number }
   | { q: "rankAt"; revenue: number }
   | { q: "rivalOffices"; id: string }
-  | { q: "agencies" | "accession" | "country" | "countryHistory"; cc: string }
+  | { q: "accession" | "country" | "countryHistory"; cc: string }
+  | { q: "agencies"; cc: string; city?: string }
   | { q: "homeMarket"; years: number; down: number }
   | { q: "transferCost"; from: string; to: string; amount: number }
   | { q: "taxes"; gross: number; cc?: string; year?: number }

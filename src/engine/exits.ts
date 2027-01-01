@@ -97,3 +97,8 @@ export function replacementOf(e: ExitRec) {
     replaces: `${e.id}@${e.d}`,
   };
 }
+
+/** [M107] The chance a former employee says yes if you ask them back (dzygar/game/src/visits.rs), or nothing when they
+ * can't come back. */
+export const returnOdds = (s: GameState, e: ExitRec): number | undefined =>
+  ask<Record<string, number>>(s, { q: "returns" })[`${e.id}@${e.d}`];

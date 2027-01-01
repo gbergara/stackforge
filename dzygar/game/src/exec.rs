@@ -1,5 +1,5 @@
 //! The executive team: the quarterly meeting, what each leader gets done every week, and the review.
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use indexmap::IndexMap;
 use serde::Serialize;
@@ -1259,6 +1259,8 @@ pub struct StepNow {
     /// how likely one try gets it done: its owner tries, then whoever stands behind them (1 − p₁·p₂, two independent
     /// units in parallel: Barlow & Proschan 1975)
     chance: Num,
+    /// a step that hires some people: who has joined since the plan, and posts open now
+    hires: Option<(f64, f64)>,
 }
 impl StepNow {
     /// nobody on the team can do it: it waits for you
@@ -1294,6 +1296,8 @@ pub struct Progress {
     goals: Vec<GoalNow>,
     /// open posts this quarter's plan doesn't ask for
     stale: Vec<String>,
+    /// roles the plan hires, each with the goal it is for
+    roles: BTreeMap<String, String>,
     /// goals a plan should carry today
     size: usize,
     /// each seat's most pressing finding
@@ -1306,6 +1310,10 @@ pub struct Agenda {
     recommended: Vec<String>,
 }
 
+/// The role a step hires several people for.
+fn counted(key: &str) -> Option<&str> {
+    key.strip_prefix("jobs:")?.split(':').next()
+}
 pub fn step_now(s: &mut GameState, st: &Step) -> StepNow {
     let done = step_done(s, st);
     let who = executors(s, st);
@@ -1315,6 +1323,7 @@ pub fn step_now(s: &mut GameState, st: &Step) -> StepNow {
         done,
         who: who.iter().map(|p| p.id.clone()).collect(),
         chance: Num(1.0 - missed),
+        hires: counted(&st.key).map(|role| progress(s, role)),
     }
 }
 fn coo_work(s: &GameState, okrs: &[&Okr]) -> CooWork {
@@ -1377,6 +1386,7 @@ pub fn progress_now(s: &mut GameState) -> Progress {
     Progress {
         goals: all,
         stale: crate::actions::stale_jobs(s),
+        roles: crate::actions::planned_roles(s),
         size: size(s),
         worries: worries(&seen),
     }

@@ -280,14 +280,18 @@ pub fn noncompete_in(cc: &str) -> Option<&'static NonCompete> {
     let law = &tables().noncompete;
     law.get(cc).or_else(|| law.get(""))
 }
+/// What a paid non-compete owes someone who leaves.
+pub fn noncompete_owed(s: &GameState, p: &Person) -> f64 {
+    let (max, rate) = noncompete(s, p).map_or((0.0, 0.0), |l| (l.max, l.pay));
+    let agreed = p.clauses.as_ref().map_or(0.0, |c| *c.nc);
+    round(*p.salary * rate * agreed.min(max))
+}
 /// What a leaver's contract still costs or risks: a paid non-compete, code they own, secrets they can tell.
 fn clauses(s: &mut GameState, i: usize) {
     let p = &s.people[i];
     let (name, pay) = (p.name.clone(), *p.salary);
     let agreed = p.clauses.clone().unwrap_or_default();
-    let law = noncompete(s, p);
-    let (max, rate) = law.map_or((0.0, 0.0), |l| (l.max, l.pay));
-    let owed = round(pay * rate * agreed.nc.min(max));
+    let owed = noncompete_owed(s, p);
     let independent = matches!(p.eng.as_deref(), Some("contractor" | "freelance"));
     let rival = p.left_for.clone().filter(|r| !r.is_empty());
     if owed != 0.0 {

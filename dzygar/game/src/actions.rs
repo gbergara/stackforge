@@ -1,4 +1,6 @@
 //! What the player and the leaders can do. Each answers in a sentence, or not at all.
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 
 use crate::banks;
@@ -1669,11 +1671,8 @@ fn open_job(s: &mut GameState, mut o: Post) -> Reply {
     }
     say("Job posted. Applicants arrive over the next days.")
 }
-/// [M118] Posts from before this quarter's plan that no goal of it asks for.
-pub fn stale_jobs(s: &GameState) -> Vec<String> {
-    let Some(e) = s.exec.as_ref().filter(|e| e.held) else {
-        return Vec::new();
-    };
+/// [M118] Roles this quarter's plan hires, each with the first goal that asks for it.
+pub fn planned_roles(s: &GameState) -> BTreeMap<String, String> {
     let role = |key: &str| {
         let mut parts = key.split(':');
         let kind = parts.next().filter(|k| *k == "job" || *k == "jobs")?;
@@ -1685,15 +1684,27 @@ pub fn stale_jobs(s: &GameState) -> Vec<String> {
             _ => role.to_owned(),
         })
     };
-    let chosen = e.props.iter().filter(|o| e.picked.contains(&o.id));
-    let steps = chosen.flat_map(|o| o.steps.iter().flatten());
-    let wanted: Vec<String> = steps.filter_map(|x| role(&x.key)).collect();
+    let mut out = BTreeMap::new();
+    let held = s.exec.iter().filter(|e| e.held);
+    for o in held.flat_map(|e| e.props.iter().filter(|o| e.picked.contains(&o.id))) {
+        for r in o.steps.iter().flatten().filter_map(|x| role(&x.key)) {
+            out.entry(r).or_insert_with(|| o.id.clone());
+        }
+    }
+    out
+}
+/// [M118] Posts from before this quarter's plan that no goal of it asks for.
+pub fn stale_jobs(s: &GameState) -> Vec<String> {
+    let Some(e) = s.exec.as_ref().filter(|e| e.held) else {
+        return Vec::new();
+    };
+    let wanted = planned_roles(s);
     let advised = |j: &crate::state::JobPost| {
         let src = j.src.as_ref();
         src.is_some_and(|x| x.plain().starts_with("Market advice"))
     };
     let old = s.jobs.iter();
-    let old = old.filter(|j| j.posted < e.day && !advised(j) && !wanted.contains(&j.role));
+    let old = old.filter(|j| j.posted < e.day && !advised(j) && !wanted.contains_key(&j.role));
     old.map(|j| j.id.clone()).collect()
 }
 fn close_stale(s: &mut GameState) -> Reply {

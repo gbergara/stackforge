@@ -2,7 +2,8 @@
 import { act, depart, genApp, makePerson, newGame, registerNow, reply, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { serialize, deserialize, type GameState } from "./index";
-import { ncCost, template } from "./clauses";
+import { template } from "./clauses";
+import { personCard } from "./people";
 
 import { DOCS } from "./docs";
 
@@ -49,10 +50,11 @@ describe("[#19] contract clauses", () => {
       p0 = reply(s, c, "onsite", c.ask * 0.95).odds;
     act(s, { t: "setClauses", nc: 12, ip: false, conf: false });
     expect(reply(s, c, "onsite", c.ask * 0.95).odds).toBeLessThan(p0);
-    expect(ncCost(s, b)).toBe(Math.round(1200 * 0.4 * 12)); // Spain: 40% of pay for each month
+    const owed = personCard(s, b.id).noncompete;
+    expect(owed).toBe(Math.round(1200 * 0.4 * 12)); // Spain: 40% of pay for each month
     const cash = s.cash;
     depart(s, b.id);
-    expect(cash - s.cash).toBe(ncCost(s, { ...b }));
+    expect(cash - s.cash).toBe(owed);
     expect(s.feed.some((f) => /Non-compete/.test(typeof f.title === "string" ? f.title : (f.titleMsg?.key ?? "")))).toBe(true);
   });
   it("a contractor leaving without an IP assignment may claim the code; you settle or go to court", () => {

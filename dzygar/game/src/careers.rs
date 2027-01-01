@@ -1,4 +1,5 @@
 //! Titles, output against colleagues, promotions, notices and the day's morale.
+use serde::Serialize;
 use serde_json::json;
 
 use crate::crew::{Roster, TOP_MANAGER, department, is_founder, lead_share, role_of};
@@ -829,16 +830,46 @@ fn attrition(s: &mut GameState) {
     }
 }
 
+/// The months promotions are decided in, from 0: March and September unless the company says otherwise. None of them
+/// when anyone may ask any time.
+fn round_months(s: &GameState) -> Vec<f64> {
+    let chosen = |r: &Vec<Num>| r.iter().map(|x| **x).collect();
+    s.promo_rounds
+        .as_ref()
+        .map_or_else(|| vec![2.0, 8.0], chosen)
+}
+/// Today's year and month, from 0.
+fn this_month(s: &GameState) -> (f64, f64) {
+    let (y, m, _) = s.date().map_or((1996, 1, 1), |d| d.parts());
+    (y as f64, (m - 1) as f64)
+}
 /// The month promotions are handed out, if the company has set months: `None` when anyone may ask any time.
 fn promotion_round(s: &GameState) -> Option<f64> {
-    let (y, m, _) = s.date().map_or((1996, 1, 1), |d| d.parts());
-    let m = (m - 1) as f64;
-    let on = match &s.promo_rounds {
-        Some(r) if r.is_empty() => return None,
-        Some(r) => r.iter().any(|x| **x == m),
-        None => m == 2.0 || m == 8.0,
+    let months = round_months(s);
+    let (y, m) = this_month(s);
+    let now = if months.contains(&m) {
+        y * 12.0 + m
+    } else {
+        -1.0
     };
-    Some(if on { y as f64 * 12.0 + m } else { -1.0 })
+    (!months.is_empty()).then_some(now)
+}
+#[derive(Serialize)]
+pub struct Rounds {
+    months: Vec<f64>,
+    /// the year and month of the next one: `None` when people can ask now
+    next: Option<(f64, f64)>,
+}
+pub fn rounds(s: &GameState) -> Rounds {
+    let months = round_months(s);
+    let (y, now) = this_month(s);
+    let open = months.is_empty() || months.contains(&now);
+    let ahead = (1..=12).map(|k| now + f64::from(k));
+    let mut next = ahead.map(|m| (y + (m / 12.0).floor(), m % 12.0));
+    Rounds {
+        next: next.find(|(_, m)| !open && months.contains(m)),
+        months,
+    }
 }
 
 pub fn morale_and_careers(s: &mut GameState) {

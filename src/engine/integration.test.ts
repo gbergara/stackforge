@@ -1,3 +1,4 @@
+import { returnOdds } from "./exits";
 import { roleMatrix } from "./roleMatrix";
 import { markets, pay, payLevel, raises, terms } from "./jobMarket";
 import { moveAll, moveOffer } from "./relocation";
@@ -110,7 +111,7 @@ import { backOffice } from "./hr";
 import { seatLift, seatStatus } from "./seatStatus";
 import { ask } from "./ask";
 import { books, sumO, funds } from "./ledger";
-import { leadShare, offerOdds, personCard, staffRow, statusText } from "./people";
+import { offerOdds, personCard, staffRow, statusText } from "./people";
 import { say as said } from "../i18n/messages";
 import { newTeamNeed, teamAsks, teamForRole, teamNeeds, teamPage, teamState } from "./teamPage";
 import { financeTier, forecast, money } from "./forecast";
@@ -491,7 +492,7 @@ describe("leadership", () => {
     lead.level = 2;
     lead.lead = 70;
     expect(act(s, { t: "toManagement", id: lead.id })).toBe("");
-    expect(leadShare(lead)).toBeCloseTo(0.3);
+    expect(staffRow(s, lead.id).leads).toBeCloseTo(0.3);
     days(s, 3);
     expect(lead.activities.some((x) => x.target?.kind === "lead")).toBe(true);
     expect(teamState(s, "t0").overhead).toBeGreaterThan(before);
@@ -4600,7 +4601,6 @@ describe("former employees", () => {
 
 describe("boomerang employees", () => {
   it("a former employee you ask back returns with their record, skills and career log", async () => {
-    const B = await import("./boomerang");
     const s = newGame98(197);
     company(s, 300000);
     const x = hire(s, "backend", "t0");
@@ -4631,7 +4631,7 @@ describe("boomerang employees", () => {
     const back = s.people.find((p) => p.id === x.id)!;
     expect(back.log!.length).toBe(2);
     expect(e.back).toBe(s.day);
-    expect(B.canReturn(s, e)).toBe(false);
+    expect(returnOdds(s, e)).toBeUndefined();
   });
 });
 
@@ -4948,8 +4948,8 @@ describe("executive meetings", () => {
     const cfo = hire(s, "accountant", "t0", [60, 40, 40, 100], { lead: 100 });
     cfo.track = "mgr";
     cfo.level = 7;
-    expect(X.seatOf(cto)).toBe("CTO");
-    expect(X.seatOf(cfo)).toBe("CFO");
+    expect(X.seatOf(cto, s)).toBe("CTO");
+    expect(X.seatOf(cfo, s)).toBe("CFO");
     expect(act(s, { t: "execMeet" } as never)).toBe("");
     const props = s.exec!.props;
     expect(props.some((o) => o.seat === "CTO" && o.kind === "bugs")).toBe(true);
@@ -5151,7 +5151,7 @@ describe("hiring a CEO", () => {
     expect(s.exec!.picked.length).toBeLessThanOrEqual(X.EXEC_PICK_MAX);
     expect(p.priorities.bugs).toBeGreaterThan(0.5); // the CEO acted on the bug goal
     expect(s.feed.some((f) => /plan approved by .*\(CEO\)/.test(f.title) && !!f.choices)).toBe(true);
-    expect(X.gaps(s).some((g) => g.seat === "CEO")).toBe(false);
+    expect(X.chiefs(s).missing).not.toContain("exec");
   });
 });
 
@@ -5250,7 +5250,7 @@ describe("founder in any C-level seat", () => {
     const dev = hire(s, "backend", "t0");
     const me = s.people.find((x) => x.founder)!;
     me.lead = 80;
-    expect(X.hasExecTeam(s)).toBe(false);
+    expect(X.chiefs(s).team).toBe(false);
     expect(act(s, { t: "execMeet" } as never)).toMatch(/take a seat yourself/);
     act(s, { t: "mySeat", d: "eng" } as never);
     expect(X.seatOf(me, s)).toBe("Founder & CTO");
@@ -5262,7 +5262,7 @@ describe("founder in any C-level seat", () => {
     const cto = hire(s, "backend", "t0");
     cto.track = "mgr";
     cto.level = 7;
-    expect(X.mySeat(s)).toBe(null); // the hire holds it now
+    expect(X.chiefs(s).mine).toBe(null); // the hire holds it now
     expect(X.seatHolder(s, "eng").who?.id).toBe(cto.id);
     expect(Object.keys(X.SEAT_INFO).sort()).toEqual(X.SEATS.map((x) => x[0]).sort());
   });
@@ -6101,7 +6101,7 @@ describe("side skills and leaders who learn (M120)", () => {
     const s = newGame98(393);
     company(s, 900_000);
     const d = hire(s, "backend");
-    const pace = (role: string, task: string) => roleMatrix(s, 2012).find((r) => r.id === role)!.tasks[task as never] as { pace: number };
+    const pace = (role: string, task: string) => roleMatrix(s).find((r) => r.id === role)!.tasks[task as never] as { pace: number };
     expect(pace(d.role, "Backend").pace).toBe(1);
     expect(pace(d.role, "Mobile").pace).toBe(0.5);
     expect(pace(d.role, "QA").pace).toBe(0.6);

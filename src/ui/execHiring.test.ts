@@ -63,7 +63,7 @@ for (const c of [
     expect(p!.track).toBe("mgr");
     expect(p!.level).toBe(c.lvl);
     expect(titleOf(p!)).toBe(c.title);
-    expect(seatOf(p!)).toBe(c.title);
+    expect(seatOf(p!, s)).toBe(c.title);
     expect(seatHolder(s, c.seat).who?.id).toBe(p!.id);
   });
 }

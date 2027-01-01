@@ -9,10 +9,8 @@ import { tr } from "../i18n/core";
 // Morale: being heard matters a little: participative decisions raise satisfaction modestly (Wagner 1994, meta-analysis).
 import type { JobPost, GameState, Person } from "./types";
 import type { Action } from "./actions";
-import { peopleRevision, person } from "./core";
-import { TOP_MGR, roleOf, topRole } from "./data/people";
+import { person } from "./core";
 import { fmtRev } from "./ranking";
-import { mgrTitle, setFounderSeat, setHasCeo } from "./people";
 
 export type OkrKind =
   | "advisor"
@@ -108,103 +106,54 @@ export interface ExecState {
 
 /** Maximum goals a quarter plan can pick: up to five, never forced. */
 export const EXEC_PICK_MAX = 5;
-/** C-level seat of a person: Executive-level managers (7: CTO, CMO, CFO, VP Sales…), and you as CEO plus the seat of your own role. */
-export function seatOf(p: Person, s?: GameState): string | null {
-  if (topRole(p.role)) return p.role.toUpperCase();
-  if (p.founder) {
-    if (!s) return "CEO";
-    const m = mySeat(s);
-    return m === "exec" ? "CEO" : m ? "Founder & " + (SEATS.find((x) => x[0] === m)?.[1] ?? "Chair") : "Founder & Chair";
-  }
-  if (p.track === "mgr" && p.level >= TOP_MGR) return mgrTitle(p.role, p.level);
-  return null;
+/** The executive team, by the rules that seat it (dzygar/game/src/seats.rs). */
+interface Chiefs {
+  /** the seat you hold */
+  mine: string | null;
+  /** your job title */
+  founder: string;
+  /** a hired chief executive, and how good they are at it, out of 100 */
+  ceo: [id: string, skill: number] | null;
+  /** somebody hired is in it, or you hold a seat other than chief executive */
+  team: boolean;
+  /** who holds each seat, hired or you */
+  holders: Record<string, string>;
+  /** the size from which a company usually has each */
+  from: Record<string, number>;
+  /** seats a company of this size should have and doesn't */
+  missing: string[];
+  /** what everyone in it is called, by person */
+  titles: Record<string, string>;
 }
-export const execs = (s: GameState) => s.people.filter((p) => !p.founder && seatOf(p));
+export const chiefs = (s: GameState) => ask<Chiefs>(s, { q: "chiefs" });
+/** The title of someone in the executive team. */
+export const seatOf = (p: Person, s: GameState): string | null => chiefs(s).titles[p.id] ?? null;
 /** [M115] A hired CEO (the founder then chairs the board and keeps their own role). */
-const ceoCache = new WeakMap<GameState, { arr: Person[]; len: number; first?: Person; last?: Person; rev: number; ceo?: Person }>();
 export const ceoOf = (s: GameState): Person | undefined => {
-  const arr = s.people,
-    rev = peopleRevision(s);
-  let c = ceoCache.get(s);
-  if (!c || c.arr !== arr || c.len !== arr.length || c.first !== arr[0] || c.last !== arr[arr.length - 1] || c.rev !== rev) {
-    c = { arr, len: arr.length, first: arr[0], last: arr[arr.length - 1], rev, ceo: arr.find((p) => p.role === "ceo" && !p.founder) };
-    ceoCache.set(s, c);
-  }
-  return c.ceo;
+  const hired = chiefs(s).ceo;
+  return hired ? person(s, hired[0]) : undefined;
 };
-/** A CEO's management skill: business (sales) and operations skill (0–100). */
-export const ceoSkill = (p: Person) => 0.6 * p.sk[3] + 0.4 * p.sk[2];
 /** What a leader's judgement is worth, in a word (shown with tr). */
 export const judgement = (skill: number) => (skill >= 80 ? "sharp" : skill >= 60 ? "solid" : skill >= 40 ? "patchy" : "shaky");
 export const judgementLabels = () => [tr("sharp"), tr("solid"), tr("patchy"), tr("shaky")];
-/** Seats a company of this size should have: [domain, seat, from staff, why]. */
-export const SEATS: [string, string, number, string][] = [
-  ["exec", "CEO", 15, "runs strategy and the executive team so you don't have to"],
-  ["eng", "CTO", 8, "engineering quality, bugs, reliability"],
-  ["marketing", "CMO", 12, "growth: users, campaigns, new markets"],
-  ["sales", "VP of Sales", 12, "client work and business customers"],
-  ["finance", "CFO", 20, "runway, profitability, fundraising, acquisitions"],
-  ["people", "Head of People", 30, "hiring and keeping people"],
-  ["legal", "General Counsel", 60, "contracts, compliance, subsidiaries and disputes"],
-  ["product", "Chief Product Officer", 25, "what to build: product managers and testing ideas"],
-  ["coo", "COO", 40, "runs operations: carries out the plan steps of seats nobody holds"],
-  ["security", "CISO", 50, "security of the products and their data: cheaper, shorter breaches"],
-  ["cso", "CSO", 40, "strategic advice: sees what holds the company back and brings the plan to fix it"],
+/** The seats of the executive team, by department. */
+export const SEATS: [string, string][] = [
+  ["exec", "CEO"],
+  ["eng", "CTO"],
+  ["marketing", "CMO"],
+  ["sales", "VP of Sales"],
+  ["finance", "CFO"],
+  ["people", "Head of People"],
+  ["legal", "General Counsel"],
+  ["product", "Chief Product Officer"],
+  ["coo", "COO"],
+  ["security", "CISO"],
+  ["cso", "CSO"],
 ];
-/** [M117] The seat you hold yourself. Default: CEO until you hire one; with a hired CEO you can't also be CEO. */
-export function mySeat(s: GameState): string | null {
-  const m = s.meSeat === undefined ? "exec" : s.meSeat;
-  if (m === "exec" && ceoOf(s)) return null;
-  if (m && m !== "exec" && hiredIn(s, m)) return null; // someone hired holds it now
-  return m;
-}
-const inSeat = (p: Person, d: string) =>
-  d === "coo" || d === "cso"
-    ? p.role === d
-    : !topRole(p.role) && (roleOf(p.role).d === d || (d === "eng" && ["ops", "qa"].includes(roleOf(p.role).d)));
-const hiredIn = (s: GameState, d: string) => execs(s).some((p) => inSeat(p, d));
-/** Your title as founder when it isn't plain "Founder" (for titleOf in people.ts). */
-export const founderTitle = (s: GameState): string | null => {
-  const m = s.company ? mySeat(s) : null;
-  return m && m !== "exec" ? "Founder & " + (SEATS.find((x) => x[0] === m)?.[1] ?? "Chair") : null;
-};
-/** Your title depends on the seat you hold and on whether there is a CEO: after anything that may change them. */
-export function syncTitles(s: GameState) {
-  setHasCeo(s.people.some((p) => p.role === "ceo"));
-  setFounderSeat(founderTitle(s));
-}
-/** An executive team exists: a hired C-level, or you holding a seat other than CEO. */
-export const hasExecTeam = (s: GameState) =>
-  execs(s).length > 0 ||
-  (() => {
-    const m = mySeat(s);
-    return !!m && m !== "exec";
-  })();
-/** Who holds each seat: a hire, you, or nobody. */
+/** Who holds each seat: a hire, you, or nobody. Without a CEO, you are acting CEO. */
 export function seatHolder(s: GameState, d: string): { who: Person | null; you: boolean } {
-  if (d === "exec") {
-    const c = ceoOf(s);
-    return c ? { who: c, you: false } : { who: s.people.find((p) => p.founder) ?? null, you: true };
-  } // no CEO hired: you are (acting) CEO
-  // [Run 0.72.2] the person titled for the seat holds it (the CTO, not the Head of Quality, when both exist);
-  // a related head stands in only when nobody has the title
-  const seat = SEATS.find((x) => x[0] === d)?.[1],
-    hs = execs(s).filter((p) => inSeat(p, d)),
-    h = hs.find((p) => seatOf(p) === seat) ?? hs[0];
-  if (h) return { who: h, you: false };
-  return mySeat(s) === d ? { who: s.people.find((p) => p.founder) ?? null, you: true } : { who: null, you: false };
-}
-/** Seats you lack for your size (seats you hold yourself are filled; the CEO seat stays listed so you can hand it over). */
-export function gaps(s: GameState) {
-  const n = s.people.length,
-    has = (d: string) => (d === "exec" ? !!ceoOf(s) : !!seatHolder(s, d).who);
-  return SEATS.filter(([d, , from]) => n >= from && !has(d)).map(([d, seat, from, why]) => ({
-    d,
-    seat,
-    from,
-    why,
-    you: d === "exec" && mySeat(s) === "exec",
-  }));
+  const who = person(s, chiefs(s).holders[d] ?? "") ?? null;
+  return { who, you: !!who?.founder };
 }
 /** [M117] What each seat is, what it does in this game, and what you miss without it. */
 export const SEAT_INFO: Record<string, { name: string; is: string; does: string; lack: string }> = {
@@ -349,6 +298,8 @@ export interface StepNow {
   done: boolean;
   who: string[];
   chance: number;
+  /** a step that hires some people: who has joined since the plan, and posts open now */
+  hires: [hired: number, open: number] | null;
 }
 export interface GoalNow {
   id: string;
@@ -366,6 +317,8 @@ export interface GoalNow {
 interface Progress {
   goals: GoalNow[];
   stale: string[];
+  /** roles the plan hires, each with the goal it is for */
+  roles: Record<string, string>;
   /** goals a plan should carry today */
   size: number;
   /** each seat's most pressing finding */
@@ -382,6 +335,7 @@ export const stepsNow = (s: GameState, o: Okr) => {
     st,
     done: now[i].done,
     chance: now[i].chance,
+    hires: now[i].hires,
     who: now[i].who.map((id) => person(s, id)!),
   }));
 };
@@ -411,24 +365,12 @@ export const okrValue = (o: { kind: string }, v: number): FeedText =>
 export const fmtOkr = (o: { kind: string }, v: number) => say(okrValue(o, v));
 
 /** [M116] C-levels sit in Leadership, not in a delivery team: the CEO, and Executive-level managers (7: CTO, CMO, CFO, VP of Sales…). */
-export const isCLevel = (p: Person) => !p.founder && (topRole(p.role) || (p.track === "mgr" && p.level >= TOP_MGR));
+export const isCLevel = (s: GameState, p: Person) => !p.founder && p.id in chiefs(s).titles;
 /** [M118] Which goal of the quarter's plan an open job serves (a hiring step for that role), if any. */
-export function jobGoal(s: GameState, role: string): Okr | null {
-  const e = s.exec;
-  if (!e?.held) return null;
-  const roleOfKey = (k: string) => {
-    const a = k.split(":")[1];
-    if (k.startsWith("jobs:")) return a;
-    return a === "mkt" || a === "marketing" ? "marketer" : a === "design" ? "designer" : a;
-  };
-  return (
-    e.props.find(
-      (o) =>
-        e.picked.includes(o.id) &&
-        (o.steps ?? []).some((st) => (st.key.startsWith("job:") || st.key.startsWith("jobs:")) && roleOfKey(st.key) === role),
-    ) ?? null
-  );
-}
+export const jobGoal = (s: GameState, role: string): Okr | undefined => {
+  const id = s.exec?.held ? progress(s).roles[role] : undefined;
+  return id ? s.exec?.props.find((o) => o.id === id) : undefined;
+};
 
 /** [M118] Where a goal's number is shown, so the card can link to it: [screen, deep tabs, product id]. */
 export function okrWhere(o: Okr): { go: string; tabs: Record<string, string>; prod?: string; l: string } {
@@ -513,12 +455,3 @@ export const staleJobs = (s: GameState): JobPost[] => {
   const ids = s.exec?.held ? progress(s).stale : [];
   return s.jobs.filter((j) => ids.includes(j.id));
 };
-
-/** [M119] A counted hiring step's progress: people of that role hired since this quarter's plan, and posts open now. */
-export function jobsProgress(s: GameState, role: string): { hired: number; open: number } {
-  const since = s.exec?.day ?? s.day;
-  return {
-    hired: s.people.filter((p) => p.role === role && p.hired >= since).length,
-    open: (s.jobs ?? []).filter((j) => j.role === role).reduce((q, j) => q + (j.count ?? 1), 0),
-  };
-}

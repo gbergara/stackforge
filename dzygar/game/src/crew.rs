@@ -94,16 +94,21 @@ pub fn is_founder(p: &Person) -> bool {
 pub fn is_c_level(p: &Person) -> bool {
     !is_founder(p) && (top_role(&p.role) || (p.track == "mgr" && *p.level >= TOP_MANAGER))
 }
+/// Part of the day someone in management spends leading, by level: a team lead is the first who does.
+pub const LEADING: [f64; 8] = [0.0, 0.0, 0.0, 0.3, 0.7, 0.8, 0.9, 0.95];
 /// Part of the day spent leading a team.
 pub fn lead_share(p: &Person) -> f64 {
     if is_founder(p) {
-        return if p.leads == Some(true) { 0.3 } else { 0.0 };
+        return if p.leads == Some(true) {
+            LEADING[3]
+        } else {
+            0.0
+        };
     }
     if p.track != "mgr" || *p.level < 3.0 {
         return 0.0;
     }
-    let by_level = [0.0, 0.0, 0.0, 0.3, 0.7, 0.8, 0.9, 0.95];
-    by_level.get(*p.level as usize).copied().unwrap_or(0.0)
+    LEADING.get(*p.level as usize).copied().unwrap_or(0.0)
 }
 /// [M17] What tiredness leaves of a day's work (Pencavel 2014).
 pub fn rested(fatigue: f64) -> f64 {
@@ -452,9 +457,13 @@ impl Crew {
         if let Some(d) = director {
             lead = lead.max(*s.people[d].lead * 0.7);
         }
-        let kappa = 0.1 - 0.06 * (lead / 100.0);
-        (1.0 - (kappa * ((n * (n - 1.0)) / 2.0)) / n.max(1.0)).max(0.45)
+        coordinated(n, lead)
     }
+}
+/// What coordinating leaves of a team's output: n people have n(n − 1)/2 ways to talk, which a good lead shortens.
+pub fn coordinated(n: f64, lead: f64) -> f64 {
+    let kappa = 0.1 - 0.06 * (lead / 100.0);
+    (1.0 - (kappa * ((n * (n - 1.0)) / 2.0)) / n.max(1.0)).max(0.45)
 }
 
 /// [M57] How well someone knows a technology, or half as well the language behind it, out of 100.

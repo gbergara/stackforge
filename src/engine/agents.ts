@@ -1,4 +1,5 @@
-import { tr, kept } from "../i18n/core";
+import { kept } from "../i18n/core";
+import type { FeedMessage } from "../i18n/messages";
 // [M125] Estate agents. You pick an agency (each with its own terms) and give it a brief; after a few days it
 // brings a shortlist. Models:
 //  · search: the agent screens `pool` candidates in the area (search theory, Stigler 1961: more search = better best offer)
@@ -11,8 +12,6 @@ import { tr, kept } from "../i18n/core";
 //    brief's area while it runs, the fee is due anyway (that's what exclusivity means).
 import type { GameState } from "./types";
 import { ask } from "./ask";
-import { cityById } from "./data/offices";
-import { homeCity } from "./homes";
 import { localFirms } from "./localNames";
 import { firmLang } from "./data/localFirms";
 
@@ -190,13 +189,13 @@ export const foundBy = (id: string, cc: string) => {
   const a = AGENCIES.find((x) => x.id === id);
   return a ? agencyName(a, cc) : "";
 };
-/** The agencies as they are in a country. Percentage fees are the same everywhere; fixed ones follow its pay
- * (dzygar/game/src/premises.rs). */
-export function agencies(s: GameState, cc: string, kind?: AgKind): Agency[] {
-  const fees = ask<Record<string, { flat: number; retainer: number }>>(s, { q: "agencies", cc });
+/** The agencies as they are in a country, and why one can't search there, or in this city. Percentage fees are the same
+ * everywhere; fixed ones follow its pay (dzygar/game/src/premises.rs). */
+export function agencies(s: GameState, cc: string, kind?: AgKind, city?: string) {
+  const there = ask<Record<string, { flat: number; retainer: number; why: FeedMessage | null }>>(s, { q: "agencies", cc, city });
   return AGENCIES.filter((a) => !kind || a.kinds.includes(kind)).map((a) => {
     const name = agencyName(a, cc);
-    return { ...a, ...fees[a.id], name, tag: name === a.name ? a.tag : initials(name) };
+    return { ...a, ...there[a.id], name, tag: name === a.name ? a.tag : initials(name) };
   });
 }
 export interface BriefW {
@@ -222,15 +221,4 @@ export interface Brief {
   done?: boolean;
   found?: string[];
   until: number;
-}
-
-/** Can this agency search there? A city agency only in cities you know (home, offices); a country one in its country. */
-export function canSearch(s: GameState, ag: Agency, cc: string, city?: string) {
-  if (ag.reach === "world") return "";
-  const here = cityById(homeCity(s));
-  if (ag.reach === "country" && cc !== here.cc && !s.offices.some((o) => cityById(o.city).cc === cc))
-    return tr("{{name}} only works in countries where you live or have an office.", { name: ag.name });
-  if (ag.reach === "city" && (!city || (city !== here.id && !s.offices.some((o) => o.city === city))))
-    return tr("{{name}} only works in a city where you live or have an office: pick one.", { name: ag.name });
-  return "";
 }

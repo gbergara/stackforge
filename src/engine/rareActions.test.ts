@@ -2,7 +2,7 @@
 import { displayFeed } from "./feedText";
 import { act, makePerson, newGame, registerNow, tick } from "../testPlay";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { askBackP } from "./boomerang";
+import { returnOdds } from "./exits";
 import { KEPT } from "../i18n/kept";
 import { setLang, tx } from "../i18n";
 import type { GameState } from "./index";
@@ -112,7 +112,7 @@ describe("actions no bot reaches", () => {
     for (let i = 0; i < 200 && !s.exits?.some((e) => e.id === p.id); i++) tick(s);
     const e = s.exits!.find((x) => x.id === p.id)!;
     e.kind = "quit" as typeof e.kind;
-    expect(askBackP(s, e)).toBeGreaterThan(0);
+    expect(returnOdds(s, e)).toBeGreaterThan(0);
     act(s, { t: "dismissExit", id: `${e.id}@${e.d}` });
     expect(e.replaced).toBe(true);
     const inbound = s.inbound.length;

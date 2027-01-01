@@ -1,6 +1,19 @@
 // [#321] Engine caches must stay exact across same-day changes, roster edits and save reloads.
 import { MENTOR_TIME } from "./people";
-import { act, alerts, createProduct, feed, makePerson, newGame, promote, registerNow, setMentor, hoursDay, allocateDay } from "../testPlay";
+import {
+  act,
+  alerts,
+  asScreens,
+  createProduct,
+  feed,
+  makePerson,
+  newGame,
+  promote,
+  registerNow,
+  setMentor,
+  hoursDay,
+  allocateDay,
+} from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { deserialize, serialize, type GameState, type Person, type Sk } from "./index";
 import { peopleIn, person, peopleById } from "./core";
@@ -214,7 +227,7 @@ describe("[#388] a big company's screens", () => {
     return {
       alerts: cost(() => alerts(s)),
       about: cost(() => peopleIn(s, f)),
-      places: cost(() => s.people.map((p) => leaderPlace(s, p))),
+      places: cost(() => asScreens(() => s.people.map((p) => leaderPlace(s, p)))),
     };
   }
   it("twice the people take about twice the work", () => {

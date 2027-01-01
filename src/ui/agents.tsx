@@ -4,7 +4,8 @@ import { tr, perLang, tx } from "../i18n";
 import { useState } from "react";
 import type { GameState } from "../engine";
 import { fmt$, year } from "../engine";
-import { agencies, canSearch, type Agency, type AgKind, type BriefW } from "../engine/agents";
+import { say } from "../i18n/messages";
+import { agencies, type Agency, type AgKind, type BriefW } from "../engine/agents";
 import { cityById } from "../engine/data/offices";
 import { homeCity } from "../engine/homes";
 import { CNAME } from "../engine/data/people";
@@ -122,7 +123,7 @@ function stats(a: Agency, kind: AgKind, all: Agency[]): Stat[] {
 export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; place?: Place }) {
   const [pl, setPl] = useState<Place>(place?.cc ? place : { cc: cityById(homeCity(s)).cc, city: homeCity(s) });
   const cc = pl.cc ?? cityById(homeCity(s)).cc,
-    all = agencies(s, cc, kind),
+    all = agencies(s, cc, kind, pl.city),
     ags = all.filter((x) => x.from <= year(s));
   const [ag, setAg] = useState(ags[0]?.id ?? ""),
     [deal, setDeal] = useState<"buy" | "rent">("rent");
@@ -132,7 +133,7 @@ export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; plac
   const [w, setW] = useState<BriefW>({ price: 2, morale: 1, cond: 1, size: 1 });
   const a = all.find((x) => x.id === ag),
     open = (s.briefs ?? []).filter((b) => b.kind === kind && !b.done);
-  const why = a && pl.cc ? canSearch(s, a, pl.cc, pl.city) : tr("Pick a country.");
+  const why = a && pl.cc ? a.why && say(a.why) : tr("Pick a country.");
   const money = kind === "home" ? s.savings : s.cash;
   return (
     <section className="card stack" style={{ gap: 10 }}>

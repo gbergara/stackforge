@@ -122,7 +122,7 @@ describe("[#253] Legal department and lawsuits", () => {
       kind: "",
     });
     s.day = 700;
-    const total = suitBreakdown(x).total;
+    const total = suitBreakdown(s, x).total;
     const lost = renderToStaticMarkup(createElement(MarketView, { s, p }));
     expect(lost).toContain("Lawsuits");
     expect(lost).toContain("Lost");

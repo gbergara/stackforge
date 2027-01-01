@@ -1,7 +1,7 @@
 // What each team is missing, what it asks for, and where a new hire would join. Dzygar works it out
 // (dzygar/game/src/team_page.rs).
 import { ask } from "./ask";
-import { leadShare } from "./people";
+import { staffRow } from "./people";
 import type { Duty, GameState, Person, RoleId } from "./types";
 import type { FeedMessage } from "../i18n/messages";
 
@@ -59,7 +59,7 @@ export const teamState = (s: GameState, id: string) => teamPage(s).teams.find((t
 export const teamNeeds = (s: GameState, t: { id: string }) => teamState(s, t.id).needs;
 export const teamAsks = (s: GameState) => teamPage(s).asks;
 /** Whether someone is a team manager in Dzygar's terms (a founder leading their own team is not one of them). */
-export const isTeamManager = (p: Person) => !p.founder && leadShare(p) > 0;
+export const isTeamManager = (s: GameState, p: Person) => staffRow(s, p.id).leads > 0;
 /** Managers already on a team, besides the person being added there. */
 export const otherManagers = (s: GameState, team: string, personId?: string) =>
   teamState(s, team).managers.filter((m) => m.id !== personId);

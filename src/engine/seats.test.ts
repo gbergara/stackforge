@@ -416,7 +416,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     const p = liveProduct(s, 2000);
     p.price = 10;
     const coo = hire(s, "coo", { sk: [60, 60, 100, 100] as Sk });
-    expect(X.seatOf(coo)).toBe("COO");
+    expect(X.seatOf(coo, s)).toBe("COO");
     const st: X.Step = {
       id: "st-price",
       l: "Set a price",

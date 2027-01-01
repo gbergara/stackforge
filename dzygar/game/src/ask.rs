@@ -14,13 +14,13 @@ use crate::products::fit;
 use crate::ranking::{rank_at, year_month};
 use crate::state::{GameState, Okr, ProductStack};
 use crate::{
-    account_page, alerts, banks, books_page, budget, client_page, clients, collections, companies,
-    country_page, cuts, employment_page, equipment_page, events, exec, first_steps, forecast,
-    goals, group_page, hiring, homes_page, hosting, job_market, layoffs, league, life_page,
-    ma_history, market_page, movers, my_job, office_page, offices, orgs, payreview, people_page,
-    plans, premises, privacy, private_accounts, product_advice, product_page, pulse, quarter,
-    registration_page, reliability, relocation, research, seats, severance, stocks, strategist,
-    strategy, tax_returns, team_page, turnover, vacations,
+    account_page, alerts, banks, books_page, budget, careers, client_page, clients, collections,
+    companies, country_page, cuts, employment_page, equipment_page, events, exec, first_steps,
+    forecast, goals, group_page, hiring, homes_page, hosting, job_market, layoffs, league,
+    life_page, ma_history, market_page, movers, my_job, office_page, offices, orgs, payreview,
+    people_page, plans, premises, privacy, private_accounts, product_advice, product_page, pulse,
+    quarter, registration_page, reliability, relocation, research, role_page, seats, severance,
+    stocks, strategist, strategy, suits, tax_returns, team_page, turnover, vacations, visits,
 };
 
 #[derive(Deserialize)]
@@ -52,6 +52,12 @@ enum Question {
     Teams,
     /// the executive seats and the directors at work
     Seats,
+    /// who holds the executive seats, and what they are called
+    Chiefs,
+    /// the months promotions are decided in, and the next of them
+    Rounds,
+    /// what each role can do, and at what pace
+    RoleMap,
     /// the first-hour guide
     FirstSteps,
     /// the company's good news of the last days
@@ -320,12 +326,19 @@ enum Question {
     Registering,
     /// who left, why, and who still has to be replaced
     Leavers,
+    /// the chance each former employee would come back
+    Returns,
+    /// what a lawsuit has cost
+    Lawsuit {
+        id: String,
+    },
     /// your private life: money, homes, mortgages, the car and your family; and what you'd leave behind
     Life,
     Legacy,
-    /// what the estate agencies charge in a country
+    /// the estate agencies in a country: what they charge, and why one can't search in a city
     Agencies {
         cc: String,
+        city: Option<String>,
     },
     /// homes on the market, paid with a mortgage of some years and a part down
     HomeMarket {
@@ -412,6 +425,9 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
         Question::Market { id } => json(&product_advice::reading(&mut s.clone(), &id)),
         Question::NextHire { id } => json(&product_advice::next_hire(&mut s.clone(), &id)),
         Question::Seats => json(&seats::seats(&mut s.clone())),
+        Question::Chiefs => json(&seats::chiefs(s)),
+        Question::Rounds => json(&careers::rounds(s)),
+        Question::RoleMap => json(&role_page::page(s.year())),
         Question::FirstSteps => json(&first_steps::first_steps(s)),
         Question::News { days } => json(&pulse::news(s, *days)),
         Question::Money => json(&forecast::money(s)),
@@ -547,8 +563,10 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
         Question::Accountants => json(&tax_returns::page(s)),
         Question::Registering => json(&registration_page::page(s)),
         Question::Leavers => json(&turnover::page(s)),
+        Question::Returns => json(&visits::returns(s)),
+        Question::Lawsuit { id } => json(&suits::bill(s, &id)),
         Question::Life => json(&life_page::page(s)),
-        Question::Agencies { cc } => json(&premises::charges(s, &cc)),
+        Question::Agencies { cc, city } => json(&premises::there(s, &cc, city.as_deref())),
         Question::Legacy => json(&life_page::legacy(s)),
         Question::HomeMarket { years, down } => json(&homes_page::page(s, *years, *down)),
         Question::Banking => json(&account_page::page(s)),

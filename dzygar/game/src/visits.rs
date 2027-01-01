@@ -1,4 +1,6 @@
 //! Small things that happen on their own: former staff who come back, a term sheet that runs out, and Russia's war.
+use std::collections::BTreeMap;
+
 use crate::actions::Reply;
 use crate::careers::{level_name, role_label};
 use crate::crew::is_founder;
@@ -263,20 +265,34 @@ pub fn russia(s: &mut GameState) {
     }
 }
 
+/// Whether a former employee could come back at all.
+fn free(s: &GameState, e: &ExitRec) -> bool {
+    let k = key(e);
+    e.snap.is_some()
+        && e.kind != "probation"
+        && e.back.is_none_or(|b| *b == 0.0)
+        && !s.people.iter().any(|p| p.id == e.id)
+        && !s.inbound.iter().any(|a| a.back.as_ref() == Some(&k))
+}
+/// The chance they say yes: good terms, recent, not fired, and not just started somewhere new.
+fn back_odds(s: &GameState, e: &ExitRec) -> f64 {
+    let months = (*s.day - *e.d) / 30.0;
+    let terms = (*e.morale / 70.0).clamp(0.3, 1.3);
+    let fired = if e.kind == "let go" { 0.3 } else { 1.0 };
+    let settling = if months < 3.0 { 0.4 } else { 1.0 };
+    (0.45 * terms * fired * settling * exp(-months / 48.0)).clamp(0.02, 0.8)
+}
+/// The chance each former employee who could come back says yes, by the key of their exit.
+pub fn returns(s: &GameState) -> BTreeMap<String, f64> {
+    let all = s.exits.iter().flatten().filter(|e| free(s, e));
+    all.map(|e| (key(e), back_odds(s, e))).collect()
+}
 /// Asks someone who left to come back.
 pub fn ask_back(s: &mut GameState, id: &str) -> Reply {
     let all = s.exits.as_deref().unwrap_or_default();
     let at = all.iter().rposition(|e| e.id == id);
     let e = at.and_then(|i| s.exits.as_ref().map(|all| all[i].clone()));
-    let free = |e: &ExitRec| {
-        let k = key(e);
-        e.snap.is_some()
-            && e.kind != "probation"
-            && e.back.is_none_or(|b| *b == 0.0)
-            && !s.people.iter().any(|p| p.id == e.id)
-            && !s.inbound.iter().any(|a| a.back.as_ref() == Some(&k))
-    };
-    let (Some(i), Some(e)) = (at, e.filter(free)) else {
+    let (Some(i), Some(e)) = (at, e.filter(|e| free(s, e))) else {
         return Some(msg("They can't come back.", &[]));
     };
     if let Some(d) = e.asked.filter(|d| *s.day - **d < 180.0) {
@@ -289,13 +305,9 @@ pub fn ask_back(s: &mut GameState, id: &str) -> Reply {
     if let Some(x) = s.exits.as_mut().map(|all| &mut all[i]) {
         x.asked = Some(day);
     }
-    let months = (*day - *e.d) / 30.0;
-    let terms = (*e.morale / 70.0).clamp(0.3, 1.3);
-    let fired = if e.kind == "let go" { 0.3 } else { 1.0 };
-    let settling = if months < 3.0 { 0.4 } else { 1.0 };
-    let odds = 0.45 * terms * fired * settling * exp(-months / 48.0);
+    let odds = back_odds(s, &e);
     let first = ("v0", first_word(&e.name).into());
-    if s.rng().chance(odds.clamp(0.02, 0.8)) {
+    if s.rng().chance(odds) {
         come_back(s, i, key(&e), true);
         return Some(msg(
             "{{v0}} is open to it: their application is in Team → Hiring.",

@@ -1,11 +1,11 @@
 import { say } from "../i18n/messages";
 import { officeName } from "../engine/offices";
-import { NO_CLAUSES, clauseText, clausesMatch, ncCost, template } from "../engine/clauses";
+import { NO_CLAUSES, clauseText } from "../engine/clauses";
 import { teamLabel } from "../engine/teamNames";
 import { activityLabel } from "../engine/activity";
 import { tr, perLang, tx } from "../i18n";
 import { leaderPlace } from "../engine/placement";
-import { askBackP, canReturn } from "../engine/boomerang";
+import { returnOdds } from "../engine/exits";
 import type { ExitRec } from "../engine/exits";
 import { openDeep } from "./kit";
 import { ManagerWarning } from "./ManagerWarning";
@@ -132,7 +132,8 @@ const HOW: Record<string, string> = perLang(() => ({
 /** A former employee's record, as it was on their last day: read-only. */
 export function FormerCard({ s, e }: { s: GameState; e: ExitRec }) {
   const p = e.snap;
-  const yrs = e.days / 365;
+  const yrs = e.days / 365,
+    odds = returnOdds(s, e);
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="phead">
@@ -167,7 +168,7 @@ export function FormerCard({ s, e }: { s: GameState; e: ExitRec }) {
             <b>{tr("Came back on {{v0}} {{v1}}", { v0: shortDate(s, e.back), v1: year(s, e.back) })}</b>
           </div>
         </div>
-      ) : canReturn(s, e) ? (
+      ) : odds !== undefined ? (
         <div className="row between small" style={{ gap: 8 }}>
           <span className="mute">
             {s.inbound.some((a) => a.back === `${e.id}@${e.d}`)
@@ -177,8 +178,8 @@ export function FormerCard({ s, e }: { s: GameState; e: ExitRec }) {
                     v0: Math.max(1, Math.round((s.day - e.asked) / 30)),
                   })
                 : tr("Would they come back? {{v0}}: they left {{v1}}, {{v2}} months ago.", {
-                    v0: askBackP(s, e) > 0.3 ? "Good chance" : askBackP(s, e) > 0.12 ? "Maybe" : "Unlikely",
-                    v1: e.kind === "let go" ? "because you let them go" : `with morale ${e.morale}`,
+                    v0: odds > 0.3 ? tr("Good chance") : odds > 0.12 ? tr("Maybe") : tr("Unlikely"),
+                    v1: e.kind === "let go" ? tr("because you let them go") : tr("with morale {{n}}", { n: e.morale }),
                     v2: Math.round((s.day - e.d) / 30),
                   })}
           </span>
@@ -308,16 +309,14 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
             <div className="row small" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
               <span className="mute">{tr("Contract")}:</span>
               <b>{clauseText(p.clauses ?? NO_CLAUSES)}</b>
-              <Pill k={clausesMatch(p, template(s)) ? "good" : "warn"}>
-                {clausesMatch(p, template(s)) ? tr("Current") : tr("Needs update")}
-              </Pill>
-              {!p.notice && !clausesMatch(p, template(s)) && (
+              <Pill k={x.clauses ? "good" : "warn"}>{x.clauses ? tr("Current") : tr("Needs update")}</Pill>
+              {!p.notice && !x.clauses && (
                 <button type="button" className="btn sm" onClick={() => dispatch({ t: "updateClauses", id: p.id })}>
                   {tr("Update contract")}
                 </button>
               )}
-              {ncCost(s, p) ? (
-                <span className="tiny mute">{tr("leaving costs {{v0}} in non-compete pay", { v0: fmt$(ncCost(s, p)) })}</span>
+              {x.noncompete ? (
+                <span className="tiny mute">{tr("leaving costs {{v0}} in non-compete pay", { v0: fmt$(x.noncompete) })}</span>
               ) : null}
             </div>
           )}
@@ -721,7 +720,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
           ) : x.eligible ? (
             <>
               <b className="good">{tr("ready for {{v0}}", { v0: nextTitle(p) })}</b>
-              {p.readySince == null && nextRound(s) !== "now" ? (
+              {p.readySince == null && nextRound(s) ? (
                 <span className="dim"> {tr("· next promotion round: {{v0}}", { v0: nextRound(s) })}</span>
               ) : null}
             </>

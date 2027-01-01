@@ -377,17 +377,27 @@ fn agency(s: &GameState, id: &str, cc: &str) -> Option<Local> {
         retainer: money(a.retainer),
     })
 }
-/// What an agency charges in a country: a fixed fee when you close, and what it wants upfront.
+/// An agency in a country: a fixed fee when you close, what it wants upfront, and why it can't search there.
 #[derive(Serialize)]
-pub struct Charges {
+pub struct There {
     flat: f64,
     retainer: f64,
+    why: Option<FeedMessage>,
 }
-pub fn charges(s: &GameState, cc: &str) -> BTreeMap<&'static str, Charges> {
+pub fn there(s: &GameState, cc: &str, at: Option<&str>) -> BTreeMap<&'static str, There> {
     let all = tables().agencies.iter();
     all.filter_map(|a| {
-        let Local { flat, retainer, .. } = agency(s, &a.id, cc)?;
-        Some((a.id.as_str(), Charges { flat, retainer }))
+        let ag = agency(s, &a.id, cc)?;
+        let why = cant_search(s, &ag, cc, at);
+        let Local { flat, retainer, .. } = ag;
+        Some((
+            a.id.as_str(),
+            There {
+                flat,
+                retainer,
+                why,
+            },
+        ))
     })
     .collect()
 }
