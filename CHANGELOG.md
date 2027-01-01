@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.163.0](https://github.com/gbergara/stackforge/compare/v0.162.1...v0.163.0) (2027-01-01)
+
+### ✨ Features
+
+* **saves:** games saved before v0.159.5 no longer load; they are kept and the game says why (refs [#400](https://github.com/gbergara/stackforge/issues/400)) ([95468f4](https://github.com/gbergara/stackforge/commit/95468f4ea7745ced0495d0b51f604cb210c27a0c))
+
 ## [0.162.1](https://github.com/gbergara/stackforge/compare/v0.162.0...v0.162.1) (2027-01-01)
 
 ### 🐛 Fixes
