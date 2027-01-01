@@ -3176,6 +3176,20 @@ describe("the wider world", () => {
       for (const y of [1998, 2010, 2024]) for (const k of holidaysIn(s, w.cc, y).keys()) expect(k, w.cc + y).toMatch(/^\d{1,2}-\d{1,2}$/);
     }
   });
+  it("every country has at least 60 women's names, 60 men's names and 80 surnames, without duplicates", async () => {
+    const { NAMES, FEMALE } = await import("./data/people");
+    const { COUNTRIES } = await import("./data/countries");
+    for (const cc of Object.keys(COUNTRIES)) {
+      const [first, surnames] = NAMES[cc] ?? [[], []];
+      const women = first.filter((n) => FEMALE.has(n));
+      const men = first.filter((n) => !FEMALE.has(n));
+      expect(women.length, cc).toBeGreaterThanOrEqual(60);
+      expect(men.length, cc).toBeGreaterThanOrEqual(60);
+      expect(surnames.length, cc).toBeGreaterThanOrEqual(80);
+      expect(new Set(first).size, cc).toBe(first.length);
+      expect(new Set(surnames).size, cc).toBe(surnames.length);
+    }
+  });
   it("Easter, Orthodox Easter and nth-weekday holidays land on the right days", async () => {
     const { holidaysIn } = await import("./holidays");
     const s = newGame98(2702);
