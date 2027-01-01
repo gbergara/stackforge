@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.164.0](https://github.com/gbergara/stackforge/compare/v0.163.0...v0.164.0) (2027-01-01)
+
+### ✨ Features
+
+* **names:** expand first names and surnames tenfold for every country ([9f3c25c](https://github.com/gbergara/stackforge/commit/9f3c25cdf1afb810b8fd9e0ddef96b40fbf52cf7))
+
 ## [0.163.0](https://github.com/gbergara/stackforge/compare/v0.162.1...v0.163.0) (2027-01-01)
 
 ### ✨ Features
