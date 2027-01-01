@@ -1,9 +1,22 @@
 // [#374] The strategic advisor is a person: three ways to get one, and their skill decides what you see.
-import { act, advisorReport, createProduct, executor, makePerson, newGame, postJob, proposals, registerNow } from "../testPlay";
+import {
+  act,
+  advisorReport,
+  createProduct,
+  execWeek,
+  executor,
+  makePerson,
+  newGame,
+  postJob,
+  proposals,
+  registerNow,
+  tick,
+} from "../testPlay";
 import { beforeEach, describe, expect, it } from "vitest";
 import { deserialize, serialize } from "./index";
 import { advisor } from "./advisor";
-import { chiefs, isCLevel, seatOf } from "./exec";
+import { agenda, chiefs, isCLevel, progress, seatOf } from "./exec";
+import { dateOf } from "./core";
 import type { GameState, Person, RoleId, Sk } from "./types";
 
 let s: GameState;
@@ -49,7 +62,7 @@ beforeEach(() => {
       ratingNow: 4.5,
     });
     p.gtm = { marketing: 0, sales: 1, support: 20, ops: 0, sre: 0, sec: 0 };
-    s.products.push(p);
+    if (!s.products.includes(p)) s.products.push(p);
   }
 });
 
@@ -181,5 +194,179 @@ describe("[#374] with the plan and older saves", () => {
     expect(keys.length).toBeGreaterThan(0);
     act(s, { t: "advisorAdopt" });
     expect(s.exec!.props.find((o) => o.kind === "advisor")!.steps!.map((x) => x.key)).toEqual(expect.arrayContaining(keys));
+  });
+});
+
+/** five months of weekly numbers for every product, growing or falling by this share a month */
+function past(share: number) {
+  for (const p of s.products) {
+    p.hist = Array.from({ length: 21 }, (_, i) => {
+      const k = (1 + share) ** ((i - 20) / 4);
+      return { d: s.day - (20 - i) * 7, users: 9000 * k, mrr: 9000 * k, rating: 4.5, bugs: 2 };
+    });
+  }
+  s.hist.mrr = Array.from({ length: 150 }, (_, i) => 36_000 * (1 + share) ** ((i - 149) / 30));
+}
+const toMonday = () => {
+  while (dateOf(s).getUTCDay() !== 1) s.day++;
+};
+
+describe("[#374] what they expect", () => {
+  it("gives a range for the number behind a problem, closer to the forecast the better they are", () => {
+    past(0.05);
+    const middle = (k: number) => {
+      let off = 0,
+        n = 0;
+      for (let i = 0; i < 40; i++) {
+        const p = cso(k, { id: `o${k}-${i}` });
+        for (const [, o] of advisor(s).outlooks.filter(([, o]) => o.what === "mrr" && !o.pid)) {
+          expect(o.now).toBe(36_000);
+          expect(o.lo).toBeLessThanOrEqual(o.hi);
+          off += Math.abs((o.lo + o.hi) / 2 / 41_000 - 1);
+          n++;
+        }
+        s.people = s.people.filter((x) => x !== p);
+      }
+      expect(n).toBeGreaterThan(0);
+      return off / n;
+    };
+    expect(middle(95)).toBeLessThan(0.08);
+    expect(middle(30)).toBeGreaterThan(middle(95) * 2);
+  });
+  it("nobody, or no past, no forecast", () => {
+    past(0.05);
+    expect(advisor(s).outlooks).toEqual([]);
+    for (const p of s.products) p.hist = [];
+    s.hist.mrr = [];
+    cso(95);
+    expect(advisor(s).outlooks.filter(([, o]) => o.what !== "cash")).toEqual([]);
+  });
+  it("sees a fall coming, never one that isn't", () => {
+    past(0);
+    const p = cso(100);
+    expect(advisor(s).soon.map((x) => x.id)).not.toContain("soon-mrr");
+    past(-0.04);
+    expect(advisor(s).soon.map((x) => x.id)).toContain("soon-mrr");
+    p.sk = [10, 10, 10, 10];
+    expect(advisor(s).soon).toEqual([]);
+  });
+});
+
+describe("[#374] their track record", () => {
+  beforeEach(() => {
+    past(0.05);
+    toMonday();
+  });
+  it("writes down advice, notices you followed it, and checks the forecast three months later", () => {
+    const p = cso(99);
+    execWeek(s);
+    const told = s.strat!.told!;
+    expect(told.length).toBeGreaterThan(0);
+    expect(s.strat!.calls).toBeUndefined();
+    const id = `pay-debt-${s.products[0].id}`;
+    expect(told.map((x) => x.id)).toContain(id);
+    const morale = p.morale;
+    s.products[0].debt = 0;
+    s.day += 7;
+    execWeek(s);
+    const call = s.strat!.calls!.find((c) => c.id === id)!;
+    expect(call).toMatchObject({ by: p.id, what: "users", pid: s.products[0].id });
+    expect(call.lo).toBeLessThanOrEqual(call.hi!);
+    expect(p.morale).toBeGreaterThan(morale);
+    expect(s.strat!.told!.map((x) => x.id)).not.toContain(id);
+    expect(advisor(s).record).toMatchObject({ right: 0, judged: 0 });
+    s.products[0].users = (call.lo! + call.hi!) / 2;
+    s.day = call.day + 84;
+    execWeek(s);
+    expect(advisor(s).record.judged).toBe(0); // too early
+    s.day = call.day + 91;
+    execWeek(s);
+    expect(advisor(s).record).toMatchObject({ right: 1, judged: 1 });
+    s = deserialize(serialize(s));
+    expect(advisor(s).record).toMatchObject({ right: 1, judged: 1 });
+  });
+  it("happens by itself as the days go by", () => {
+    cso(99);
+    for (let i = 0; i < 8; i++) tick(s);
+    expect(s.strat?.told?.length).toBeGreaterThan(0);
+    expect(s.feed.some((f) => f.from?.endsWith(", CSO"))).toBe(true);
+  });
+  it("a quarter with none of it followed costs morale", () => {
+    const p = cso(99);
+    execWeek(s);
+    while (!(dateOf(s).getUTCMonth() % 3 === 0 && dateOf(s).getUTCDate() <= 7 && dateOf(s).getUTCDay() === 1) || s.day < 60) s.day++;
+    for (const x of s.strat!.told!) x.day = s.day - 70;
+    p.morale = 60;
+    execWeek(s);
+    expect(p.morale).toBeLessThanOrEqual(57);
+    expect(s.feed.some((f) => f.title.includes("feels ignored"))).toBe(true);
+  });
+  it("writes on Mondays, once, and again only when the point changes; not while away", () => {
+    const p = cso(99),
+      mails = () => s.feed.filter((f) => f.from === `${p.name}, CSO`);
+    p.sick = 3;
+    execWeek(s);
+    expect(mails()).toHaveLength(0);
+    p.sick = 0;
+    s.day++;
+    execWeek(s);
+    expect(mails()).toHaveLength(0);
+    toMonday();
+    execWeek(s);
+    expect(mails()).toHaveLength(1);
+    expect(mails()[0].choices).toBeUndefined();
+    s.day += 7;
+    execWeek(s);
+    expect(mails()).toHaveLength(1);
+    for (const x of s.products) x.users = 300; // the market isn't full any more: something else matters most
+    s.day += 7;
+    execWeek(s);
+    expect(mails()).toHaveLength(2);
+  });
+});
+
+describe("[#374] goals that pull in opposite directions", () => {
+  const goal = (id: string, kind: string, who: string, pid?: string) =>
+    ({ id, kind, who, pid, seat: "CPO", base: 0, target: 1, dir: 1, title: id, why: "" }) as never;
+  it("the strategist says which they would keep, and the recommended plan follows; you can still pick both", () => {
+    const p = cso(99),
+      pid = s.products[0].id;
+    const setUp = (bugs: number) => {
+      s.products[0].bugs = bugs;
+      s.exec = {
+        q: "2010 Q1",
+        day: s.day,
+        props: [goal("a", "bugs", p.id, pid), goal("b", "features", p.id, pid)],
+        picked: [],
+        held: false,
+        hist: [],
+      };
+      return progress(s).clashes;
+    };
+    expect(setUp(80)).toMatchObject([{ a: "a", b: "b", pick: "a" }]);
+    expect(agenda(s).recommended).not.toContain("b");
+    expect(setUp(1)).toMatchObject([{ pick: "b" }]);
+    expect(act(s, { t: "execPick", ids: ["a", "b"] })).toBe("");
+    expect(s.exec!.picked).toEqual(["a", "b"]);
+    s.people = s.people.filter((x) => x !== p);
+    expect(progress(s).clashes).toEqual([]);
+  });
+  it("saves first when money is short, spends when there is plenty", () => {
+    const p = cso(99);
+    const pick = (cash: number) => {
+      s.cash = cash;
+      s.exec = {
+        q: "2010 Q1",
+        day: s.day,
+        props: [goal("save", "profit", p.id), goal("grow", "heads", p.id)],
+        picked: [],
+        held: false,
+        hist: [],
+      };
+      return progress(s).clashes[0].pick;
+    };
+    for (const x of s.products) x.mrr = 0;
+    expect(pick(3000)).toBe("save");
+    expect(pick(50_000_000)).toBe("grow");
   });
 });

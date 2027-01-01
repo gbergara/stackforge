@@ -5,9 +5,11 @@ use std::collections::HashSet;
 use serde::Serialize;
 
 use crate::advisor::{Area, Finding, Report, Severity};
-use crate::js::Date;
-use crate::runway::{SAFE_MONTHS, pace};
-use crate::state::{GameState, Okr};
+use crate::feed::msg;
+use crate::js::{Date, exp, fixed};
+use crate::runway::{EASY_MONTHS, SAFE_MONTHS, pace};
+use crate::state::{FeedMessage, GameState, Okr};
+use crate::strategist::judge;
 
 /// Goals in a plan at most.
 pub const MOST: usize = 5;
@@ -169,6 +171,94 @@ pub fn worries(r: &Report) -> Vec<(&'static str, String)> {
     out
 }
 
+/// Two goals that pull in opposite directions.
+#[derive(Serialize)]
+pub struct Clash {
+    a: String,
+    b: String,
+    /// the one the strategist would keep, and why
+    pick: String,
+    why: FeedMessage,
+}
+/// Goals that save money, against those that spend it.
+const SAVES: [&str; 2] = ["runway", "profit"];
+/// The pairs that clash, and whether it is about money (or about a product's bugs and features).
+fn sides<'a>(all: &'a [Okr], s: &GameState) -> Vec<(&'a Okr, &'a Okr, bool)> {
+    let open = || all.iter().filter(|o| o.end.is_none());
+    let mut out = Vec::new();
+    let save = open().find(|o| SAVES.contains(&o.kind.as_str()));
+    let spend = open().find(|o| spends(o) && o.kind != "pay");
+    if let (Some(a), Some(b)) = (save, spend) {
+        out.push((a, b, true));
+    }
+    for a in open().filter(|o| o.kind == "bugs" && o.pid.is_some()) {
+        let more = open().find(|o| o.kind == "features" && o.pid == a.pid);
+        if let Some(b) = more.filter(|_| s.products.iter().any(|p| Some(&p.id) == a.pid.as_ref())) {
+            out.push((a, b, false));
+        }
+    }
+    out
+}
+/// [#374] The strategist says which goal they would keep of two that pull in opposite directions. They read the
+/// months of cash, or the bugs, as well as they judge.
+pub fn clashes(s: &GameState, all: &[Okr], r: &Report) -> Vec<Clash> {
+    let Some(j) = judge(s) else {
+        return Vec::new();
+    };
+    let reads = |v: f64, what: &str, a: Area| {
+        let skill = j.skill(a).clamp(0.0, 100.0) / 100.0;
+        v * exp(0.3 * (1.0 - skill) * j.slip(what))
+    };
+    let each = sides(all, s).into_iter().map(|(a, b, money)| {
+        let (first, why) = if money {
+            let months = reads(pace(s, 0.0).months.min(99.0), "months", Area::Money);
+            let urgent = r.critical().any(|f| solves(a, &f.id, r));
+            if urgent || months < EASY_MONTHS {
+                let n = ("n", fixed(months, 0).into());
+                (
+                    true,
+                    msg(
+                        "The money lasts about {{n}} months: spending more comes after that.",
+                        &[n],
+                    ),
+                )
+            } else {
+                (
+                    false,
+                    msg(
+                        "There is cash for over a year: saving now would only slow us down.",
+                        &[],
+                    ),
+                )
+            }
+        } else {
+            let p = s.products.iter().find(|p| Some(&p.id) == a.pid.as_ref());
+            let bugs = reads(p.map_or(0.0, |p| *p.bugs), "bugs", Area::Tech);
+            if bugs > 15.0 {
+                (
+                    true,
+                    msg(
+                        "New features on top of this many bugs bring users who leave.",
+                        &[],
+                    ),
+                )
+            } else {
+                (
+                    false,
+                    msg("The bugs are under control: new features bring more.", &[]),
+                )
+            }
+        };
+        Clash {
+            a: a.id.clone(),
+            b: b.id.clone(),
+            pick: if first { a } else { b }.id.clone(),
+            why,
+        }
+    });
+    each.collect()
+}
+
 /// The plan to propose: the most valuable goals first, counting once what two of them cover (greedy maximum
 /// coverage: Nemhauser, Wolsey & Fisher 1978).
 pub fn recommended(s: &mut GameState, goals: &[Okr]) -> Vec<Okr> {
@@ -195,7 +285,13 @@ pub fn recommended(s: &mut GameState, goals: &[Okr]) -> Vec<Okr> {
         }
         all
     };
-    let can = goals.iter().filter(|o| !tight || !spends(o));
+    // [#374] of two goals that pull in opposite directions, the one the strategist would keep
+    let against = clashes(s, goals, &r);
+    let lost = |o: &Okr| {
+        let mine = |c: &Clash| (c.a == o.id || c.b == o.id) && c.pick != o.id;
+        against.iter().any(mine)
+    };
+    let can = goals.iter().filter(|o| (!tight || !spends(o)) && !lost(o));
     let mut pool: Vec<(&Okr, Vec<(String, i32)>)> = can.map(|o| (o, worth(o))).collect();
     let (mut out, mut have): (Vec<Okr>, HashSet<String>) = Default::default();
     let most = size(s);

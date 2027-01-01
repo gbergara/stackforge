@@ -942,10 +942,27 @@ export interface GameState {
   /** [M147] your outside accountant (firm kind), and the day your own paperwork ends */
   gestor?: string;
   paperUntil?: number;
-  /** [#374] the strategist's old job (to give it back), and the last review you bought: who, how good, what they saw */
+  /** [#374] the strategist's old job (to give it back), and the last review you bought: who, how good, what they saw.
+   * `told`: advice you haven't followed yet, and since when. `calls`: advice you followed, newest first, with the number
+   * it is judged by, the range they expected 90 days later and what it was. `said`: what their last Monday mail was about. */
   strat?: {
     was?: { id: string; role: RoleId; track: "ic" | "mgr"; level: number };
     review?: { day: number; kind: string; ids: string[] };
+    told?: { id: string; f: string; by: string; day: number; l: FeedText }[];
+    calls?: {
+      id: string;
+      f: string;
+      by: string;
+      day: number;
+      l: FeedText;
+      what?: string;
+      pid?: string;
+      from?: number;
+      lo?: number;
+      hi?: number;
+      end?: number;
+    }[];
+    said?: string;
   };
   /** [M148] Estonian e-Residency: applied, card ready to collect */
   eres?: { applied: number; ready: number; told?: boolean };

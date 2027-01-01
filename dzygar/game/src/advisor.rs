@@ -71,7 +71,7 @@ pub struct Finding {
     pub area: Area,
     pub severity: Severity,
     pub title: FeedMessage,
-    detail: FeedMessage,
+    pub detail: FeedMessage,
     evidence: Vec<Evidence>,
     /// screen and tab
     go: String,
@@ -229,11 +229,11 @@ fn numbered(key: &str, n: f64) -> FeedMessage {
 fn worst(yes: bool) -> Severity {
     if yes { Critical } else { Warn }
 }
-fn live(s: &GameState) -> impl Iterator<Item = &Product> {
+pub fn live(s: &GameState) -> impl Iterator<Item = &Product> {
     s.products.iter().filter(|p| p.stage == "live")
 }
 /// Everyone who would use it already does.
-fn full(s: &GameState, p: &Product) -> bool {
+pub fn full(s: &GameState, p: &Product) -> bool {
     p.stage != "dev" && *p.users >= p.market_size(s)
 }
 fn unsold(s: &GameState) -> Vec<&Product> {
@@ -455,6 +455,12 @@ impl Report {
             fixes,
             ..Self::default()
         }
+    }
+    /// What to do about the problems: the fix, its problem and the fix in words.
+    pub fn advice(&self) -> impl Iterator<Item = (&str, &str, &FeedMessage)> {
+        let problem = |f: &&Fix| self.problems().any(|x| x.id == f.solves);
+        let all = self.fixes.iter().filter(problem);
+        all.map(|f| (f.id.as_str(), f.solves.as_str(), &f.title))
     }
     /// The products' problems that can't wait.
     pub fn critical(&self) -> impl Iterator<Item = &Finding> {
@@ -1710,6 +1716,13 @@ pub fn metrics(s: &GameState) -> Metrics {
     }
 }
 
+/// Advice with no end to it: nothing tells when it has been followed.
+pub const OPEN_ENDED: [&str; 4] = [
+    "deploy-cash",
+    "fix-retention",
+    "rebuild-growth",
+    "reset-plan",
+];
 /// [#351] Whether a fix isn't needed any more, however it was solved.
 pub fn done(s: &mut GameState, id: &str) -> bool {
     let product = |pre: &str| {

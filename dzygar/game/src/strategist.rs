@@ -15,6 +15,7 @@ use crate::js::{euros, exp, round};
 use crate::json::{Json, Num};
 use crate::living::Place;
 use crate::money::spend;
+use crate::outlook::{self, Outlook, Record, Soon};
 use crate::planning::{area_seat, solves};
 use crate::rivals::leader_skill;
 use crate::rng::hash_gauss;
@@ -95,9 +96,40 @@ fn hardness(f: &Finding) -> f64 {
     }
 }
 /// Whether someone with this skill sees a problem (Rasch 1960).
-fn spots(key: &str, skill: f64, f: &Finding) -> bool {
-    let chance = 1.0 / (1.0 + exp(-(skill - hardness(f)) / SPREAD));
-    hash_gauss(&format!("{key}:{}", f.id)) <= normal_at(chance)
+fn spots(key: &str, skill: f64, id: &str, hard: f64) -> bool {
+    let chance = 1.0 / (1.0 + exp(-(skill - hard) / SPREAD));
+    hash_gauss(&format!("{key}:{id}")) <= normal_at(chance)
+}
+/// The strategist's eyes this quarter.
+pub struct Judge<'a> {
+    pub who: &'a Person,
+    /// changes each quarter
+    key: String,
+    usual: f64,
+    home: Area,
+}
+impl Judge<'_> {
+    pub fn skill(&self, a: Area) -> f64 {
+        self.usual + if a == self.home { HOME_AREA } else { 0.0 }
+    }
+    pub fn spots(&self, id: &str, hard: f64, a: Area) -> bool {
+        spots(&self.key, self.skill(a), id, hard)
+    }
+    /// How far off they read a number: a standard normal draw, the same all quarter.
+    pub fn slip(&self, what: &str) -> f64 {
+        hash_gauss(&format!("{}:reads:{what}", self.key))
+    }
+}
+pub fn judge(s: &GameState) -> Option<Judge<'_>> {
+    strategist(s).map(|p| {
+        let (year, month, _) = s.date().map_or((1996, 1, 1), |d| d.parts());
+        Judge {
+            who: p,
+            key: format!("{year}:{}:{}", (month - 1) / 3, p.id),
+            usual: leader_skill(p) - OUTSIDER * (1.0 - knows(s, p)),
+            home: home_area(s, p),
+        }
+    })
 }
 
 pub fn strategist(s: &GameState) -> Option<&Person> {
@@ -162,20 +194,14 @@ fn chief_pay(s: &GameState, p: &Person) -> f64 {
 impl Report {
     /// The report as it reaches you. An open advisor goal keeps the problems it already works on.
     pub fn seen(self, s: &GameState, own: Option<&Okr>) -> Self {
-        let judge = strategist(s).map(|p| {
-            let new = 1.0 - knows(s, p);
-            let (year, month, _) = s.date().map_or((1996, 1, 1), |d| d.parts());
-            let key = format!("{year}:{}:{}", (month - 1) / 3, p.id);
-            (key, leader_skill(p) - OUTSIDER * new, home_area(s, p))
-        });
+        let judge = judge(s);
         let review = review(s);
         let sees = |f: &Finding| {
             within(&PLAIN, &f.id)
                 || review.is_some_and(|v| v.ids.contains(&f.id))
-                || judge.as_ref().is_some_and(|(key, skill, home)| {
-                    let more = if *home == f.area { HOME_AREA } else { 0.0 };
-                    spots(key, skill + more, f)
-                })
+                || judge
+                    .as_ref()
+                    .is_some_and(|j| j.spots(&f.id, hardness(f), f.area))
                 || own.is_some_and(|o| solves(o, &f.id, &self))
         };
         let known: Vec<bool> = self.findings.iter().map(sees).collect();
@@ -202,7 +228,7 @@ pub fn buy_review(s: &mut GameState, kind: &str) -> Reply {
     let key = format!("review:{}:{id}", crate::js::text(*s.day));
     let found = report
         .problems()
-        .filter(|f| !within(&PLAIN, &f.id) && spots(&key, skill, f));
+        .filter(|f| !within(&PLAIN, &f.id) && spots(&key, skill, &f.id, hardness(f)));
     let mut ids: Vec<String> = found.map(|f| f.id.clone()).collect();
     ids.sort();
     let n = ids.len();
@@ -340,6 +366,11 @@ pub struct Page<'a> {
     leaders: Vec<Leader<'a>>,
     /// whether there's an executive team to set goals
     team: bool,
+    /// where the number behind each problem is heading, as the strategist reads it
+    outlooks: Vec<(&'a str, Outlook)>,
+    /// what they see coming
+    soon: Vec<Soon>,
+    record: Record<'a>,
 }
 /// The strategist, and how well they judge.
 #[derive(Serialize)]
@@ -390,7 +421,7 @@ fn holder<'a>(s: &GameState, p: &'a Person) -> Holder<'a> {
         promoted: old_job(s, p).is_some(),
     }
 }
-pub fn page<'a>(s: &'a GameState, report: &Report) -> Page<'a> {
+pub fn page<'a>(s: &'a GameState, report: &'a Report) -> Page<'a> {
     let owner = |seat| seat_holder(s, seat).filter(|p| !is_founder(p));
     let mut leaders: Vec<&Person> = s.people.iter().filter(|p| can_lead(p)).collect();
     leaders.sort_by(|a, b| leader_skill_of_chief(b).total_cmp(&leader_skill_of_chief(a)));
@@ -425,5 +456,8 @@ pub fn page<'a>(s: &'a GameState, report: &Report) -> Page<'a> {
             })
             .collect(),
         team: has_team(s),
+        outlooks: judge(s).map_or_else(Vec::new, |j| outlook::all(s, &j, report)),
+        soon: judge(s).map_or_else(Vec::new, |j| outlook::soon(s, &j, report)),
+        record: outlook::record(s),
     }
 }

@@ -95,5 +95,21 @@ export interface AdvisorPage {
   leaders: { id: string; skill: number; pay: number }[];
   /** whether there's an executive team to set goals */
   team: boolean;
+  /** by problem: where its number is heading, as the strategist reads it */
+  outlooks: [string, AdvisorOutlook][];
+  /** what they see coming */
+  soon: { id: string; area: AdvisorArea; months: number; title: FeedText; detail: FeedText; go: string }[];
+  /** how the advice you followed turned out */
+  record: { right: number; judged: number; calls: StratCall[]; waiting: NonNullable<Strat["told"]> };
+}
+type Strat = NonNullable<GameState["strat"]>;
+export type StratCall = NonNullable<Strat["calls"]>[number];
+/** A number today and its range in three months, which should hold 8 times in 10. */
+export interface AdvisorOutlook {
+  what: "cash" | "mrr" | "users";
+  pid: string | null;
+  now: number;
+  lo: number;
+  hi: number;
 }
 export const advisor = (s: GameState) => ask<AdvisorPage>(s, { q: "advisor" });

@@ -11,6 +11,7 @@ import { useState } from "react";
 import { dispatch } from "../store";
 import type { GameState } from "../../engine";
 import {
+  progress,
   okrWhere,
   seatOf,
   agenda,
@@ -307,6 +308,35 @@ function Coverage({ s, goals }: { s: GameState; goals: Okr[] }) {
   );
 }
 
+/** [#374] Goals that pull in opposite directions, and which one the strategist would keep. You decide. */
+function Clashes({ s }: { s: GameState }) {
+  const list = progress(s).clashes,
+    who = seatHolder(s, "cso").who,
+    goal = (id: string) => s.exec?.props.find((o) => o.id === id);
+  if (!list.length || !who) return null;
+  return (
+    <section className="stack" style={{ gap: 8 }} aria-label={tr("Goals that pull in opposite directions")} data-clashes>
+      <b>{tr("Goals that pull in opposite directions")}</b>
+      {list.map((c) => {
+        const [a, b, pick] = [goal(c.a), goal(c.b), goal(c.pick)];
+        if (!a || !b || !pick) return null;
+        return (
+          <div key={c.a + c.b} className="row" style={{ gap: 8, alignItems: "flex-start", flexWrap: "nowrap" }}>
+            <Av p={who} />
+            <div className="stack small" style={{ gap: 2 }}>
+              <span>{tr("{{a}} ({{x}}) against {{b}} ({{y}})", { a: say(a.title), x: a.seat, b: say(b.title), y: b.seat })}</span>
+              <span>
+                <b>{tr("{{name}} would keep: {{goal}}", { name: who.name, goal: say(pick.title) })}</b>
+              </span>
+              <span className="mute">{say(c.why)}</span>
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function Meeting({ s }: { s: GameState }) {
   const e = s.exec!,
     round = `${e.q} ${e.strategy?.focus} ${e.props.length}`,
@@ -327,6 +357,7 @@ function Meeting({ s }: { s: GameState }) {
         <h3>{tr("{{q}} executive meeting", { q: e.q })}</h3>
         <span className="small mute">{tr("Each chief brings their goals. Choose what the quarter is about.")}</span>
       </div>
+      <Clashes s={s} />
       <div className="board">
         <div className="stack" style={{ gap: 14 }}>
           {who.map((p) => {

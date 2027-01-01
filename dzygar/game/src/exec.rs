@@ -16,7 +16,8 @@ use crate::js::{round, text};
 use crate::json::{Json, Num};
 use crate::leavers::first_word;
 use crate::needs::{demand, pooled};
-use crate::planning::{Fit, MOST, fit, recommended, size, worries};
+use crate::outlook;
+use crate::planning::{Clash, Fit, MOST, clashes, fit, recommended, size, worries};
 use crate::plans::{hold, number, plan_for, progress, promised, step_done};
 use crate::rivals::leader_skill;
 use crate::rng::hash_gauss;
@@ -36,7 +37,7 @@ const HISTORY: usize = 16;
 fn is(key: &str) -> FeedMessage {
     msg(key, &[])
 }
-fn goals(s: &GameState) -> &[Okr] {
+pub fn goals(s: &GameState) -> &[Okr] {
     s.exec.as_ref().map_or(&[], |e| &e.props)
 }
 fn chiefs(s: &GameState) -> impl Iterator<Item = &Person> {
@@ -682,8 +683,13 @@ fn message(t: &FeedText) -> FeedMessage {
     }
 }
 
-/// [#357] Every week your leaders work on the plan: a failed attempt costs a week, not a month.
+/// Every week: your leaders work on the plan, and the strategist looks at what matters most.
 pub fn week(s: &mut GameState) {
+    plan_week(s);
+    outlook::week(s);
+}
+/// [#357] A failed attempt costs a week, not a month.
+fn plan_week(s: &mut GameState) {
     let Some(e) = s.exec.as_ref().filter(|e| e.held && !e.picked.is_empty()) else {
         return;
     };
@@ -1302,6 +1308,8 @@ pub struct Progress {
     size: usize,
     /// each seat's most pressing finding
     worries: Vec<(&'static str, String)>,
+    /// goals on the table that pull in opposite directions, and which one the strategist would pick
+    clashes: Vec<Clash>,
 }
 /// What the meeting starts from: the focuses that fit, and the goals the plan should have.
 #[derive(Serialize)]
@@ -1389,6 +1397,7 @@ pub fn progress_now(s: &mut GameState) -> Progress {
         roles: crate::actions::planned_roles(s),
         size: size(s),
         worries: worries(&seen),
+        clashes: clashes(s, goals(s), &seen),
     }
 }
 pub fn agenda(s: &mut GameState) -> Agenda {

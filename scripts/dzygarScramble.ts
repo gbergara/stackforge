@@ -2528,6 +2528,34 @@ export function scrambleExec(s: GameState, seed: number, step: number) {
   } as NonNullable<GameState["exec"]>;
   if (s.exec.strategy && r.chance(0.3)) s.exec.strategy.misread = feedMsg("Stay on top");
   if (r.chance(0.9)) refreshPlans(s);
+  // [#374] a strategist with advice given, followed and judged, some about products and people who are gone
+  if (r.chance(0.6)) {
+    const boss = r.pick(s.people.filter((p) => !p.founder));
+    if (boss && !s.people.some((p) => p.role === "cso") && r.chance(0.8)) Object.assign(boss, { role: "cso", track: "mgr", level: 7 });
+    const by = () => r.pick([boss?.id ?? "me", boss?.id ?? "me", "gone"]),
+      pid = () => r.pick(s.products)?.id ?? "gone",
+      advice = () => r.pick([`pay-debt-${pid()}`, "fund-new-products", "stop-cash-drain", "fix-bugs-gone", "no-such-advice"]),
+      problem = () => r.pick([`debt-${pid()}`, "no-new-product", "runway", "bugs-gone", "weak-security"]),
+      many = (n: number) => Array.from({ length: r.int(0, n) });
+    s.strat = {
+      ...s.strat,
+      told: many(4).map(() => ({ id: advice(), f: problem(), by: by(), day: s.day - r.int(0, 120), l: "Something to do" })),
+      calls: many(45).map(() => {
+        const what = r.pick([undefined, "cash", "mrr", "users"]);
+        const c = { id: advice(), f: problem(), by: by(), day: s.day - r.int(0, 300), l: "Something done" };
+        const range = {
+          what,
+          pid: maybe(0.6, r.pick([pid(), "gone"])),
+          from: 50,
+          lo: r.int(-50, 50),
+          hi: r.int(50, 9_000),
+          end: maybe(0.5, r.int(0, 100)),
+        };
+        return what ? { ...c, ...range } : c;
+      }),
+      said: maybe(0.5, "runway"),
+    };
+  }
   const steps = props.flatMap((o) => o.steps ?? []);
   for (const st of steps) {
     st.done = maybe(0.2, true);

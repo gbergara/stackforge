@@ -52,6 +52,7 @@ mod needs;
 mod office_page;
 mod offices;
 mod orgs;
+mod outlook;
 pub mod own_life;
 mod personal;
 pub mod personnel;

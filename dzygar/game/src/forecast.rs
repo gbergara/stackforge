@@ -37,8 +37,35 @@ fn holt(all: &[f64]) -> (f64, f64) {
     }
     (level, trend)
 }
+/// Where a series of months is heading: its value some months ahead, and how far off it may be (one standard
+/// deviation: the error of a month, adding up like a random walk). Nothing under four months of history.
+pub fn ahead(all: &[f64], months: f64) -> Option<(f64, f64)> {
+    if all.len() < 4 {
+        return None;
+    }
+    let miss = (2..all.len()).map(|k| {
+        let (level, trend) = holt(&all[..k]);
+        all[k] - (level + DAMP * trend)
+    });
+    let miss: Vec<f64> = miss.collect();
+    let off = (miss.iter().map(|x| x * x).sum::<f64>() / miss.len() as f64).sqrt();
+    let (level, trend) = holt(all);
+    Some((level + trend * damped(months), off * months.sqrt()))
+}
+/// How many months of today's growth the next ones bring.
+fn damped(months: f64) -> f64 {
+    (DAMP * (1.0 - pow(DAMP, months))) / (1.0 - DAMP)
+}
+/// The money expected at the end of each of the next months, and how far off it may be.
+pub fn cash_ahead(s: &GameState, months: usize) -> Vec<(f64, f64)> {
+    let rows = projection(s, months).map_or_else(Vec::new, |p| p.rows);
+    let rows = rows
+        .iter()
+        .map(|r| (r.expected, (r.hi - r.lo) / 2.0 / 1.28));
+    rows.collect()
+}
 /// Every thirtieth day, ending today.
-fn monthly(daily: &[Num]) -> Vec<f64> {
+pub fn monthly(daily: &[Num]) -> Vec<f64> {
     let mut out: Vec<f64> = daily.iter().rev().step_by(30).map(|v| v.0).collect();
     out.reverse();
     out
@@ -168,7 +195,7 @@ fn projection(s: &GameState, months: usize) -> Option<Projection> {
         let kth = k as f64;
         let (from, to) = (*s.day + (kth - 1.0) * 30.0, *s.day + kth * 30.0);
         let within = |d: f64| d > from && d <= to;
-        let grown = (trend * (DAMP * (1.0 - pow(DAMP, kth)))) / (1.0 - DAMP);
+        let grown = trend * damped(kth);
         let subscriptions = (level + grown).max(0.0);
         let due = s.receivables.iter();
         let due = due.filter(|i| !i.bad && within(paid_on(s, i)));

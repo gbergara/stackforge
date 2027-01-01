@@ -6,8 +6,10 @@ import {
   type AdvisorAction,
   type AdvisorArea,
   type AdvisorFinding,
+  type AdvisorOutlook,
   type AdvisorPage,
   type AdvisorSeverity,
+  type StratCall,
 } from "../engine/advisor";
 import { judgement } from "../engine/exec";
 import { stageOf } from "../engine/ranking";
@@ -82,7 +84,41 @@ function AreaTile({ s, a, on, set }: { s: GameState; a: AdvisorArea; on: boolean
   );
 }
 
-function FindingCard({ f, acts }: { f: AdvisorFinding; acts: AdvisorAction[] }) {
+/** What a forecast is about, in words. */
+const numberName = (s: GameState, what: string, pid?: string | null) => {
+  const name = pid && s.products.find((p) => p.id === pid)?.name;
+  if (what === "cash") return tr("Cash");
+  if (what === "users") return tr("Users of {{name}}", { name: name || "—" });
+  return name ? tr("Subscriptions of {{name}}, a month", { name }) : tr("Subscriptions, a month");
+};
+const numberShown = (what: string, n: number) => (what === "users" ? fmtN(Math.round(n)) : fmt$(Math.round(n)));
+
+/** A number today and the range the strategist expects, on one line from the lowest to the highest. */
+function Range({ s, o }: { s: GameState; o: AdvisorOutlook }) {
+  const all = [o.now, o.lo, o.hi],
+    from = Math.min(...all),
+    span = Math.max(...all) - from || 1,
+    at = (n: number) => `${((n - from) / span) * 100}%`,
+    show = (n: number) => numberShown(o.what, n);
+  return (
+    <div className="stack" style={{ gap: 3 }} data-outlook={o.what}>
+      <span className="small">
+        {tr("{{what}}: {{now}} now. In three months they expect {{lo}} to {{hi}}.", {
+          what: numberName(s, o.what, o.pid),
+          now: show(o.now),
+          lo: show(o.lo),
+          hi: show(o.hi),
+        })}
+      </span>
+      <div className="outlook" aria-hidden="true">
+        <i style={{ left: at(o.lo), width: `${((o.hi - o.lo) / span) * 100}%` }} />
+        <b style={{ left: at(o.now) }} />
+      </div>
+    </div>
+  );
+}
+
+function FindingCard({ s, f, acts, o }: { s: GameState; f: AdvisorFinding; acts: AdvisorAction[]; o?: AdvisorOutlook }) {
   return (
     <article className={"card advisor-finding advisor-" + f.severity} data-advisor-finding={f.id}>
       <div className="stack" style={{ gap: 6 }}>
@@ -104,6 +140,7 @@ function FindingCard({ f, acts }: { f: AdvisorFinding; acts: AdvisorAction[] }) 
             ))}
           </dl>
         )}
+        {o && <Range s={s} o={o} />}
       </div>
       <div className="stack advisor-do" style={{ gap: 8 }}>
         {acts.map((a) => (
@@ -313,6 +350,116 @@ function Ways({ s, cso }: { s: GameState; cso: boolean }) {
   );
 }
 
+/** What the strategist sees coming, before it is a problem. */
+function Soon({ s }: { s: GameState }) {
+  const { soon } = advisor(s);
+  if (!soon.length) return null;
+  return (
+    <section className="card stack" style={{ gap: 10, marginBottom: 12 }} aria-label={tr("On its way")} data-advisor-soon>
+      <h2 style={{ margin: 0 }}>{tr("On its way")}</h2>
+      {soon.map((x) => (
+        <div key={x.id} className="row between wrap" style={{ gap: 10 }}>
+          <div className="stack" style={{ gap: 2, flex: "1 1 300px" }}>
+            <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+              <b>{say(x.title)}</b> <Pill k="warn">{tr("in about {{n}} mo", { n: x.months })}</Pill>
+            </span>
+            <span className="small mute">{say(x.detail)}</span>
+          </div>
+          <button
+            type="button"
+            className="btn sm"
+            aria-label={tr("Go there: {{title}}", { title: say(x.title) })}
+            onClick={() => goPlace(x.go)}
+          >
+            {tr("Go there")} ›
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function CallRow({ s, c }: { s: GameState; c: StratCall }) {
+  const known = c.what != null && c.lo != null && c.hi != null,
+    show = (n: number) => numberShown(c.what!, n),
+    ok = known && c.end != null && c.end >= c.lo! && c.end <= c.hi!;
+  return (
+    <tr>
+      <td>
+        <b>{say(c.l)}</b>
+        <div className="tiny mute">
+          {tr("{{name}}, {{date}}", { name: person(s, c.by)?.name ?? tr("someone who left"), date: dateStr(s, c.day) })}
+        </div>
+      </td>
+      <td className="small">
+        {known
+          ? tr("{{what}}: {{lo}} to {{hi}}", { what: numberName(s, c.what!, c.pid), lo: show(c.lo!), hi: show(c.hi!) })
+          : tr("No number to judge it by")}
+      </td>
+      <td className="small num">
+        {!known ? "—" : c.end == null ? tr("To be checked on {{date}}", { date: dateStr(s, c.day + 90) }) : show(c.end)}
+      </td>
+      <td>
+        {known && c.end != null && (
+          <Pill k={ok ? "good" : c.end > c.hi! ? "info" : "warn"}>{ok ? tr("Right") : c.end > c.hi! ? tr("Higher") : tr("Lower")}</Pill>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+/** The advice you followed, what they expected and what happened. */
+function TrackRecord({ s }: { s: GameState }) {
+  const { calls, right, judged, waiting } = advisor(s).record,
+    [all, setAll] = useState(false);
+  if (!calls.length && !waiting.length) return null;
+  const old = waiting.filter((x) => s.day - x.day >= 60).length;
+  return (
+    <section className="card stack" style={{ gap: 8, marginBottom: 14 }} data-advisor-record>
+      <div>
+        <h2 style={{ margin: 0 }}>{tr("Track record")}</h2>
+        <span className="small mute">
+          {judged
+            ? tr("Forecasts that held: {{right}} of {{judged}}. Each is checked three months after you follow the advice.", {
+                right,
+                judged,
+              })
+            : tr("Nothing to judge yet: each forecast is checked three months after you follow the advice.")}
+        </span>
+      </div>
+      {old > 0 && (
+        <span className="small warn">
+          {tr("Advice waiting for over two months: {{n}}. A strategist nobody listens to loses morale.", { n: old })}
+        </span>
+      )}
+      {calls.length > 0 && (
+        <div className="scroll" style={{ overflowX: "auto" }}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>{tr("Advice you followed")}</th>
+                <th>{tr("They expected")}</th>
+                <th>{tr("It was")}</th>
+                <th>{tr("Result")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(all ? calls : calls.slice(0, 5)).map((c) => (
+                <CallRow key={`${c.id}-${c.day}`} s={s} c={c} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {calls.length > 5 && (
+        <button type="button" className="btn sm ghost" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? tr("Show less") : tr("Show all ({{n}})", { n: calls.length })}
+        </button>
+      )}
+    </section>
+  );
+}
+
 export function Advisor({ s }: Props) {
   const page = advisor(s),
     { report, metrics: m, strategist, review } = page;
@@ -326,7 +473,10 @@ export function Advisor({ s }: Props) {
       : !report.actions.length
         ? tr("There is nothing to add: the advisor has no actions today.")
         : "";
-  const row = (f: AdvisorFinding) => <FindingCard key={f.id} f={f} acts={report.actions.filter((a) => a.solves === f.id)} />;
+  const ahead = new Map(page.outlooks);
+  const row = (f: AdvisorFinding) => (
+    <FindingCard key={f.id} s={s} f={f} o={ahead.get(f.id)} acts={report.actions.filter((a) => a.solves === f.id)} />
+  );
   return (
     <>
       <div className="head slim">
@@ -375,6 +525,7 @@ export function Advisor({ s }: Props) {
           <small>{tr("#{{rank}} · {{heads}} people", { rank: m.rank, heads: m.heads })}</small>
         </div>
       </div>
+      <Soon s={s} />
       <section className="stack" style={{ gap: 10, marginBottom: 16 }} aria-label={tr("Findings")}>
         {urgent.map(row)}
         {!urgent.length && (
@@ -396,6 +547,7 @@ export function Advisor({ s }: Props) {
         )}
         {(all || !urgent.length) && rest.map(row)}
       </section>
+      <TrackRecord s={s} />
       {page.products.length > 0 && (strategist || review) && (area === "all" || area === "products") && <Portfolio s={s} page={page} />}
       <p className="tiny mute">
         {tr("Calculated from your own game with the same formulas as the simulation, all listed on the Engine screen.")}

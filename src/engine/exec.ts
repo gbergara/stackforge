@@ -323,6 +323,8 @@ interface Progress {
   size: number;
   /** each seat's most pressing finding */
   worries: [string, string][];
+  /** [#374] goals that pull in opposite directions, and the one the strategist would keep */
+  clashes: { a: string; b: string; pick: string; why: FeedText }[];
 }
 /** How the quarter's goals are going, by the rules that run them (dzygar/game/src/exec.rs). */
 export const progress = (s: GameState) => ask<Progress>(s, { q: "goals" });

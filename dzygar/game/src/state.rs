@@ -1058,11 +1058,47 @@ pub struct GameStateStratReview {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct GameStateStratTold {
+    pub id: String,
+    pub f: String,
+    pub by: String,
+    pub day: Num,
+    pub l: FeedText,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct GameStateStratCall {
+    pub id: String,
+    pub f: String,
+    pub by: String,
+    pub day: Num,
+    pub l: FeedText,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub what: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pid: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<Num>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lo: Option<Num>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hi: Option<Num>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<Num>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateStrat {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub was: Option<GameStateStratWas>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub review: Option<GameStateStratReview>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub told: Option<Vec<GameStateStratTold>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calls: Option<Vec<GameStateStratCall>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub said: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
