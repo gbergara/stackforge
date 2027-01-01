@@ -80,6 +80,8 @@ export const ROLES: Role[] = [
 ];
 /** Roles that are a C-level seat by themselves, whatever the ladder: CEO, COO and CSO. A company has one of each. */
 export const topRole = (role: string) => ["ceo", "coo", "cso"].includes(role);
+/** A post for a C-level, who works outside the teams (`c_level` in dzygar/game/src/posting.rs). */
+export const cLevelPost = (j: { role: string; lvl: number; mgr?: boolean }) => topRole(j.role) || (!!j.mgr && j.lvl >= TOP_MGR);
 /** [#131] the jobs that exist in a year */
 export const rolesIn = <T extends { from?: number }>(rs: T[], y: number) => rs.filter((r) => !r.from || y >= r.from);
 export const roleOf = (

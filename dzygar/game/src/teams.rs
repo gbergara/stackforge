@@ -9,6 +9,7 @@ use crate::js::{round, text};
 use crate::json::Num;
 use crate::needs::{duty_of, team_for};
 use crate::orgs;
+use crate::posting::c_level_post;
 use crate::split::{
     Places, all_products, back_office, builds_only, by_workload, covers, duties, follow_products,
     give_share, is_project, key,
@@ -298,6 +299,10 @@ pub fn new_team(s: &mut GameState, name: &str, wanted: &[String], product: Optio
 pub fn jobs_home(s: &mut GameState) -> usize {
     let mut n = 0;
     for i in 0..s.jobs.len() {
+        if c_level_post(&s.jobs[i]) {
+            s.jobs[i].team.clear();
+            continue;
+        }
         let role = s.jobs[i].role.clone();
         let duty = duty_of(&role);
         let does = |t: &Team| duties(t).iter().any(|d| d == duty);

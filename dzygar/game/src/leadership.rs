@@ -16,7 +16,7 @@ use crate::layoffs::hiring_freeze;
 use crate::leavers::first_word;
 use crate::living::market_pay;
 use crate::needs::{Ask, Needs, asks, duty_of, pooled, team_for};
-use crate::posting::{Post, place, post_job};
+use crate::posting::{Post, c_level_post, place, post_job};
 use crate::runway::{SAFE_MONTHS, pace};
 use crate::split::duties;
 use crate::state::{FeedMessage, GameState, Person, Team};
@@ -79,6 +79,10 @@ fn graicunas(n: f64) -> f64 {
 /// Open posts move to the team whose work they are for.
 fn rehome(s: &mut GameState) {
     for i in 0..s.jobs.len() {
+        if c_level_post(&s.jobs[i]) {
+            s.jobs[i].team.clear();
+            continue;
+        }
         let role = s.jobs[i].role.clone();
         let duty = duty_of(&role);
         let has = |t: &Team| duties(t).iter().any(|d| d == duty);

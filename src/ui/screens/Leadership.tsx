@@ -81,7 +81,8 @@ function seatFactLabel(f: SeatFact): string {
   }
 }
 
-const JOB: Record<string, string> = {
+/** The post for each seat, as the hiring form names it. */
+export const JOB: Record<string, string> = {
   exec: "ceo:7",
   eng: "backend:7",
   marketing: "marketer:7",

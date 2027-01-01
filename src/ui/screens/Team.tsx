@@ -54,7 +54,7 @@ import {
   type Team as TeamT,
   type TargetRef,
 } from "../../engine";
-import { CHANNELS, CNAME, LV, MG, NAMES, TOP_MGR, flag, roleOf, topRole } from "../../engine/data/people";
+import { CHANNELS, CNAME, LV, MG, NAMES, TOP_MGR, cLevelPost, flag, roleOf, topRole } from "../../engine/data/people";
 import { CITIES, cityById, homeCc } from "../../engine/data/offices";
 import { ToolOptions } from "../ToolOptions";
 import { ROLE_OPTIONS } from "../../engine/hiring";
@@ -975,11 +975,11 @@ function mgrPositions(s: GameState): { v: string; l: string; taken?: string }[] 
   const leads = rolesIn(ROLE_OPTIONS, year(s))
     .filter((r) => r.d !== "exec")
     .map((r) => r.id);
-  const ceo = s.people.find((p) => p.role === "ceo"),
-    coo = s.people.find((p) => p.role === "coo");
+  const top = (role: string, l: string) => ({ v: `${role}:${TOP_MGR}`, l, taken: s.people.find((p) => p.role === role)?.name });
   const out: { v: string; l: string; taken?: string }[] = [
-      { v: `ceo:${TOP_MGR}`, l: tr("CEO (chief executive): you become Founder & Chair"), taken: ceo?.name },
-      { v: `coo:${TOP_MGR}`, l: tr("COO (chief operating officer)"), taken: coo?.name },
+      top("ceo", tr("CEO (chief executive): you become Founder & Chair")),
+      top("coo", tr("COO (chief operating officer)")),
+      top("cso", tr("CSO (chief strategy officer)")),
     ],
     seen = new Set<string>();
   for (let lvl = 3; lvl <= TOP_MGR; lvl++)
@@ -1024,7 +1024,7 @@ function BriefLine({ s, j }: { s: GameState; j: JobPost }) {
   if (!hr.cap && !bym)
     return s.delegate.hiring && !hiring(s).deciders[j.id] ? (
       <div className="small warn" style={{ marginTop: 4 }}>
-        {tr("No team lead: you choose who to hire.")}
+        {cLevelPost(j) ? tr("You choose who gets a C-level job.") : tr("No team lead: you choose who to hire.")}
       </div>
     ) : null;
   const who = (bym?.name ?? recruiting.posts.find(([id]) => id === j.id)?.[1] ?? hr.who).split(" ")[0];
@@ -1243,7 +1243,7 @@ export function JobDetail({ s, j }: { s: GameState; j: JobPost }) {
       staleJobs(s).some((x) => x.id === j.id),
     ),
     team = s.teams.find((t) => t.id === j.team),
-    teamName = team ? teamLabel(team) : tr("No team");
+    teamName = team ? teamLabel(team) : cLevelPost(j) ? tr("Leadership") : tr("No team");
   return (
     <div className="stack jobdetail" style={{ gap: 12 }}>
       <div className="stack" style={{ gap: 4 }}>
@@ -1434,7 +1434,8 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
     };
   });
   const [pickedTeam, setPickedTeam] = useState(() => s.teams.find((t) => t.id === pre?.team)?.id);
-  const team = pickedTeam ?? teamForRole(s, f.role);
+  // a C-level leads from outside the teams: there is none to choose
+  const team = cLevelPost(f) ? "" : (pickedTeam ?? teamForRole(s, f.role));
   // [M119] keep the chosen office one with room for this way of working
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the way of working or the office changes (the state object is changed in place)
   useEffect(() => {
@@ -1660,19 +1661,21 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
             ))}
           </select>
         </div>
-        <div className="field">
-          <label htmlFor="jt">{tr("Team")}</label>
-          <TeamPicker
-            s={s}
-            id="jt"
-            label={tr("Team")}
-            value={team}
-            onChange={(v) => {
-              setPickedTeam(v);
-              setJobArmed(false);
-            }}
-          />
-        </div>
+        {!cLevelPost(f) && (
+          <div className="field">
+            <label htmlFor="jt">{tr("Team")}</label>
+            <TeamPicker
+              s={s}
+              id="jt"
+              label={tr("Team")}
+              value={team}
+              onChange={(v) => {
+                setPickedTeam(v);
+                setJobArmed(false);
+              }}
+            />
+          </div>
+        )}
         <div className="field">
           <label htmlFor="jg">{tr("Must know")}</label>
           <select id="jg" value={f.lang} onChange={(e) => setF({ ...f, lang: e.target.value })}>
@@ -2306,24 +2309,30 @@ function Hiring({ s }: { s: GameState }) {
           </p>
         ) : (
           <div className="stack" style={{ gap: 0 }}>
-            {[...s.teams, null].map((tm) => {
-              const js = s.jobs.filter((j) => (tm ? j.team === tm.id : !s.teams.some((t) => t.id === j.team)));
+            {[...s.teams, "top" as const, null].map((g) => {
+              const tm = g === "top" ? null : g,
+                place = (j: JobPost) => s.teams.find((t) => t.id === j.team) ?? (cLevelPost(j) ? "top" : null),
+                js = s.jobs.filter((j) => place(j) === g);
               if (!js.length) return null;
               const apps = js.reduce((n, j) => n + j.apps.length, 0);
               return (
-                <section key={tm?.id ?? "none"} className="jobs-group">
+                <section key={tm?.id ?? (g ? "top" : "none")} className="jobs-group">
                   <div
                     className="row between jobs-group-head"
                     style={{ borderBottom: `2px solid ${tm?.color ?? "var(--line)"}`, padding: "10px 14px 4px" }}
                   >
-                    <h3 style={{ margin: 0 }}>{tm ? teamLabel(tm) : tr("No team")}</h3>
+                    <h3 style={{ margin: 0 }}>{tm ? teamLabel(tm) : g ? tr("Leadership") : tr("No team")}</h3>
                     <span className="small mute">
                       {tr("{{v0}} open position{{v1}} · {{apps}} applicant{{v3}} · {{v4}}", {
                         v0: js.reduce((q, j) => q + (j.count ?? 1), 0),
                         v1: js.reduce((q, j) => q + (j.count ?? 1), 0) === 1 ? "" : "s",
                         apps,
                         v3: apps === 1 ? "" : "s",
-                        v4: tm ? tr("{{length}} people now", { length: tm.members.length }) : tr("pick a team when you hire"),
+                        v4: tm
+                          ? tr("{{length}} people now", { length: tm.members.length })
+                          : g
+                            ? tr("they lead a department, outside the teams")
+                            : tr("pick a team when you hire"),
                       })}
                     </span>
                   </div>
@@ -2334,7 +2343,7 @@ function Hiring({ s }: { s: GameState }) {
                         ...new Set(
                           mine.map((j) => {
                             const t = s.teams.find((x) => x.id === j.team);
-                            return t ? teamLabel(t) : tr("no team");
+                            return t ? teamLabel(t) : g ? tr("Leadership") : tr("no team");
                           }),
                         ),
                       ];
@@ -2343,10 +2352,13 @@ function Hiring({ s }: { s: GameState }) {
                           <div>
                             <b>{tr("{{length}} post{{v1}} still with you", { length: mine.length, v1: mine.length === 1 ? "" : "s" })}</b>
                             <p>
-                              {tr("No team lead to hire for")} {ts.join(", ")}
-                              {tr(
-                                ". Pick the applicants yourself, hand the post to a recruiter, or promote a lead (Team → Top performers or the org chart's suggested leads).",
-                              )}
+                              {g
+                                ? tr(
+                                    "C-level jobs are yours to fill until you hire a CEO. Pick the applicants yourself, or hand the post to a recruiter.",
+                                  )
+                                : `${tr("No team lead to hire for")} ${ts.join(", ")}${tr(
+                                    ". Pick the applicants yourself, hand the post to a recruiter, or promote a lead (Team → Top performers or the org chart's suggested leads).",
+                                  )}`}
                             </p>
                           </div>
                         </div>
@@ -2388,7 +2400,7 @@ function Hiring({ s }: { s: GameState }) {
                                 )}
                                 {j.lang && <div className="tiny dim">{tr("Must know {{tool}}", { tool: j.lang })}</div>}
                               </td>
-                              <td data-label={tr("Team")}>{team ? teamLabel(team) : tr("No team")}</td>
+                              <td data-label={tr("Team")}>{team ? teamLabel(team) : cLevelPost(j) ? tr("Leadership") : tr("No team")}</td>
                               <td data-label={tr("Level")}>{level}</td>
                               <td data-label={tr("Location")}>{jobPlace(s, j)}</td>
                               <td data-label={tr("Salary")} className="r num">

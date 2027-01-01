@@ -16,6 +16,7 @@ use crate::living::Place;
 use crate::managers::back_office_lead;
 use crate::outsourcing::{employer_security, security_for, security_rate};
 use crate::payreview::suggested_budget;
+use crate::posting::c_level_post;
 use crate::rng::fnv;
 use crate::runway::{EASY_MONTHS, pace};
 use crate::state::{
@@ -339,11 +340,14 @@ fn pay_line(s: &GameState, k: &str, merit: f64, tier: usize) -> f64 {
         };
         a + *p.salary * part
     });
-    let Some(t) = team.filter(|_| tier >= 2) else {
+    if tier < 2 {
         return v;
-    };
+    }
     let rate = security_rate(s.head_country(), s.year());
-    let posts = s.jobs.iter().filter(|j| j.team == t.id);
+    let posts = s.jobs.iter().filter(|j| match team {
+        Some(t) => j.team == t.id,
+        None => k == "leadership" && c_level_post(j),
+    });
     v + posts.fold(0.0, |a, j| a + *j.sal * (1.0 + rate) * 0.5)
 }
 

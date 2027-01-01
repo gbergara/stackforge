@@ -17,6 +17,7 @@ use crate::leavers::first_word;
 use crate::living::{Place, market_pay, role_pay};
 use crate::outsourcing::employer_security;
 use crate::payreview::pay_draw;
+use crate::posting::c_level_post;
 use crate::staff::seat_holder;
 use crate::state::{Applicant, FeedMessage, GameState, Inbound, JobPost, JobPostBrief, Person};
 use crate::tables::{interp, tables};
@@ -351,10 +352,14 @@ fn recruiter(s: &mut GameState, at: usize) -> Option<usize> {
     Some(i)
 }
 
-/// [M120] Who hires for a post when hiring is delegated: the team's lead, or whoever answers for them.
+/// [M120] Who hires for a post when hiring is delegated: the team's lead, or whoever answers for them. A C-level is
+/// chosen by a hired CEO, or by you.
 pub fn hiring_manager(s: &GameState, j: &JobPost) -> Option<usize> {
-    let t = s.teams.iter().find(|t| t.id == j.team)?;
     let at = |id: &str| s.people.iter().position(|p| p.id == id);
+    if c_level_post(j) {
+        return s.people.iter().position(|p| p.role == "ceo");
+    }
+    let t = s.teams.iter().find(|t| t.id == j.team)?;
     let staff = |i: &usize| !is_founder(&s.people[*i]);
     let leads = t.members.iter().filter_map(|id| at(id)).filter(staff);
     let leads = leads.filter(|i| lead_share(&s.people[*i]) > 0.0);

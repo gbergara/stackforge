@@ -1,9 +1,12 @@
-import { act, genApp, newGame, registerNow } from "../testPlay";
+import { act, genApp, newGame, registerNow, rehomeJobs } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { seatHolder, seatOf } from "../engine/exec";
+import { hiring } from "../engine/jobMarket";
 import { titleOf } from "../engine/people";
+import { ROLES, topRole } from "../engine/data/people";
+import { JOB } from "./screens/Leadership";
 import { JobForm } from "./screens/Team";
 
 globalThis.sessionStorage ??= { getItem: () => null, removeItem: () => {} } as unknown as Storage;
@@ -34,11 +37,52 @@ it("offers product, security, legal and COO positions in the job form", () => {
   expect(html).toContain('value="coo:7">COO (chief operating officer)');
 });
 
+it("lists every C-level job there is, and opens on the one a seat asks for", () => {
+  const s = setup();
+  const show = () => renderToStaticMarkup(createElement(JobForm, { s, close: () => {} }));
+  for (const r of ROLES.filter((x) => topRole(x.id))) expect(show()).toContain(`value="${r.id}:7"`);
+  for (const post of Object.values(JOB)) {
+    vi.stubGlobal("sessionStorage", { getItem: () => post, removeItem: () => {} });
+    expect(show()).toContain(`value="${post}" selected=""`);
+  }
+  vi.unstubAllGlobals();
+});
+
+it("asks for a team only when the job belongs to one", () => {
+  const s = setup();
+  const form = (post: string) => {
+    vi.stubGlobal("sessionStorage", { getItem: () => post, removeItem: () => {} });
+    const html = renderToStaticMarkup(createElement(JobForm, { s, close: () => {} }));
+    vi.unstubAllGlobals();
+    return html;
+  };
+  for (const post of Object.values(JOB)) expect(form(post)).not.toContain('for="jt"');
+  for (const post of ["backend", "pm:4", "security:6"]) expect(form(post)).toContain('for="jt"');
+});
+
+it("a C-level post from an older game leaves its team, and a hired CEO fills it", () => {
+  const s = setup();
+  const post = { t: "postJob", lvl: 7, mgr: true, team: s.teams[0].id, remote: "remote", chan: "board", lang: "", sal: 20000 };
+  act(s, { ...post, role: "pm" } as never);
+  s.jobs[0].team = s.teams[0].id;
+  rehomeJobs(s);
+  expect(s.jobs[0].team).toBe("");
+  s.delegate.hiring = true;
+  expect(hiring(s).deciders[s.jobs[0].id]).toBeUndefined();
+  act(s, { ...post, role: "ceo" } as never);
+  const j = s.jobs[0],
+    a = genApp(s, j);
+  j.apps.push(a);
+  act(s, { t: "hire", job: j.id, app: a.id, salary: 60000 });
+  expect(hiring(s).deciders[s.jobs[0].id]).toBe(s.people.find((p) => p.role === "ceo")!.id);
+});
+
 for (const c of [
   { role: "pm", lvl: 7, title: "Chief Product Officer", seat: "product" },
   { role: "security", lvl: 7, title: "CISO", seat: "security" },
   { role: "lawyer", lvl: 7, title: "General Counsel", seat: "legal" },
   { role: "coo", lvl: 7, title: "COO", seat: "coo" },
+  { role: "cso", lvl: 7, title: "CSO", seat: "cso" },
 ] as const) {
   it(`hires a ${c.title} and fills the ${c.seat} seat`, () => {
     const s = setup();
@@ -55,6 +99,7 @@ for (const c of [
     });
     expect(msg, msg).toContain("Job posted");
     const j = s.jobs[0];
+    expect(j.team).toBe(""); // they lead from outside the teams, whatever the post asked for
     const a = genApp(s, j);
     j.apps.push(a);
     const hired = act(s, { t: "hire", job: j.id, app: a.id, salary: 60000 });
@@ -63,6 +108,7 @@ for (const c of [
     expect(p!.track).toBe("mgr");
     expect(p!.level).toBe(c.lvl);
     expect(titleOf(p!)).toBe(c.title);
+    expect(s.teams.every((t) => !t.members.includes(p!.id))).toBe(true);
     expect(seatOf(p!, s)).toBe(c.title);
     expect(seatHolder(s, c.seat).who?.id).toBe(p!.id);
   });

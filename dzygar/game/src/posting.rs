@@ -192,6 +192,13 @@ fn pays(s: &GameState, o: &Post) -> f64 {
     market(s, &as_job(o), &o.remote, from)
 }
 
+/// A post for a C-level: they lead a department from outside the teams, so it belongs to none (`crew::is_c_level`).
+pub fn c_level(role: &str, lvl: f64, mgr: Option<bool>) -> bool {
+    top_role(role) || (mgr == Some(true) && lvl >= TOP_MANAGER)
+}
+pub fn c_level_post(j: &JobPost) -> bool {
+    c_level(&j.role, *j.lvl, j.mgr)
+}
 /// Opens the job, or says why not.
 pub fn post_job(s: &mut GameState, mut o: Post) -> Result<(), FeedMessage> {
     let no = |key: &str| Err(msg(key, &[]));
@@ -203,7 +210,9 @@ pub fn post_job(s: &mut GameState, mut o: Post) -> Result<(), FeedMessage> {
             Some(_) => {}
         }
     }
-    if !s.teams.iter().any(|t| t.id == o.team) {
+    if c_level(&o.role, o.lvl, o.mgr) {
+        o.team.clear();
+    } else if !s.teams.iter().any(|t| t.id == o.team) {
         let Some(t) = s.teams.first() else {
             return no("You have no team to hire into.");
         };
