@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.162.1](https://github.com/gbergara/stackforge/compare/v0.162.0...v0.162.1) (2027-01-01)
+
+### 🐛 Fixes
+
+* **tax:** an accredited IT company in Russia pays the reduced profit tax (fixes [#410](https://github.com/gbergara/stackforge/issues/410)) ([b90db8f](https://github.com/gbergara/stackforge/commit/b90db8f82817aa1a0ef0b21b108f98864840bacb))
+
 ## [0.162.0](https://github.com/gbergara/stackforge/compare/v0.161.0...v0.162.0) (2026-12-31)
 
 ### ✨ Features
