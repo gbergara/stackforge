@@ -136,6 +136,7 @@ export function fmtMoney(n: number, digits = 0, unit = "") {
   return (n < 0 && r > 0 ? "−" : "") + eur(f.format(r), unit);
 }
 export const fmt$ = (n: number) => fmtMoney(n);
+export const fmt$2 = (n: number) => fmtMoney(n, 2);
 export const fmtK = (n: number) => {
   const a = Math.abs(n),
     sg = n < 0 ? "−" : "";

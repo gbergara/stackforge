@@ -8,9 +8,19 @@ use crate::money::demand;
 use crate::state::{GameState, Product, ProductStack, Rival};
 use crate::tables::{Category, Industry, Rule, interp, tables};
 
-/// Price elasticity of demand for businesses and for consumers.
-const ELASTIC_B2B: f64 = 1.1;
-const ELASTIC_CONSUMER: f64 = 1.8;
+/// How far buyers' budgets spread (the deviation of their logarithm) for businesses and for consumers, who are closer to
+/// each other and so react more to a price.
+const SPREAD_B2B: f64 = 0.8;
+const SPREAD_CONSUMER: f64 = 0.6;
+/// How much a price counts when buyers choose between products.
+const WEIGHT_B2B: f64 = 0.3;
+const WEIGHT_CONSUMER: f64 = 0.5;
+/// What a star more than the usual lets you charge, and the usual.
+const STAR: f64 = 0.15;
+const USUAL_STARS: f64 = 3.6;
+/// How much of the way to a new market price goes by in a month, and how much of an old game's buyers' habits stays.
+const MOVES: f64 = 0.15;
+const STAYS: f64 = 0.75;
 const PHONES: [&str; 4] = ["ios", "android", "rn", "flutter"];
 
 /// How fast more advertising drives users away.
@@ -40,8 +50,13 @@ impl Product {
         let rules = self.sold_to().map_or(&[][..], |i| &i.rules);
         rules.iter().filter(|r| !r.f.is_empty())
     }
-    /// The usual price of a product like this.
+    /// What the market expects to pay for this product today.
     pub fn usual_price(&self) -> f64 {
+        let moved = self.mkt.filter(|_| !self.ads());
+        self.base_price() * moved.map_or(1.0, |m| *m)
+    }
+    /// The price for its kind, before the year, rivals and its rating move it.
+    pub fn base_price(&self) -> f64 {
         let base = tables().models.get(&self.model).map_or(1.0, |m| m.price);
         let business = if self.category().b2b && !self.ads() {
             1.5
@@ -59,25 +74,54 @@ impl Product {
     pub fn best_ads(&self) -> f64 {
         round((self.usual_price() / AD_STEEPNESS) * 100.0) / 100.0
     }
-    /// Buyers who can afford it at all: willingness to pay is lognormal.
+    /// Companies with the budget for it, when sales talk to them.
     pub fn can_pay(&self) -> f64 {
         if self.ads() {
             return 1.0;
         }
-        let share = |ratio: f64| 1.0 - normal((ratio.max(1e-9) / 3.0).ln() / 0.8);
-        (share(*self.price / self.usual_price()) / share(1.0)).min(1.0)
+        self.buyers_at(*self.price).min(1.0)
+    }
+    /// Buyers at a price, against those at the usual one.
+    pub fn buyers_at(&self, price: f64) -> f64 {
+        willing(price / self.usual_price(), self.category().b2b)
     }
     /// Sales at this price against the usual one.
     pub fn price_effect(&self) -> f64 {
         if self.ads() {
             return 1.0;
         }
-        let e = if self.category().b2b {
-            ELASTIC_B2B
-        } else {
-            ELASTIC_CONSUMER
-        };
-        pow(self.usual_price() / self.price.max(0.1), e).clamp(0.0, 3.0) * self.can_pay()
+        if self.mkt.is_none() {
+            return self.old_effect();
+        }
+        self.buyers_at(*self.price) * self.ease.map_or(1.0, |e| *e)
+    }
+    /// Changes the price: buyers the new one is too much for cancel at once, but who owns a licence keeps it.
+    pub fn set_price(&mut self, to: f64) {
+        let before = self.price_effect();
+        let habit = |p: &Self| p.old_effect() / p.buyers_at(*p.price).max(1e-6) - 1.0;
+        // what's left of an older game's buyers' habits, now at the new price
+        let left = self.ease.map(|e| {
+            let all = habit(self);
+            if all.abs() < 0.02 {
+                0.0
+            } else {
+                ((*e - 1.0) / all).clamp(0.0, 1.0)
+            }
+        });
+        self.price = Num(to.min(self.usual_price() * 1_000.0).max(0.1));
+        self.ease = left
+            .filter(|x| *x > 0.0)
+            .map(|x| Num(1.0 + x * habit(self)));
+        if before > 0.0 && self.model != "once" {
+            *self.paying *= (self.price_effect() / before).min(1.0);
+        }
+    }
+    /// [#413] How buyers reacted in games from before v0.166: where those products start from.
+    fn old_effect(&self) -> f64 {
+        let e = if self.category().b2b { 1.1 } else { 1.8 };
+        let ratio = self.price.max(0.1) / self.base_price();
+        let share = |ratio: f64| 1.0 - normal((ratio.max(1e-9) / 3.0).ln() / 0.8);
+        pow(1.0 / ratio, e).clamp(0.0, 3.0) * (share(ratio) / share(1.0)).min(1.0)
     }
     /// More advertising than usual drives users away.
     pub fn ad_churn(&self) -> f64 {
@@ -87,6 +131,83 @@ impl Product {
         (AD_STEEPNESS * (*self.price / self.usual_price() - 1.0))
             .exp()
             .clamp(0.6, 8.0)
+    }
+}
+
+/// [#413] Buyers at a price (in times the market's) against those at the market's: each has a most they would pay, and
+/// those are log-normal (Jedidi & Zhang 2002). The market's price is the one that earns the most, as where sellers have
+/// settled: there, 1% more on the price loses 1% of the buyers (Lerner 1934, at no cost per copy).
+pub fn willing(ratio: f64, b2b: bool) -> f64 {
+    // `middle`: where the hazard of the normal equals the spread, so that revenue peaks at a ratio of 1
+    let (spread, middle) = if b2b {
+        (SPREAD_B2B, 0.003)
+    } else {
+        (SPREAD_CONSUMER, -0.331)
+    };
+    let pays = |z: f64| 1.0 - normal(z);
+    pays(middle + ratio.max(1e-9).ln() / spread) / pays(middle)
+}
+/// What software costs this year against 1998.
+pub fn software_prices(s: &GameState) -> f64 {
+    let all = &tables().software;
+    interp(all, s.year_frac()) / interp(all, 1998.0)
+}
+/// What a rating does to a price (hedonic prices: Rosen 1974).
+pub fn worth_of(stars: f64) -> f64 {
+    exp(STAR * (stars - USUAL_STARS))
+}
+/// What moves the market's price of a product, each in times the price for its kind.
+#[derive(Clone, Copy, Serialize)]
+pub struct Going {
+    pub year: f64,
+    pub rivals: f64,
+    pub rating: f64,
+}
+impl Going {
+    pub fn all(self) -> f64 {
+        (self.year * self.rivals * self.rating).clamp(0.3, 3.0)
+    }
+}
+/// Buyers judge a price by the ones they see (reference prices: Winer 1986): what rivals charge for the same rating, each
+/// counting by its pull, and what software costs that year, which counts as one more.
+pub fn going(s: &GameState, p: &Product) -> Going {
+    let (year, b2b) = (software_prices(s), p.category().b2b);
+    let (mut sum, mut weight) = (0.0, 1.0);
+    for x in s.rivals.iter().flatten() {
+        if x.cat != p.cat || x.gone.is_some() || x.model == "ads" {
+            continue;
+        }
+        let pull = attraction(*x.rating, *x.price, b2b, false, *x.brand);
+        sum += pull * (x.price.max(0.1) / worth_of(*x.rating) / year).ln();
+        weight += pull;
+    }
+    Going {
+        year,
+        rivals: exp(sum / weight),
+        rating: if *p.rating == 0.0 {
+            1.0
+        } else {
+            worth_of(*p.rating)
+        },
+    }
+}
+/// Each month the market's prices move a bit, and products from older games come closer to how buyers react now.
+pub fn prices_month(s: &mut GameState) {
+    for i in 0..s.products.len() {
+        if s.products[i].ads() {
+            continue;
+        }
+        let to = going(s, &s.products[i]).all();
+        let p = &mut s.products[i];
+        let Some(now) = p.mkt else {
+            let before = p.price_effect();
+            p.mkt = Some(Num(1.0));
+            p.ease = Some(Num(before / p.buyers_at(*p.price).max(1e-6)));
+            continue;
+        };
+        p.mkt = Some(Num(*now + MOVES * (to - *now)));
+        let left = p.ease.map(|e| 1.0 + (*e - 1.0) * STAYS);
+        p.ease = left.filter(|e| (e - 1.0).abs() > 0.02).map(Num);
     }
 }
 
@@ -236,7 +357,7 @@ pub fn bass(users: f64, size: f64, alone: f64, others: f64, dt: f64) -> f64 {
 
 /// [M102] How attractive a product is (Huff 1964, McFadden 1974): quality, price and brand.
 pub fn attraction(rating: f64, price: f64, b2b: bool, ads: bool, brand: f64) -> f64 {
-    let e = if b2b { ELASTIC_B2B } else { ELASTIC_CONSUMER };
+    let e = if b2b { WEIGHT_B2B } else { WEIGHT_CONSUMER };
     let price = if ads {
         pow(price.max(0.2), -0.7)
     } else {
@@ -260,7 +381,7 @@ pub fn pressure(s: &GameState, p: &Product) -> Pressure {
         let known = x.fx.p.clamp(0.5, 2.0);
         let brand = (0.7 + s.rep.min(100.0) / 150.0) * known;
         let rating = if *x.rating == 0.0 { 3.0 } else { *x.rating };
-        attraction(rating, *x.price / x.usual_price(), b2b, x.ads(), brand)
+        attraction(rating, *x.price / x.base_price(), b2b, x.ads(), brand)
     };
     let theirs = |x: &Rival| attraction(*x.rating, *x.price, b2b, x.model == "ads", *x.brand);
     let sold = s
@@ -344,13 +465,19 @@ pub fn new_rival(s: &mut GameState, cat: &str, since: f64, incumbent: bool) -> R
         ["ads", "freemium", "freemium", "sub"][s.rng().index(4)]
     };
     let (t, size) = (years(s) - c.from, c.size * hype(s, c));
+    let level = software_prices(s);
     let id = s.uid("rv");
     let name = rival_name(s);
     let mut r = s.rng();
     let rating = r
         .gauss(if incumbent { 3.7 } else { 3.4 }, 0.35)
         .clamp(2.4, 4.8);
-    let price = r.lognormal(1.0, 0.18);
+    let usual = if model == "ads" {
+        1.0
+    } else {
+        level * worth_of(rating)
+    };
+    let price = usual * r.lognormal(1.0, 0.18);
     let brand = r.lognormal(if incumbent { 1.2 } else { 0.8 }, 0.35);
     let users = if incumbent {
         size * adopted(c, t) * r.range(0.1, 0.3)

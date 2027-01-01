@@ -33,6 +33,7 @@ import { GEO } from "../src/engine/data/geo";
 import { BOX_SHARE, MEDIA_COST } from "../src/engine/data/hosting";
 import { INDUSTRY } from "../src/engine/data/industries";
 import { PLATFORM_SHARE } from "../src/engine/data/platforms";
+import { SOFTWARE_PRICES } from "../src/engine/data/softwarePrices";
 import { GEAR, PERKS } from "../src/engine/data/gear";
 import { CARS, HOMES, RENT_M2, interp } from "../src/engine/data/life";
 import { MEGAS } from "../src/engine/data/megacorps";
@@ -321,6 +322,7 @@ const tables = {
     rules: i.rules.map((r) => ({ from: r.from, l: r.l, f: r.f ?? "" })),
   })),
   devices: PLATFORM_SHARE,
+  software: SOFTWARE_PRICES,
   boxes: { desktop: BOX_SHARE.desktop, game: BOX_SHARE.game, media: MEDIA_COST },
   /** what the stock market pays for a software company's yearly sales */
   sector: SECTOR_MULT,

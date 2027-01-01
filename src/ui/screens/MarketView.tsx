@@ -9,7 +9,7 @@ const hireMarketing = (mgr = true) => {
   sessionStorage.setItem("sf.jobpos", mgr ? "marketer:4" : "marketer");
   openDeep("team", { team: "hiring" });
 };
-import { fmt$, fmtN, type GameState } from "../../engine";
+import { fmt$, fmt$2, fmtN, type GameState } from "../../engine";
 import { dispatch } from "../store";
 import type { Product } from "../../engine/types";
 import { rivalsIn } from "../../engine/rivals";
@@ -80,7 +80,8 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
   const [tab, setTab] = useState<"rivals" | "why">("rivals");
   const { tier, who } = openings(s),
     first = who?.split(" ")[0] ?? "",
-    usual = product(s, p).price.usual;
+    base = product(s, p).price.base;
+  const ads = (m: string) => m === "ads";
   const sh = product(s, p)
       .shares.map((x) => {
         const { name, users } = (x.mine ? s.products : s.rivals!).find((y) => y.id === x.id)!;
@@ -158,7 +159,15 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                         {tier > 0 && (
                           <>
                             <td className="r num">{(x.mine ? p.rating || 3 : rv!.rating).toFixed(1)}</td>
-                            <td className="r num">×{(x.mine ? p.price / usual : rv!.price).toFixed(2)}</td>
+                            <td className="r num">
+                              {x.mine
+                                ? fmt$2(s.products.find((y) => y.id === x.id)!.price)
+                                : ads(rv!.model) === ads(p.model)
+                                  ? fmt$2(base * rv!.price)
+                                  : ads(rv!.model)
+                                    ? tr("free, with ads")
+                                    : tr("paid")}
+                            </td>
                             <td className="r num">{x.a.toFixed(1)}</td>
                           </>
                         )}
@@ -184,7 +193,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
             {tier > 0 && (
               <p className="dim tiny">
                 {tr(
-                  "Share = each product's pull (rating, price against the market, brand and marketing) ÷ everyone's. Price ×1.00 is the market price. Your share sets how much of the market you can reach.",
+                  "Share = each product's pull (rating, price against the market, brand and marketing) ÷ everyone's. Your share sets how much of the market you can reach.",
                 )}
               </p>
             )}

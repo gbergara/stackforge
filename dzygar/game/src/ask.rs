@@ -26,6 +26,8 @@ use crate::{
 #[derive(Deserialize)]
 #[serde(tag = "q", rename_all = "camelCase")]
 enum Question {
+    /// what to charge for every product, and who says so
+    Pricing,
     /// investors: the next round, its odds and the advice on it
     Funding,
     /// how reliable and how safe every product is
@@ -553,6 +555,7 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
         )),
         Question::Equipment => json(&equipment_page::page(s)),
         Question::Products => json(&product_page::products(s)),
+        Question::Pricing => json(&crate::pricing::pricing(s)),
         Question::Openings => json(&market_page::page(s)),
         Question::Outlook { cat } => json(&market_page::outlook(s, &cat)),
         Question::Era { stack } => json(&crate::market::era(s, &stack)),

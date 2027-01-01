@@ -704,6 +704,7 @@ struct Lists {
     models: Vec<Model>,
     industries: Vec<Industry>,
     devices: Vec<[f64; 6]>,
+    software: Path,
     boxes: Boxes,
     multiples: Path,
     sector: Path,
@@ -825,6 +826,8 @@ pub struct Tables {
     pub models: Table<Model>,
     pub industries: Table<Industry>,
     /// year; use on computers, phones, tablets; phones on iOS, Android (%)
+    /// what software costs, year by year
+    pub software: Path,
     pub devices: Vec<[f64; 6]>,
     pub boxes: Boxes,
     /// what a software company is worth against its yearly revenue, by year
@@ -962,6 +965,7 @@ pub fn tables() -> &'static Tables {
             models: Table::new(l.models, |m| &m.id),
             industries: Table::new(l.industries, |i| &i.id),
             devices: l.devices,
+            software: l.software,
             boxes: l.boxes,
             multiples: l.multiples,
             sector: l.sector,

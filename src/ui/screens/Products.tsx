@@ -1,4 +1,5 @@
 import { HistoryEvent } from "../DealProducts";
+import { MarketPrice, PriceReview } from "../PriceReview";
 import { ProductTeams } from "./ProductTeams";
 import { LEGACY_CHURN, LEGACY_MAINT, LEGACY_NOTICE, legacyUsers } from "../../engine/oldVersion";
 import { TestPill } from "../testPill";
@@ -18,7 +19,7 @@ import { hashParam, openDeep, setHashParam, useDeepTab } from "../kit";
 import { PrivacyCard, SecurityCard } from "../privacyCard";
 import { MarketResearch, MarketView, StackAdvice } from "./MarketView";
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
-import { fmt$, fmtK, fmtMoney, fmtN, shortDate, year, type GameState, type Product } from "../../engine";
+import { fmt$, fmt$2, fmtK, fmtN, shortDate, year, type GameState, type Product } from "../../engine";
 import { person } from "../../engine/core";
 import { books, oneOffSales } from "../../engine/ledger";
 import { CATS, MODELS, MODEL_HOW, type CategoryId, type Model } from "../../engine/data/categories";
@@ -1058,9 +1059,11 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                         v1: (p.price / page.price.usual).toFixed(2),
                         v2: page.price.churn.toFixed(2),
                       })
-                    : tr("market expects {{v0}} · buyers ×{{v1}}", { v0: fmt$(page.price.usual), v1: page.price.buyers.toFixed(2) })}
+                    : tr("market expects {{v0}} · buyers ×{{v1}}", { v0: fmt$2(page.price.usual), v1: page.price.buyers.toFixed(2) })}
                 </span>
               </div>
+              {p.model !== "ads" && <MarketPrice s={s} p={p} />}
+              <PriceReview s={s} p={p} />
               {p.model === "ads" && Math.abs(p.price - page.price.ads) > 0.01 && (
                 <div className="row between small">
                   <span className="mute">
@@ -1281,7 +1284,6 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
   );
 }
 
-const fmt$2 = (v: number) => fmtMoney(v, 2);
 /** [#99] hosting side by side: this month's bill at your traffic, expected outages, and the effort to move */
 export function HostPicker({
   s,

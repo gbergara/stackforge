@@ -12,11 +12,12 @@ use crate::cuts::{cost_cuts, step};
 use crate::feed::{FeedText, Value, list, msg};
 use crate::group_page::{HEALTHY, advice, working};
 use crate::hr::keeps;
-use crate::js::{euros, fixed, grouped, pow, round, text};
+use crate::js::{euros, euros_cents, fixed, grouped, pow, round, text};
 use crate::json::{Json, Map, Num};
 use crate::market::{category, hype, needs_servers};
 use crate::needs::{Load, Needs};
 use crate::outsourcing::{employer_security, is_outsourcing};
+use crate::pricing::price_advice;
 use crate::privacy::security;
 use crate::ranking::ranking;
 use crate::reliability::coverage;
@@ -240,8 +241,11 @@ fn unsold(s: &GameState) -> Vec<&Product> {
     let nobody = |p: &&Product| *p.gtm.marketing <= 0.001 && *p.mrr >= 1_000.0 && !full(s, p);
     live(s).filter(nobody).collect()
 }
-fn low_price(p: &Product) -> bool {
-    !p.ads() && *p.price > 0.0 && *p.price < p.usual_price() * PRICE_LOW
+/// Well under the market, and whoever answers for prices would raise it: to what.
+fn low_price(s: &GameState, p: &Product) -> Option<f64> {
+    let low = !p.ads() && *p.price > 0.0 && *p.price < p.usual_price() * PRICE_LOW;
+    let r = low.then(|| price_advice(s, p)).flatten();
+    r.filter(|r| r.says == "raise").map(|r| r.to)
 }
 fn deep_debt(p: &Product) -> bool {
     p.frozen.is_none() && *p.debt >= DEBT_HIGH
@@ -811,11 +815,11 @@ impl Report {
             .lists(lines);
             self.add(found, vec![f]);
         }
-        let mut cheap: Vec<&Product> = live(s).filter(|p| low_price(p)).collect();
-        cheap.sort_by(|a, b| b.mrr.total_cmp(&a.mrr));
-        for p in cheap.into_iter().take(3) {
+        let cheap = live(s).filter_map(|p| Some((p, low_price(s, p)?)));
+        let mut cheap: Vec<(&Product, f64)> = cheap.collect();
+        cheap.sort_by(|a, b| b.0.mrr.total_cmp(&a.0.mrr));
+        for (p, to) in cheap.into_iter().take(3) {
             let usual = p.usual_price();
-            let to = round(usual * 0.9 * 100.0) / 100.0;
             let found = note(
                 format!("low-price-{}", p.id),
                 Info,
@@ -823,8 +827,8 @@ impl Report {
                 msg(
                     "You charge {{v0}}; customers expect about {{v1}}. A low price wins users, but it can leave money on the table.",
                     &[
-                        ("v0", euros(*p.price).into()),
-                        ("v1", euros(usual).into()),
+                        ("v0", euros_cents(*p.price).into()),
+                        ("v1", euros_cents(usual).into()),
                     ],
                 ),
                 "products",
@@ -835,9 +839,12 @@ impl Report {
                 &format!("raise-price-{}", p.id),
                 msg(
                     "Raise {{name}} to {{v0}}",
-                    &[("name", p.name.clone().into()), ("v0", euros(to).into())],
+                    &[
+                        ("name", p.name.clone().into()),
+                        ("v0", euros_cents(to).into()),
+                    ],
                 ),
-                is("Still 10% under the market."),
+                is("Still no more than the market pays."),
                 is("More revenue from every new customer"),
                 "products",
             );
@@ -1741,7 +1748,7 @@ pub fn done(s: &mut GameState, id: &str) -> bool {
         return gone(p, &|p| (*p.price - p.best_ads()).abs() < 0.005);
     }
     if let Some(p) = product("raise-price-") {
-        return gone(p, &|p| !low_price(p));
+        return gone(p, &|p| low_price(s, p).is_none());
     }
     if let Some(p) = product("pay-debt-") {
         return gone(p, &|p| !deep_debt(p) || share(p, *p.priorities.debt) >= 0.3);

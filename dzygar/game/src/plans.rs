@@ -13,7 +13,7 @@ use crate::fatigue::work_country;
 use crate::feed::{FeedText, Value, msg};
 use crate::funding::{advice, next_round};
 use crate::goals::{contracts_to_update, measure, underpaid};
-use crate::js::{euros, fixed, round, text};
+use crate::js::{euros, euros_cents, fixed, round, text};
 use crate::json::{Json, Num};
 use crate::leavers::first_word;
 use crate::market::category;
@@ -21,6 +21,7 @@ use crate::needs::{asks, build_has_room, demand, new_team, overstaffed, pooled};
 use crate::offers::adbudg;
 use crate::office_advice::Desks;
 use crate::planning::solves;
+use crate::pricing::price_advice;
 use crate::products::worst_part;
 use crate::rivals::best_opening;
 use crate::runway::{EASY_MONTHS, SAFE_MONTHS, pace, payroll};
@@ -163,21 +164,25 @@ impl Plan<'_> {
                 }
                 continue;
             }
-            let at = |key: &str| msg(key, &[("price", now.into()), ("v1", round(usual).into())]);
-            if now < usual * 0.75 {
+            let Some(r) = price_advice(self.s, p) else {
+                continue;
+            };
+            let at = |key: &str| {
+                let v = [
+                    ("price", euros_cents(now).into()),
+                    ("v1", euros_cents(usual).into()),
+                ];
+                msg(key, &v)
+            };
+            if r.says == "raise" && now < usual * 0.9 {
                 let why = at(
-                    "€{{price}} is well under the market's ≈€{{v1}}: you lose revenue on every customer for little extra demand.",
+                    "{{price}} is under the market's {{v1}}: you lose revenue on every customer for little extra demand.",
                 );
-                self.price(
-                    p,
-                    round(usual * 0.9),
-                    "Raise {{v0}}'s price to €{{v1}}",
-                    why,
-                );
-            } else if self.o.kind == "users" && now > usual * 1.25 {
+                self.price(p, r.to, "Raise {{v0}}'s price to €{{v1}}", why);
+            } else if r.says == "cut" && now > usual {
                 let why =
-                    at("At €{{price}} vs the market's €{{v1}}, price is what holds growth back.");
-                self.price(p, round(usual), "Lower {{v0}}'s price to €{{v1}}", why);
+                    at("At {{price}} vs the market's {{v1}}, price is what holds growth back.");
+                self.price(p, r.to, "Lower {{v0}}'s price to €{{v1}}", why);
             }
         }
     }

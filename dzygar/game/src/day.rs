@@ -14,8 +14,10 @@ use crate::{applicants, clients, collections, contracts, offers, outsourcing, st
 use crate::{
     banks, board, budget, careers, dayjob, deals, discovery, employment, exec, fatigue, home,
 };
-use crate::{closing, insolvency, jobhunt, layoffs, leadership, learn, office_advice};
-use crate::{offices, orgs, payreview, permits, personal, poach, privacy, products, prop_history};
+use crate::{closing, insolvency, jobhunt, layoffs, leadership, learn, market, office_advice};
+use crate::{
+    offices, orgs, payreview, permits, personal, poach, pricing, privacy, products, prop_history,
+};
 use crate::{property, pulse, ranking, registration, relocation, retention, rivals, staff, suits};
 use crate::{
     stalls, stocks, subsidiaries, sunset, tax_returns, unregistered, vacations, wages, work, world,
@@ -188,6 +190,7 @@ fn month(s: &mut GameState) {
     banks::loan_payments(s);
     property::offices_month(s);
     rivals::rivals(s);
+    market::prices_month(s);
     rivals::founders(s);
     visits::ukraine(s);
     privacy::privacy(s);
@@ -196,6 +199,7 @@ fn month(s: &mut GameState) {
     world::world_month(s);
     deals::deals(s);
     exec::quarter_start(s);
+    pricing::quarter(s);
     board::board(s);
     exec::month(s);
     all_hands(s);

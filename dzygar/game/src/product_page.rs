@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-use crate::market::{devices, hype};
+use crate::market::{Going, devices, going, hype};
 use crate::needs::support_need;
 use crate::products::{
     Seats, expected, missing_rules, quality, rating_now, rating_parts, seats, value,
@@ -26,6 +26,9 @@ struct Price {
     /// what the market expects, and the most the game takes
     usual: f64,
     most: f64,
+    /// the price for its kind, which rivals' prices are in times of, and what moves the market's from there
+    base: f64,
+    going: Going,
     /// buyers against the usual price
     buyers: f64,
     /// how much more people leave with this much advertising, and the rate that earns the most
@@ -95,6 +98,8 @@ fn page(s: &GameState, p: &Product) -> Page {
         agents: support_need(p),
         price: Price {
             usual: p.usual_price(),
+            base: p.base_price(),
+            going: going(s, p),
             most: p.usual_price() * 1_000.0,
             buyers: p.price_effect(),
             churn: p.ad_churn(),

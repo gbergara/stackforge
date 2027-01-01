@@ -37,12 +37,12 @@ describe("[#33] industry targeting", () => {
   it("finance: 2.7% of the market at 3.34× the price", () => {
     const { s, p } = setup(2005, "finance");
     expect(p.industry).toBe("finance");
-    expect(product(s, p).price.usual).toBeCloseTo(MODELS.sub.price * 1.5 * 3.34, 5);
-    expect(p.price).toBeCloseTo(product(s, p).price.usual, 5);
+    expect(product(s, p).price.base).toBeCloseTo(MODELS.sub.price * 1.5 * 3.34, 5);
+    expect(p.price).toBeCloseTo(product(s, p).price.usual, 2);
     expect(part(s, p)).toBeCloseTo(0.027, 5);
     act(s, { t: "industry", id: p.id, industry: "" });
     expect(part(s, p)).toBe(1);
-    expect(product(s, p).price.usual).toBeCloseTo(MODELS.sub.price * 1.5, 5);
+    expect(product(s, p).price.base).toBeCloseTo(MODELS.sub.price * 1.5, 5);
   });
 
   it("health in 2019: the rules' work is on the backlog first and it can't sell until it ships", () => {

@@ -521,6 +521,7 @@ const spares = (s: GameState, r: Rng) => {
 };
 export const ACTIONS: Record<string, Make> = {
   price: (s, r) => ({ t: "price", id: one(r, s.products), price: r.pick([0, r.range(0.5, 200), r.range(0, 1e5)]) }),
+  prices: (s, r) => ({ t: "prices", to: [[one(r, s.products), r.range(0.5, 200)]] }),
   priorities: (s, r) => ({
     t: "priorities",
     id: one(r, s.products),

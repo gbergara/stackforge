@@ -145,6 +145,16 @@ pub fn euros(n: f64) -> String {
     format!("{sign}€{}", grouped(r))
 }
 
+/// A price: €19, €4.50.
+pub fn euros_cents(n: f64) -> String {
+    let n = to_places(n, 2);
+    if n.fract() == 0.0 {
+        euros(n)
+    } else {
+        format!("€{}.{}", grouped(n.trunc()), &fixed(n.fract(), 2)[2..])
+    }
+}
+
 /// A count in few letters: 9,512, 25k or 3.4M.
 pub fn compact(n: f64) -> String {
     if n >= 1e6 {

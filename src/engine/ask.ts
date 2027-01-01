@@ -7,6 +7,7 @@ export type Question =
   | {
       q:
         | "funding"
+        | "pricing"
         | "reliability"
         | "privacy"
         | "goals"

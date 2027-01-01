@@ -1639,6 +1639,10 @@ pub struct Product {
     pub cat: String,
     pub model: String,
     pub price: Num,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mkt: Option<Num>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ease: Option<Num>,
     pub conv: Num,
     pub color: String,
     pub stack: ProductStack,

@@ -123,6 +123,7 @@ export type Action =
   | { t: "pickFeature"; id: string; feature: string }
   | { t: "autoPick"; id: string; v: boolean }
   | { t: "price"; id: string; price: number }
+  | { t: "prices"; to: [id: string, price: number][] }
   | { t: "setClauses"; nc: number; ip: boolean; conf: boolean }
   | { t: "updateClauses"; id?: string }
   | { t: "ipClaim"; name: string; amt: number; fight: boolean }

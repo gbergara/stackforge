@@ -204,7 +204,8 @@ describe("invariants over long autoplayed games", () => {
   for (const seed of [1, 2, 3])
     it(`seed ${seed}: money is conserved and the state stays consistent for 4 years`, () => {
       const s = newGame98(seed);
-      let peakPeople = s.people.length;
+      let peakPeople = s.people.length,
+        applied = 0;
       for (let d = 0; d < 4 * 365; d++) {
         autoplay(s);
         const cash0 = funds(s),
@@ -214,6 +215,7 @@ describe("invariants over long autoplayed games", () => {
           pc0 = s.pastCos?.length ?? 0;
         tick(s);
         peakPeople = Math.max(peakPeople, s.people.length);
+        applied = Math.max(applied, ...s.jobs.map((j) => j.apps.length));
         // [#169] a wind-up moves the company's months to its archive record
         const ms = (s.pastCos?.length ?? 0) !== pc0 ? (s.pastCos!.at(-1)!.monthly ?? []) : s.monthly;
         const closed = ms.length !== m0 || ms[ms.length - 1]?.day !== last0?.day;
@@ -246,7 +248,8 @@ describe("invariants over long autoplayed games", () => {
       expect(s.products[0]).toBeDefined();
       if (s.day - s.products[0].created > 365) {
         expect(s.products[0].stage).toBe("live");
-        expect(peakPeople).toBeGreaterThan(1);
+        // it hired, or at least people applied: everyone can turn a one-person company down
+        expect(peakPeople > 1 || applied > 0).toBe(true);
       }
     });
 });

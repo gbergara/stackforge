@@ -7,9 +7,11 @@ use crate::crew::department;
 use crate::feed::{Value, feed, msg};
 use crate::founders::founder;
 use crate::hr::legal;
-use crate::js::{euros, exp, fixed, grouped, pow, round, text};
+use crate::js::{euros, euros_cents, exp, fixed, grouped, pow, round, text};
 use crate::json::Num;
-use crate::market::{adopted, attraction, hype, hype_at, new_rival, years};
+use crate::market::{
+    adopted, attraction, hype, hype_at, new_rival, software_prices, worth_of, years,
+};
 use crate::rng::hash_gauss;
 use crate::staff::seat_holder;
 use crate::staff::top_role;
@@ -41,7 +43,7 @@ pub fn pulls(s: &GameState, c: &Category) -> Vec<(String, f64)> {
         .iter()
         .filter(|p| p.cat == c.id && p.stage != "dev");
     let ours = ours.map(|p| {
-        let price = *p.price / p.usual_price();
+        let price = *p.price / p.base_price();
         let a = attraction(stars(p), price, c.b2b, p.ads(), brand(s, p));
         (p.id.clone(), a)
     });
@@ -113,6 +115,7 @@ fn market_month(s: &mut GameState, c: &Category) {
     let hot = hype(s, c);
     let joined = adopted(c, years(s) - c.from);
     let size = c.size * hot;
+    let level = software_prices(s);
     let own = s.products.iter().filter(|p| p.cat == c.id);
     let ours = own.map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ");
     let there = s.products.iter().any(|p| p.cat == c.id && p.stage != "dev");
@@ -136,10 +139,15 @@ fn market_month(s: &mut GameState, c: &Category) {
         if hist.len() > HISTORY {
             hist.remove(0);
         }
-        // everything fades back toward the market's usual
+        // everything fades back toward the market's usual; the price, toward what that year pays for that rating
+        let usual = if x.model == "ads" {
+            1.0
+        } else {
+            level * worth_of(*x.rating)
+        };
         let rating = *x.rating + 0.04 * (3.6 - *x.rating) + noise;
         x.rating = Num(cents(rating.clamp(1.5, 4.9)));
-        x.price = Num(cents(*x.price + 0.04 * (1.0 - *x.price)));
+        x.price = Num(cents(*x.price + 0.04 * (usual - *x.price)));
         x.brand = Num(cents((*x.brand + 0.04 * (1.0 - *x.brand)).min(3.0)));
         let (name, since) = (x.name.clone(), *x.since);
         let who = || ("v0", name.as_str().into());
@@ -319,7 +327,7 @@ pub struct Opening {
 }
 /// Every market open today, the best first.
 pub fn openings(s: &GameState) -> Vec<Opening> {
-    let (now, year) = (years(s), s.year());
+    let (now, year, level) = (years(s), s.year(), software_prices(s));
     let look = |c: &'static Category| {
         let h = hype(s, c);
         let momentum = hype_at(c, now + 2.0) / h;
@@ -346,7 +354,7 @@ pub fn openings(s: &GameState) -> Vec<Opening> {
             let a_user = match id {
                 "once" => (m.conv * m.price) / 24.0,
                 _ => m.conv * m.price * if c.b2b && id != "ads" { 1.5 } else { 1.0 },
-            };
+            } * if id == "ads" { 1.0 } else { level };
             (
                 id,
                 a_user
@@ -409,7 +417,13 @@ fn advice(s: &GameState, x: &Rival, p: &Product, price: f64) -> Option<Value> {
     let ours = attraction(stars(p), *x.price, c.b2b, p.ads(), brand(s, p));
     let share = ours / (total - me + ours).max(1e-9);
     let now = me / if total == 0.0 { 1.0 } else { total };
-    let real = (share / now.max(1e-9)) * (price / *p.price);
+    // a lower price also suits more buyers, whoever else sells
+    let suits = if p.ads() {
+        1.0
+    } else {
+        p.buyers_at(price) / p.buyers_at(*p.price).max(1e-9)
+    };
+    let real = (share / now.max(1e-9)) * suits * (price / *p.price);
     let skill = leader_skill(who);
     let key = format!("{}:{}:pricewar", text(*s.day), p.id);
     let seen = real * exp(0.3 * (1.0 - skill / 100.0) * hash_gauss(&key));
@@ -440,13 +454,13 @@ fn price_war(s: &mut GameState, i: usize, f: &Founder, at: usize) {
     x.price = Num(cents(*x.price * 0.75));
     let x = x.clone();
     let p = &s.products[at];
-    let price = cents(p.usual_price() * *x.price);
+    let price = cents(p.base_price() * *x.price);
     let base = msg(
-        "{{founder}}, its founder, cut prices by 25% to win back users from {{name}}: they now charge ×{{v0}} the market price. Matching keeps your users but earns less from each; holding keeps your margin while price-sensitive users drift away. Price cuts fade over the months.",
+        "{{founder}}, its founder, cut prices by 25% to win back users from {{name}}: they now charge {{v0}}. Matching keeps your users but earns less from each; holding keeps your margin while price-sensitive users drift away. Price cuts fade over the months.",
         &[
             ("founder", f.name.clone().into()),
             ("name", p.name.clone().into()),
-            ("v0", fixed(*x.price, 2).into()),
+            ("v0", euros_cents(price).into()),
         ],
     );
     let body = match advice(s, &x, p, price) {
@@ -458,7 +472,7 @@ fn price_war(s: &mut GameState, i: usize, f: &Founder, at: usize) {
     };
     let choices = vec![
         (
-            msg("Match · {{v0}}", &[("v0", euros(price).into())]),
+            msg("Match · {{v0}}", &[("v0", euros_cents(price).into())]),
             json!({ "t": "price", "id": p.id, "price": Num(price) }),
         ),
         (msg("Hold your price", &[]), json!({ "t": "noop" })),

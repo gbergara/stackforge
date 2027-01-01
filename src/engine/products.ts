@@ -24,7 +24,16 @@ export interface ProductPage {
   agents: number;
   /** the usual price and the highest; buyers against the usual price; for ads, how much more people leave and the rate that
    * earns the most */
-  price: { usual: number; most: number; buyers: number; churn: number; ads: number };
+  price: {
+    usual: number;
+    most: number;
+    buyers: number;
+    churn: number;
+    ads: number;
+    /** [#412] the price for its kind, which rivals' prices are in times of, and what moves the market's from there */
+    base: number;
+    going: { year: number; rivals: number; rating: number };
+  };
   /** seats businesses could take in its market, those your products there have, and the part left */
   seats: { size: number; sold: number; left: number };
   /** everyone in its market: how attractive they are and their part of it */
@@ -50,6 +59,21 @@ export interface Share {
 const all = (s: GameState) => ask<{ all: Record<string, ProductPage>; quota: number }>(s, { q: "products" });
 export const product = (s: GameState, p: { id: string }) => all(s).all[p.id];
 export const salesQuota = (s: GameState) => all(s).quota;
+/** [#412] What to charge for a product, as whoever answers for prices sees it. */
+export interface PriceReview {
+  id: string;
+  says: "raise" | "hold" | "cut";
+  to: number;
+  /** change in a year, lowest and highest 8 times in 10 */
+  takings: [number, number];
+  buyers: [number, number];
+  why: FeedMessage;
+  /** chiefs who would rather charge something else */
+  others: { who: string; seat: string; to: number; why: FeedMessage }[];
+}
+/** Every product's price review, and who did it (`seat` is null when it's you). */
+export const priceReview = (s: GameState) =>
+  ask<{ who: string | null; seat: string | null; skill: number; all: PriceReview[] }>(s, { q: "pricing" });
 /** What a part of it could move to. */
 export const moveOptions = (s: GameState, p: { id: string }, g: StackGroup) =>
   product(s, p).moves[g].to.map(([v, quality]) => ({ ...stackOpt(g, v)!, quality }));

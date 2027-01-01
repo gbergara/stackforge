@@ -316,6 +316,11 @@ export interface Product {
   cat: CategoryId;
   model: Model;
   price: number;
+  /** [#412] what the market pays for it, in times the price for its kind: the year, its rivals and its rating move it, a bit
+   * each month. Missing in games from before prices moved */
+  mkt?: number;
+  /** [#413] buyers against what its price should bring, left from before buyers reacted as they do now; fades in months */
+  ease?: number;
   conv: number;
   color: string;
   stack: Record<StackGroup, string | null>;

@@ -119,6 +119,7 @@ pub mod people_page;
 mod permits;
 pub mod planning;
 pub mod poach;
+pub mod pricing;
 pub mod privacy;
 mod private_accounts;
 pub mod product_advice;

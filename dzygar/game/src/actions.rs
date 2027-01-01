@@ -29,7 +29,7 @@ use crate::layoffs;
 use crate::leadership;
 use crate::leases;
 use crate::leavers::{self, Why, expire_decisions, first_word, forget, record};
-use crate::market::category;
+use crate::market::{category, going};
 use crate::money::{earn, reputation, spend};
 use crate::needs::team_for;
 use crate::offer_talks;
@@ -94,6 +94,9 @@ pub enum Action {
     Price {
         id: String,
         price: f64,
+    },
+    Prices {
+        to: Vec<(String, f64)>,
     },
     Priorities {
         id: String,
@@ -1082,12 +1085,15 @@ fn run(s: &mut GameState, a: Action) -> Reply {
         Action::Transfer { from, to, amt } => private_accounts::transfer(s, &from, &to, amt),
         Action::SetRoute { what, id } => private_accounts::route(s, &what, &id),
         Action::Price { id, price } => {
-            let p = product(s, &id).map(|i| &mut s.products[i])?;
-            let before = p.can_pay();
-            p.price = Num(price.min(p.usual_price() * 1_000.0).max(0.1));
-            if before > 0.0 {
-                // customers whose budget the new price passes cancel at once
-                *p.paying *= (p.can_pay() / before).min(1.0);
+            let at = product(s, &id)?;
+            s.products[at].set_price(price);
+            None
+        }
+        Action::Prices { to } => {
+            for (id, price) in to {
+                if let Some(at) = product(s, &id) {
+                    s.products[at].set_price(price);
+                }
             }
             None
         }
@@ -1588,6 +1594,12 @@ pub fn create(s: &mut GameState, o: NewProduct, name: &str) -> String {
         compliance(s, at);
     }
     start_feature(s, at, 0);
+    if !s.products[at].ads() {
+        let going = going(s, &s.products[at]).all();
+        let p = &mut s.products[at];
+        p.mkt = Some(Num(going));
+        p.price = Num(round(p.usual_price() * 100.0) / 100.0);
+    }
     id
 }
 fn launch(s: &mut GameState, id: &str) -> Reply {

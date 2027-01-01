@@ -85,6 +85,18 @@ fn obstacle(s: &GameState, at: &Ids, a: &Json) -> Option<&'static str> {
         }
         "moveMember" => when(someone(text("person")).is_none(), left)
             .or_else(|| when(!team(text("team")), "The team is gone.")),
+        "prices" => {
+            let sold = |x: &Json| {
+                s.products
+                    .iter()
+                    .any(|p| x.get(0) == Some(&Json::from(p.id.as_str())))
+            };
+            let any = a
+                .get("to")
+                .and_then(Json::as_array)
+                .is_some_and(|all| all.iter().any(sold));
+            when(!any, "You no longer have those products.")
+        }
         "termSheet" => when(s.term_sheet.is_none(), "The term sheet is gone."),
         "letOffice" => {
             let here = s.offices.iter().any(|o| o.id == text("id"));
