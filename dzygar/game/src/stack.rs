@@ -1,4 +1,4 @@
-//! What a product is built on, and moving one part of it to something else (`src/engine/migration.ts`).
+//! What a product is built on, and moving one part of it to something else.
 use crate::actions::Reply;
 use crate::feed::{Value, feed, msg};
 use crate::js::round;

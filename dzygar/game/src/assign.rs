@@ -1,4 +1,4 @@
-//! [M16] Who does what: the assignment problem, solved exactly (`hungarian` in `src/engine/models.ts`).
+//! [M16] Who does what: the assignment problem, solved exactly.
 use core::cmp::Ordering;
 
 /// Costs, one row per person or slot.

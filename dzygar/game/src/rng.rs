@@ -1,4 +1,4 @@
-//! Seeded randomness (`src/engine/rng.ts`): the 128-bit state is part of the save.
+//! Seeded randomness: the 128-bit state is part of the save.
 use core::f64::consts::PI;
 
 use crate::js::{exp, ln, round};

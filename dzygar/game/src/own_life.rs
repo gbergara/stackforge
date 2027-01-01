@@ -1,6 +1,5 @@
-//! Your homes, your car, and moving abroad (`src/engine/life.ts`, `src/engine/property.ts`,
-//! `src/engine/residence.ts`, `src/engine/buyRules.ts`).
-use serde::Deserialize;
+//! Your homes, your car, and moving abroad.
+use serde::{Deserialize, Serialize};
 
 use crate::actions::Reply;
 use crate::banks::{lender_country, new_lender};
@@ -83,16 +82,17 @@ pub fn no_credit(s: &GameState) -> Reply {
 }
 
 /// A mortgage for a home, and why the bank says no.
-struct Mortgage {
-    price: f64,
-    loan: f64,
-    rate: f64,
-    pay: f64,
-    upfront: f64,
+#[derive(Serialize)]
+pub struct Mortgage {
+    pub price: f64,
+    pub loan: f64,
+    pub rate: f64,
+    pub pay: f64,
+    pub upfront: f64,
     down: f64,
 }
 impl Mortgage {
-    fn new(s: &GameState, kind: &str, years: f64, down: f64, f: f64, let_out: bool) -> Self {
+    pub fn new(s: &GameState, kind: &str, years: f64, down: f64, f: f64, let_out: bool) -> Self {
         let lends = if let_out { LENDS_LET } else { LENDS };
         let down = down.min(1.0).max(1.0 - lends);
         let price = round((homes::price(s, kind) * f) / 500.0) * 500.0;
@@ -121,24 +121,105 @@ fn rents(s: &GameState) -> f64 {
     let all = s.props.iter().flatten().filter_map(|p| p.tenant.as_ref());
     all.fold(0.0, |a, t| a + *t.rent)
 }
+/// Why the bank won't lend for a home to live in, with these payments.
+fn too_much(s: &GameState, pay: f64) -> Reply {
+    let most = s.income() * EFFORT;
+    (pay > most).then(|| {
+        msg(
+            "The bank wants the payment under 35% of your income: {{v0}} vs {{v1}}.",
+            &[("v0", euros(pay).into()), ("v1", euros(round(most)).into())],
+        )
+    })
+}
+/// Why it won't let you keep the home you own when you move, with these new payments.
+pub fn cant_keep(s: &GameState, pay: f64) -> Reply {
+    let own = s.home.loan.as_ref().map_or(0.0, |l| *l.pay);
+    let paying = pay + own + mortgages(s);
+    let cap = (s.income() + 0.7 * (s.home_rent() + rents(s))) * EFFORT;
+    (paying > cap).then(|| {
+        msg(
+            "Keeping it, the bank counts both mortgages: {{v0}} a month vs {{v1}} allowed (35% of income plus 70% of rents).",
+            &[
+                ("v0", euros(paying).into()),
+                ("v1", euros(round(cap)).into()),
+            ],
+        )
+    })
+}
+/// Why it won't lend for a home to let, at a rent.
+fn too_much_let(s: &GameState, m: &Mortgage, rent: f64) -> Reply {
+    let own = s.home.loan.as_ref().map_or(0.0, |l| *l.pay);
+    let paying = own + mortgages(s) + m.pay;
+    let cap = (s.income() + 0.7 * (rents(s) + rent)) * EFFORT;
+    (m.loan != 0.0 && paying > cap).then(|| {
+        msg(
+            "The bank wants all your mortgages under 35% of income plus 70% of rents: {{v0}} vs {{v1}} a month.",
+            &[
+                ("v0", euros(paying).into()),
+                ("v1", euros(round(cap)).into()),
+            ],
+        )
+    })
+}
+/// Buying a home: its mortgage, all the money you need on the day, and why the bank says no.
+#[derive(Serialize)]
+pub struct Deal {
+    #[serde(flatten)]
+    pub m: Mortgage,
+    pub need: f64,
+    why: Option<FeedMessage>,
+}
+/// How it's paid: years of mortgage, the part you put down, and the home's price against the usual.
+pub type Paid = (f64, f64, f64);
+/// To live in; staying where you rent needs no movers.
+pub fn deal(s: &GameState, kind: &str, at: &str, (years, down, f): Paid, stay: bool) -> Deal {
+    let m = Mortgage::new(s, kind, years, down, f, false);
+    let tax = round(m.price * rules(s, at, kind, true).tax);
+    Deal {
+        need: m.upfront + tax + if stay { 0.0 } else { movers(s) },
+        why: too_much(s, m.pay),
+        m,
+    }
+}
+/// To let, at a rent.
+pub fn deal_to_let(s: &GameState, kind: &str, at: &str, (years, down, f): Paid, rent: f64) -> Deal {
+    let m = Mortgage::new(s, kind, years, down, f, true);
+    let tax = round(m.price * rules(s, at, kind, false).tax);
+    Deal {
+        need: m.upfront + tax,
+        why: too_much_let(s, &m, rent),
+        m,
+    }
+}
 /// The rules for a buyer from abroad.
-struct Rules {
-    ban: Option<&'static str>,
-    permit: Option<&'static BuyRule>,
-    pending: bool,
-    tax: f64,
+pub struct Rules {
+    pub ban: Option<&'static str>,
+    pub permit: Option<&'static BuyRule>,
+    /// you hold the permit it asks for, or wait for it
+    pub held: bool,
+    pub pending: bool,
+    pub tax: f64,
+}
+/// The rules in force in a city today.
+pub fn rules_now(s: &GameState, at: &str) -> Vec<&'static BuyRule> {
+    let d = today(s);
+    let all = tables().buy_rules.get(country(at));
+    let all = all.map_or(&[][..], Vec::as_slice).iter();
+    let now = |r: &&BuyRule| {
+        r.from.is_none_or(|f| d >= f)
+            && r.to.is_none_or(|t| d < t)
+            && r.city.as_ref().is_none_or(|c| c == at)
+    };
+    all.filter(now).collect()
 }
 pub fn citizenship(s: &GameState) -> &str {
     s.founder().map_or("ES", |i| &s.people[i].cc)
 }
-fn rules(s: &GameState, at: &str, kind: &str, live: bool) -> Rules {
+pub fn rules(s: &GameState, at: &str, kind: &str, live: bool) -> Rules {
     let (cc, d, me) = (country(at), today(s), citizenship(s));
     let resident = s.home_country() == cc || (live && may_live(s, cc));
     let mine = |r: &&'static BuyRule| {
-        let now = r.from.is_none_or(|f| d >= f) && r.to.is_none_or(|t| d < t);
-        let here = r.city.as_ref().is_none_or(|c| c == at);
-        now && here
-            && me != cc
+        me != cc
             && !r.exempt.iter().any(|c| c == me)
             && (r.what != "house" || kind == "house")
             && match r.who.as_str() {
@@ -147,8 +228,7 @@ fn rules(s: &GameState, at: &str, kind: &str, live: bool) -> Rules {
                 _ => true,
             }
     };
-    let all = tables().buy_rules.get(cc).map_or(&[][..], Vec::as_slice);
-    let all: Vec<&'static BuyRule> = all.iter().filter(mine).collect();
+    let all: Vec<&'static BuyRule> = rules_now(s, at).into_iter().filter(mine).collect();
     let first = |effect: &str| all.iter().copied().find(|r| r.effect == effect);
     let held = s.buy_permits.as_ref().and_then(|p| p.get(cc));
     let held = held.map_or(-1.0, |d| d.0) >= *s.day;
@@ -157,12 +237,13 @@ fn rules(s: &GameState, at: &str, kind: &str, live: bool) -> Rules {
     Rules {
         ban: first("ban").map(|r| r.name.as_str()),
         permit: first("permit").filter(|_| !held),
+        held: held && first("permit").is_some(),
         pending: s.permits.iter().flatten().any(waits),
         tax: taxes.fold(0.0, |a, r| a + r.rate),
     }
 }
 impl Rules {
-    fn blocked(&self, at: &str) -> Reply {
+    pub fn blocked(&self, at: &str) -> Reply {
         let place = ("country", tables().country_name(country(at)).into());
         if let Some(why) = self.ban {
             return Some(msg(
@@ -185,12 +266,12 @@ impl Rules {
     }
 }
 
-fn may_live(s: &GameState, cc: &str) -> bool {
+pub fn may_live(s: &GameState, cc: &str) -> bool {
     let held = s.residence.as_ref().is_some_and(|r| r.contains_key(cc));
     held || free_to_settle(s, citizenship(s), cc)
 }
 /// Why you can't move to a country.
-fn move_blocked(s: &GameState, to: &str) -> Reply {
+pub fn move_blocked(s: &GameState, to: &str) -> Reply {
     if to == s.home_country() {
         return None;
     }
@@ -277,7 +358,7 @@ pub fn after_move(s: &mut GameState) -> Reply {
         )
     })
 }
-fn movers(s: &GameState) -> f64 {
+pub fn movers(s: &GameState) -> f64 {
     round(400.0 * pow(1.025, s.year_part() - 1998.0))
 }
 /// Your home joins the ones you let.
@@ -312,7 +393,7 @@ fn keep_as_let(s: &mut GameState, empty: bool) {
     s.props.get_or_insert_default().push(new);
 }
 /// What selling your home leaves, after the agency, the notary and the mortgage.
-fn home_sale(s: &GameState) -> f64 {
+pub fn home_sale(s: &GameState) -> f64 {
     if !s.home.own {
         return 0.0;
     }
@@ -556,31 +637,10 @@ fn buy_home(
     }
     let keep = m.keep == Some(true) && s.home.own && !stay;
     let sale = if keep { 0.0 } else { home_sale(s) };
-    let most = s.income() * EFFORT;
-    if deal.pay > most {
-        return Some(msg(
-            "The bank wants the payment under 35% of your income: {{v0}} vs {{v1}}.",
-            &[
-                ("v0", euros(deal.pay).into()),
-                ("v1", euros(round(most)).into()),
-            ],
-        ));
-    }
-    if keep {
-        let own = s.home.loan.as_ref().map_or(0.0, |l| *l.pay);
-        let paying = deal.pay + own + mortgages(s);
-        let fr = s.home.fr.map_or(1.0, |f| f.0);
-        let rent = round((s.rent_of(&s.home.id) * fr) / 5.0) * 5.0;
-        let cap = (s.income() + 0.7 * (rent + rents(s))) * EFFORT;
-        if paying > cap {
-            return Some(msg(
-                "Keeping it, the bank counts both mortgages: {{v0}} a month vs {{v1}} allowed (35% of income plus 70% of rents).",
-                &[
-                    ("v0", euros(paying).into()),
-                    ("v1", euros(round(cap)).into()),
-                ],
-            ));
-        }
+    let refused = too_much(s, deal.pay);
+    let refused = refused.or_else(|| cant_keep(s, deal.pay).filter(|_| keep));
+    if refused.is_some() {
+        return refused;
     }
     let part = || ("v1", Value::from(round(deal.down * 100.0)));
     let need = deal.upfront + mv + tax;
@@ -709,17 +769,9 @@ fn buy_let(s: &mut GameState, b: BuyToLet, l: Option<&HomeListing>) -> Reply {
     {
         return Some(why);
     }
-    let own = s.home.loan.as_ref().map_or(0.0, |l| *l.pay);
-    let paying = own + mortgages(s) + m.pay;
-    let cap = (s.income() + 0.7 * (rents(s) + s.rent_of(&kind) * fr)) * EFFORT;
-    if m.loan != 0.0 && paying > cap {
-        return Some(msg(
-            "The bank wants all your mortgages under 35% of income plus 70% of rents: {{v0}} vs {{v1}} a month.",
-            &[
-                ("v0", euros(paying).into()),
-                ("v1", euros(round(cap)).into()),
-            ],
-        ));
+    let refused = too_much_let(s, &m, s.rent_of(&kind) * fr);
+    if refused.is_some() {
+        return refused;
     }
     if *s.savings < m.upfront + tax {
         return Some(msg(
@@ -909,14 +961,19 @@ pub fn stop_letting(s: &mut GameState, id: &str) -> Reply {
         &[("v0", month_of(s, until).into())],
     ))
 }
+/// What a tenant takes to leave early: a month's rent for each year left, at least two.
+pub fn buyout(s: &GameState, p: &Property) -> f64 {
+    p.tenant.as_ref().map_or(0.0, |t| {
+        *t.rent * ((*t.until - *s.day) / 365.0).ceil().max(2.0)
+    })
+}
 pub fn end_lease(s: &mut GameState, id: &str) -> Reply {
     let (at, day) = (let_home(s, id)?, *s.day);
-    let p = home_at(s, at);
-    let t = p.tenant.as_mut()?;
-    if t.out.is_some() {
+    let p = home_at(s, at).clone();
+    if p.tenant.as_ref()?.out.is_some() {
         return say("They're already moving out.");
     }
-    let cost = *t.rent * ((*t.until - day) / 365.0).ceil().max(2.0);
+    let cost = buyout(s, &p);
     if *s.savings < cost {
         return Some(msg(
             "The tenant wants {{v0}} to leave early; your account has {{v1}}.",
@@ -936,12 +993,12 @@ pub fn end_lease(s: &mut GameState, id: &str) -> Reply {
     ))
 }
 
-/// The early-repayment fee, under the law of the lender's country (#115).
-fn early_fee(s: &GameState, l: &GameStateHomeLoan, part: f64, home: Option<&str>) -> f64 {
+/// The part of an early repayment that goes in fees, under the law of the lender's country (#115).
+pub fn early_fee(s: &GameState, l: &GameStateHomeLoan, home: Option<&str>) -> f64 {
     let cc = country(home.unwrap_or(HOME_CITY));
     let law = lender_country(s, l.bank.as_deref(), cc);
     let paid = *l.months - *l.left;
-    round(part * early_rate(&law, s.year_part(), paid, *l.rate))
+    early_rate(&law, s.year_part(), paid, *l.rate)
 }
 fn too_little(s: &GameState, part: f64, fee: f64) -> Reply {
     (*s.savings < part + fee).then(|| {
@@ -956,7 +1013,7 @@ pub fn pay_mortgage(s: &mut GameState, amount: Option<f64>, mode: Option<&str>) 
         return say("No mortgage.");
     };
     let part = early(l.bal, amount);
-    let fee = early_fee(s, &l, part, s.home.city.as_deref());
+    let fee = round(part * early_fee(s, &l, s.home.city.as_deref()));
     if part <= 0.0 {
         return None;
     }
@@ -990,7 +1047,7 @@ pub fn pay_let_loan(s: &mut GameState, id: &str, amount: Option<f64>, mode: Opti
         months: l.months,
         bank: l.bank.clone(),
     };
-    let fee = early_fee(s, &same, part, p.city.as_deref());
+    let fee = round(part * early_fee(s, &same, p.city.as_deref()));
     if part <= 0.0 {
         return None;
     }
@@ -1116,10 +1173,8 @@ fn applicant(s: &GameState) -> Permit {
         ..Permit::default()
     }
 }
-pub fn apply_residence(s: &mut GameState, to: &str, id: &str) -> Reply {
-    if free_to_settle(s, citizenship(s), to) {
-        return say("You don't need a permit to live there.");
-    }
+/// The permits to live in a country open to you today.
+pub fn stays(s: &GameState, to: &str) -> Vec<Stay> {
     let (d, me) = (today(s), citizenship(s));
     let open = |r: &&Stay| {
         r.from.is_none_or(|f| d >= f)
@@ -1137,28 +1192,43 @@ pub fn apply_residence(s: &mut GameState, to: &str, id: &str) -> Reply {
         own.funds = means.max(3_000.0);
         list.insert(0, own);
     }
-    let Some(r) = list.into_iter().find(|r| r.id == id) else {
-        return say("That permit isn't available.");
+    list
+}
+/// What you can show as means: your savings, and the company's money too unless you'd work remotely.
+pub fn means(s: &GameState, kind: &str) -> f64 {
+    let company = if kind != "nomad" && s.company.is_some() {
+        s.cash.max(0.0)
+    } else {
+        0.0
     };
+    s.savings.max(0.0) + company
+}
+/// Why you can't ask for a permit to live somewhere now.
+pub fn cant_apply(s: &GameState, to: &str, r: &Stay) -> Reply {
     if s.residence.as_ref().is_some_and(|x| x.contains_key(to)) {
         return say("You already hold a permit there.");
     }
     if s.permits.iter().flatten().any(|p| p.kind == "stay") {
         return say("You have an application waiting.");
     }
-    let company = if r.kind != "nomad" && s.company.is_some() {
-        s.cash.max(0.0)
-    } else {
-        0.0
-    };
-    if s.savings.max(0.0) + company < r.funds {
+    if means(s, &r.kind) < r.funds {
         return Some(msg(
             "You need {{v}} to show as means.",
             &[("v", euros(r.funds).into())],
         ));
     }
-    if let Some(why) = cant_pay(s, r.fee) {
-        return Some(why);
+    cant_pay(s, r.fee)
+}
+pub fn apply_residence(s: &mut GameState, to: &str, id: &str) -> Reply {
+    if free_to_settle(s, citizenship(s), to) {
+        return say("You don't need a permit to live there.");
+    }
+    let Some(r) = stays(s, to).into_iter().find(|r| r.id == id) else {
+        return say("That permit isn't available.");
+    };
+    let why = cant_apply(s, to, &r);
+    if why.is_some() {
+        return why;
     }
     let days = round(s.rng().range(r.days.0, r.days.1));
     if r.fee != 0.0 {

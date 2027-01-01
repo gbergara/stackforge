@@ -1,4 +1,4 @@
-//! How long the money lasts (`src/engine/runway.ts`), and what a month costs (`burn` in `src/engine/ledger.ts`).
+//! How long the money lasts, and what a month costs.
 use crate::accounts::{
     entities, hosting_now, perks_monthly, providers, rent, self_employed, sublets,
 };

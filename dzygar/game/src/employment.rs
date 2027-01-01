@@ -1,4 +1,4 @@
-//! How people are employed in each country, month by month (`employmentMonth` in `src/engine/employment.ts`).
+//! How people are employed in each country, month by month.
 use crate::actions::Reply;
 use crate::careers::is_lead;
 use crate::crew::is_founder;

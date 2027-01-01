@@ -13,44 +13,12 @@
 //  - leave in Spain: the birth parent 16 weeks (Estatuto de los Trabajadores art. 48.4); the other parent 2 days before
 //    24 March 2007, 15 days from then (Ley Orgánica 3/2007), 4 weeks from 2017, 5 from 5 July 2018, 8 from 1 April
 //    2019, 12 from 2020 and 16 from 2021 (Real Decreto-ley 6/2019). You choose whether to take it: you don't work.
-import type { GameState } from "./types";
-import { year } from "./core";
-
-export const LOOK_P = 2 * (1 - Math.pow((1 - 0.518) / (1 - 0.024), 1 / 192));
-export const FECUND0 = 0.135;
-const FR: [number, number][] = [
-  [21, 1],
-  [25, 0.91],
-  [28, 0.88],
-  [31, 0.87],
-  [34, 0.82],
-  [37, 0.6],
-  [40, 0.4],
-  [46, 0],
-];
-/** The chance of conceiving in a month at this age. */
-export function fecundity(age: number) {
-  let r = 1;
-  for (const [a, v] of FR) if (age >= a) r = v;
-  return FECUND0 * r;
-}
+// The rules are in dzygar/game/src/home.rs; what the screens show of them is in `life()`.
 export const COST: [number, number][] = [
   [2018, 587],
   [2022, 672],
   [2024, 758],
 ];
-/** What a child costs a month in a year (Save the Children, Spain). */
-export function childCost(y: number) {
-  if (y <= COST[0][0]) return COST[0][1] / Math.pow(1.025, COST[0][0] - y);
-  for (let i = 1; i < COST.length; i++)
-    if (y <= COST[i][0]) {
-      const [y0, v0] = COST[i - 1],
-        [y1, v1] = COST[i];
-      return v0 + ((v1 - v0) * (y - y0)) / (y1 - y0);
-    }
-  const [yl, vl] = COST[COST.length - 1];
-  return vl * Math.pow(1.025, y - yl);
-}
 
 export interface Family {
   looking?: number;
@@ -63,14 +31,4 @@ export interface Family {
   lastLeave?: number;
   leaveDone?: boolean;
 }
-const together = (s: GameState) => s.family?.partner?.home != null && s.home.id !== "parents";
-/** Your share of the household's monthly costs that a partner covers (half the home). */
-export const partnerShare = (s: GameState, housing: number) => (together(s) ? housing / 2 : 0);
-/** What your children cost you a month. */
-export const kidsCost = (s: GameState) => {
-  const n = s.family?.kids.length ?? 0;
-  return n ? (n * childCost(year(s))) / (together(s) ? 2 : 1) : 0;
-};
-export const onLeave = (s: GameState) => !!s.family?.leave && s.day >= s.family.leave.from && s.day <= s.family.leave.to;
-
 export type FamilyAct = "look" | "stopLook" | "moveIn" | "tryMe" | "tryPartner" | "stopTry" | "takeLeave" | "skipLeave";

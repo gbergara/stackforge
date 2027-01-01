@@ -1,5 +1,4 @@
-//! What users think of the company, and products that are sold or shut down (`src/engine/reputation.ts`,
-//! `src/engine/sunset.ts`).
+//! What users think of the company, and products that are sold or shut down.
 use serde_json::json;
 
 use crate::actions::Reply;

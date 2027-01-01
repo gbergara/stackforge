@@ -1,4 +1,4 @@
-//! What moves people's morale (`moraleParts` in `src/engine/people.ts` and the files it asks).
+//! What moves people's morale.
 use crate::careers::next_step_ready;
 use crate::crew::{Roster, is_founder, lead_share, pc_output, pc_speed};
 use crate::events::{EVENTS, Event};
@@ -96,7 +96,7 @@ fn recognition(s: &GameState, p: &Person) -> f64 {
         }
     })
 }
-fn events(s: &GameState, p: &Person) -> f64 {
+pub fn event_glow(s: &GameState, p: &Person) -> f64 {
     let went = |e: &&crate::state::CoEvent| {
         let age = *s.day - *e.day;
         if !(0.0..EVENT_MEMORY).contains(&age) {
@@ -134,12 +134,18 @@ fn own_life(s: &GameState) -> f64 {
         return -8.0;
     }
     let pays = s.income().max(1.0) / s.living_cost();
-    let home = tables().homes.get(&s.home.id).map_or(0.0, |h| h.mor);
-    let cond = s.home.cond.map_or(0.0, |c| round((*c - 60.0) / 20.0));
+    (4.0 * pays.max(0.25).log2()).clamp(-6.0, 5.0) + home_comfort(s)
+}
+/// What living in a kind of home does, by its condition.
+pub fn from_home(kind: &str, cond: f64) -> f64 {
+    let home = tables().homes.get(kind).map_or(0.0, |h| h.mor);
+    home + round((cond - 60.0) / 20.0)
+}
+/// Your home and your car.
+pub fn home_comfort(s: &GameState) -> f64 {
     let car = s.car.as_ref().and_then(|c| tables().cars.get(&c.id));
     let owns = if s.home.own { 1.0 } else { 0.0 };
-    (4.0 * pays.max(0.25).log2()).clamp(-6.0, 5.0)
-        + (home + cond + car.map_or(0.0, |c| c.mor) + owns)
+    from_home(&s.home.id, s.home.cond.map_or(60.0, |c| *c)) + car.map_or(0.0, |c| c.mor) + owns
 }
 
 impl GameState {
@@ -239,7 +245,7 @@ pub fn parts(s: &GameState, team: &Roster, i: usize) -> Vec<(&'static str, f64)>
             add("Job cuts", job_cuts(s));
         }
         add("Recognition", recognition(s, p));
-        add("Events", events(s, p));
+        add("Events", event_glow(s, p));
     }
     out
 }

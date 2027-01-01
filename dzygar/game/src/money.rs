@@ -1,4 +1,4 @@
-//! Money in and out, and what working without a company leads to (`src/engine/ledger.ts`, `src/engine/tax.ts`).
+//! Money in and out, and what working without a company leads to.
 use crate::dayjob::personal;
 use crate::feed::{feed, msg};
 use crate::js::{euros, pow, round};
@@ -257,5 +257,32 @@ pub fn reputation(s: &mut GameState, d: f64, why: String) {
     });
     if s.rep_log.len() > REPUTATION_LOG {
         s.rep_log.remove(0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exchange_rates_keep_the_years_of_their_crises() {
+        let known = [
+            ("RO", 1997.0, 0.813), // devaluations, not a line across them
+            ("RO", 1998.0, 0.995),
+            ("TR", 1998.0, 0.292),
+            ("RU", 1997.0, 6.56),
+            ("UA", 1998.0, 2.75),
+            ("ES", 1998.0, 166.386), // pesetas until 2002
+            ("SN", 2010.0, 655.957),
+        ];
+        for (cc, y, rate) in known {
+            let now = exchange(cc, y).expect(cc);
+            assert!((now / rate - 1.0).abs() < 0.01, "{cc} {y}: {now}");
+        }
+        assert!(exchange("ES", 2002.0).is_none() && exchange("HR", 2023.0).is_none());
+        let of = |cc: &str, y: f64| exchange(cc, y).expect(cc);
+        assert!((of("AE", 2024.0) - 3.6725 * of("US", 2024.0)).abs() < 1e-6);
+        let middle = (of("JP", 2010.0) * of("JP", 2012.0)).sqrt();
+        assert!((of("JP", 2011.0) - middle).abs() < 1e-6);
     }
 }

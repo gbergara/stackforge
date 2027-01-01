@@ -1,5 +1,4 @@
-//! Registering the company, one step of the paperwork after another (`src/engine/incorporation.ts`,
-//! `src/engine/registry.ts`).
+//! Registering the company, one step of the paperwork after another.
 use crate::actions::Reply;
 use crate::dayjob::personal;
 use crate::feed::{feed, feed_by, msg};
@@ -163,7 +162,7 @@ fn registry(cc: &str, city: &str) -> String {
     forming(cc).registry.replacen("{city}", city, 1)
 }
 /// The value in force that year.
-fn since(all: &Path, y: f64) -> f64 {
+pub fn since(all: &Path, y: f64) -> f64 {
     let now = all.iter().rev().find(|(from, _)| y >= *from);
     now.unwrap_or(&all[0]).1
 }

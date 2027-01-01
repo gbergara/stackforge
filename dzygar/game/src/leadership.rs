@@ -1,5 +1,4 @@
-//! What team leads and directors ask for: people, team changes, and the posts they open themselves when you let them
-//! (`leadershipTick` in `src/engine/leadership.ts`).
+//! What team leads and directors ask for: people, team changes, and the posts they open themselves when you let them.
 use std::collections::HashMap;
 
 use serde_json::json;

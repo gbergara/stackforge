@@ -1,4 +1,4 @@
-//! What the People, Finance and Legal departments can take on (`src/engine/hr.ts`).
+//! What the People, Finance and Legal departments can take on.
 use crate::careers::in_department;
 use crate::crew::{Leadership, department, is_founder};
 use crate::leavers::first_word;

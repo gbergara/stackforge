@@ -1,4 +1,4 @@
-//! Holidays: asked for, answered, taken or lost (`src/engine/vacation.ts`).
+//! Holidays: asked for, answered, taken or lost.
 use serde_json::json;
 
 use crate::crew::is_founder;

@@ -1,4 +1,4 @@
-//! Running out of money: late wages, insolvency and the end of a company (`src/engine/insolvency.ts`).
+//! Running out of money: late wages, insolvency and the end of a company.
 use crate::crew::is_founder;
 use crate::feed::{Value, feed, msg};
 use crate::js::{euros, round};

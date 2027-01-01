@@ -1,5 +1,4 @@
-//! The history of every office and home: what happened, what it cost and what it was worth
-//! (`src/engine/prophist.ts`).
+//! The history of every office and home: what happened, what it cost and what it was worth.
 use std::collections::HashSet;
 
 use serde_json::{Value, json};

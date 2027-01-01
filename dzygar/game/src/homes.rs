@@ -1,5 +1,4 @@
-//! Homes on the market, the homes you let, and what a home is worth (`src/engine/homes.ts`,
-//! `src/engine/property.ts`, `homeValue` in `src/engine/valuation.ts`).
+//! Homes on the market, the homes you let, and what a home is worth.
 use crate::dayjob::{book_kind, note_kind};
 use crate::feed::{feed, msg};
 use crate::js::{euros, exp, fixed, round, text};

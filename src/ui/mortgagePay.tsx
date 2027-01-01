@@ -1,10 +1,10 @@
 // [#111] Repay part or all of a mortgage early: lower the payment (same end date) or shorten the term (same payment),
 // with the early-repayment fee where the home is. Used on home cards and in Bank account.
 import { useState } from "react";
-import { tr } from "../i18n/core";
+import { tr, tx } from "../i18n/core";
 import { fmtK } from "../engine/core";
 import type { GameState } from "../engine/types";
-import { repayAction, type MyMortgage } from "../engine/mortgages";
+import { repayAction, type MyMortgage } from "../engine/life";
 import { dispatch } from "./store";
 
 export function MortgagePay({ s, m }: { s: GameState; m: MyMortgage }) {
@@ -50,13 +50,13 @@ export function MortgagePay({ s, m }: { s: GameState; m: MyMortgage }) {
               "Early repayment fee {{v0}}% at {{bank}}. Lower payment keeps the end date; shorter term keeps the payment and saves more interest.",
               {
                 v0: (m.fee * 100).toFixed(2),
-                bank: m.bank.n,
+                bank: tx(m.bank.n),
               },
             )
           : tr(
               "No early repayment fee at {{bank}}. Lower payment keeps the end date; shorter term keeps the payment and saves more interest.",
               {
-                bank: m.bank.n,
+                bank: tx(m.bank.n),
               },
             )}
       </span>

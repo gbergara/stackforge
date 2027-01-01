@@ -1,5 +1,4 @@
-//! A day in the life of a product (`src/engine/products.ts`): features ship, users join and leave, bugs appear,
-//! reviews and sales come in.
+//! A day in the life of a product: features ship, users join and leave, bugs appear, reviews and sales come in.
 use serde::Serialize;
 
 use crate::feed::{feed, msg};
@@ -1044,7 +1043,7 @@ pub fn good_to_launch(s: &GameState, p: &Product) -> bool {
     let good = || value(s, p) >= expected(s, p) && press_score(s, p, 0.0) >= SOLID_REVIEW;
     open && sound() && good()
 }
-/// Says once that a beta is good enough to launch (`src/engine/launchAdvice.ts`).
+/// Says once that a beta is good enough to launch.
 pub fn launch_ready(s: &mut GameState, at: usize) {
     let p = &s.products[at];
     let told = p

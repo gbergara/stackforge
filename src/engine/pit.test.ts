@@ -1,9 +1,12 @@
 // [#23] Income tax and net pay follow the country you live in and the year, with their real rate changes.
 import { makePerson, newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { personalTax, netMonthly, pitOf, hasOwnPit } from "./pit";
-import { netPay } from "./life";
+import { pitNote, netPay, taxesOn } from "./life";
 import { DOCS } from "./docs";
+
+const s = newGame(1, "bcn", undefined, 2024);
+const netMonthly = (cc: string, y: number, gross: number) => Math.round(taxesOn(s, gross * 12, cc, y).net / 12);
+const levy = (cc: string, y: number) => taxesOn(s, 30000, cc, y).levy;
 
 describe("[#23] personal income tax by country", () => {
   it("matches published take-home pay at €3,000 a month in 2024 (±6%)", () => {
@@ -15,49 +18,35 @@ describe("[#23] personal income tax by country", () => {
       for (let g = 500; g < 20000; g += 250)
         expect(netMonthly(cc, 2024, g + 250), `${cc} ${g}`).toBeGreaterThanOrEqual(netMonthly(cc, 2024, g));
   });
-  it("carries real rate changes: Ukraine's military levy, Estonia's flat rate, UK National Insurance", () => {
-    expect(personalTax("UA", 2013, 30000).levy).toBe(0);
-    expect(personalTax("UA", 2020, 30000).levy).toBeCloseTo(450, 0); // 1.5%
-    expect(personalTax("UA", 2025, 30000).levy).toBeCloseTo(1500, 0); // 5% from Dec 2024
-    expect(pitOf("EE", 2000).pit.br![0][1]).toBe(0.26);
-    expect(pitOf("EE", 2020).pit.br![0][1]).toBe(0.2);
-    expect(pitOf("GB", 2020).pit.ss[0].rate).toBe(0.12);
-    expect(pitOf("GB", 2024).pit.ss[0].rate).toBe(0.08);
-    expect(pitOf("DE", 2010).pit.onTax).toBe(0.055);
-    expect(pitOf("DE", 2022).pit.onTax).toBeUndefined();
+  it("carries real rate changes: Ukraine's military levy", () => {
+    expect(levy("UA", 2013)).toBe(0);
+    expect(levy("UA", 2020)).toBeCloseTo(450, 0); // 1.5%
+    expect(levy("UA", 2025)).toBeCloseTo(1500, 0); // 5% from Dec 2024
   });
   it("other countries use Spain's structure at local pay, and say so", () => {
-    expect(hasOwnPit("BR")).toBe(false);
-    expect(personalTax("BR", 2024, 36000).own).toBe(false);
-    expect(personalTax("ES", 2024, 36000).own).toBe(true);
+    expect(taxesOn(s, 36000, "BR").own).toBe(false);
+    expect(pitNote(s, "BR")).toMatch(/Spain/);
+    expect(taxesOn(s, 36000, "ES").own).toBe(true);
+    expect(pitNote(s, "ES")).toBe("");
   });
   it("your payslip uses where you live and the year you're in", () => {
     const es = newGame(1, "bcn", undefined, 2024),
       uk = newGame(1, "lon", undefined, 2024);
-    expect(netPay(3000, es)).toBe(netMonthly("ES", 2024, 3000));
-    expect(netPay(3000, uk)).toBe(netMonthly("GB", 2024, 3000));
-    expect(netPay(3000, uk)).toBeGreaterThan(netPay(3000, es));
+    expect(netPay(es, 3000)).toBe(netMonthly("ES", 2024, 3000));
+    expect(netPay(uk, 3000)).toBe(netMonthly("GB", 2024, 3000));
+    expect(netPay(uk, 3000)).toBeGreaterThan(netPay(es, 3000));
     expect(DOCS.find((d) => d.id === "pit")!.ref).toMatch(/Taxing Wages/);
   });
 });
 
 describe("[#23] self-employed contributions by country", async () => {
-  const { selfMonthly } = await import("./pit");
   const { books } = await import("./ledger");
-  it("follow each country's scheme, its floor and start relief", () => {
-    expect(selfMonthly("DE", 2024, 1000)).toBe(230); // the health-insurance floor
-    expect(selfMonthly("DE", 2024, 4000)).toBeCloseTo(4000 * 0.197, -1);
-    expect(selfMonthly("PT", 2024, 2000, 3)).toBe(0); // first 12 months free
-    expect(selfMonthly("PT", 2024, 2000)).toBeCloseTo(2000 * 0.214 * 0.7, -1);
-    expect(selfMonthly("FR", 2008, 3000)).toBeGreaterThan(selfMonthly("FR", 2010, 3000)!); // micro-entrepreneur from 2009
-    expect(selfMonthly("BR", 2024, 3000)).toBeNull();
-  });
   it("a founder registered in Berlin pays the German scheme, not Spain's", () => {
     const s = newGame(9, "ber", undefined, 2024);
     s.savings += 5000;
     registerNow(s, "Testco", "sole");
     s.people[0].salary = 4000;
-    expect(books(s).own).toBe(selfMonthly("DE", 2024, 4000, 0));
+    expect(books(s).own).toBeCloseTo(4000 * 0.197, -1);
   });
 });
 

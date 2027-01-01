@@ -1,4 +1,4 @@
-//! Looking for a job, reviews, promotions and layoffs in your day job (`src/engine/career.ts`).
+//! Looking for a job, reviews, promotions and layoffs in your day job.
 use serde::Serialize;
 use serde_json::json;
 

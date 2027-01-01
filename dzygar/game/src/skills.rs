@@ -1,4 +1,4 @@
-//! Port of `src/engine/data/skills.ts`: thirteen skills per person, kept in step with the older values.
+//! Thirteen skills per person, kept in step with the older values.
 use crate::data::{FAMILY, KEEP, ROLES, Role};
 use crate::json::Num;
 use crate::state::{ExitRecSnapSkills as Stored, Person};

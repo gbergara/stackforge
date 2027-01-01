@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { openable } from "../engine/accounts";
+import { banking } from "../engine/banks";
 import { AccountsCard } from "./accountsCard";
 import { lineText } from "./bankAccount";
 
@@ -17,7 +17,7 @@ describe("[#118] Your accounts card", () => {
     let html = renderToStaticMarkup(createElement(AccountsCard, { s }));
     expect(html).toContain("Open account");
     expect(html).not.toContain("What each account pays");
-    const pl = openable(s).find((x) => x.cc === "PL")!;
+    const pl = banking(s).openable.find((x) => x.cc === "PL")!;
     act(s, { t: "openAcct", bank: pl.banks[0].id, cc: "PL" });
     act(s, { t: "transfer", from: "main", to: s.paccts![0].id, amt: 2000 });
     html = renderToStaticMarkup(createElement(AccountsCard, { s }));

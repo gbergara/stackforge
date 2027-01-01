@@ -1,5 +1,4 @@
-//! Changing what a team does: its duties, its products, new teams (`src/engine/work.ts`,
-//! `src/engine/leadership.ts`).
+//! Changing what a team does: its duties, its products, new teams.
 use crate::actions::Reply;
 use crate::careers::log_career;
 use crate::crew::{Crew, is_c_level, is_founder};

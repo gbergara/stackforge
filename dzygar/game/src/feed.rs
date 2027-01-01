@@ -1,5 +1,5 @@
-//! News and mail (`feed` in `src/engine/core.ts`, `src/i18n/messages.ts`). The rules write English and keep the
-//! message with its values, so the game shows it in the player's language.
+//! News and mail. The rules write English and keep the message with its values, so the game shows it in the player's
+//! language.
 use std::sync::OnceLock;
 
 use regex_lite::{Regex, RegexBuilder};

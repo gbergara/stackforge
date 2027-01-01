@@ -1,4 +1,4 @@
-//! Staff cuts: who suggests them, whom, and what happens (`src/engine/layoffs.ts`).
+//! Staff cuts: who suggests them, whom, and what happens.
 use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;

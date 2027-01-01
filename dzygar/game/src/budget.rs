@@ -1,5 +1,4 @@
-//! The yearly budget: proposing it, revising it each month and warning when a line runs over
-//! (`src/engine/budget.ts`).
+//! The yearly budget: proposing it, revising it each month and warning when a line runs over.
 use serde::Serialize;
 use serde_json::json;
 

@@ -36,11 +36,12 @@ describe("developer pay floor from national income (#86)", () => {
   });
 
   it("a city keeps its place inside its country, and the Countries page shows the new pay", () => {
-    const s = newGame(1);
+    const s = newGame(1),
+      then = newGame(1, "mad", undefined, 2015);
     const mz = WORLD.find((w) => w.cc === "MZ")!;
     expect(mz).toBeTruthy();
     const y = 2015;
-    const row = countryRows(s, y).find((r) => r.cc === "MZ")!;
+    const row = countryRows(then).find((r) => r.cc === "MZ")!;
     expect(row.dev).toBeGreaterThan(100);
     expect(row.dev).toBeCloseTo(monthly("MZ", y), -1);
     // the country's level today is the raised path, not the atlas one

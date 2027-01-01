@@ -1,5 +1,4 @@
-//! Freelancers and interns whose time runs out, the founder's own title, and the Estonian e-Residency
-//! (`src/engine/employment.ts`, `src/engine/hiring.ts`, `src/engine/exec.ts`, `src/engine/eresidency.ts`).
+//! Freelancers and interns whose time runs out, the founder's own title, and the Estonian e-Residency.
 use serde_json::json;
 
 use crate::careers::{log_career, title};

@@ -1,4 +1,4 @@
-//! Stock markets, and the company's own shares once it's listed (`marketDay` in `src/engine/market.ts`).
+//! Stock markets, and the company's own shares once it's listed.
 use core::f64::consts::PI;
 
 use serde::Serialize;

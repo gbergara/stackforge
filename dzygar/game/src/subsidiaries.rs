@@ -1,4 +1,4 @@
-//! Companies you own: a month of their business (`subsMonth` in `src/engine/acquisitions.ts`).
+//! Companies you own: a month of their business.
 use std::collections::HashMap;
 
 use crate::js::{exp, pow, round};

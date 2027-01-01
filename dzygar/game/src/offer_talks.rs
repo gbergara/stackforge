@@ -1,5 +1,4 @@
-//! Client work you handle yourself: signing offers, negotiating them, their clauses, and looking for more
-//! (`src/engine/contracts.ts` and `askClause` in `src/engine/collections.ts`).
+//! Client work you handle yourself: signing offers, negotiating them, their clauses, and looking for more.
 use serde::Deserialize;
 
 use crate::actions::Reply;

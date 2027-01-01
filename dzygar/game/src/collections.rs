@@ -1,5 +1,4 @@
-//! [M64] [M65] Invoices: payments, reminders, formal demands, court and agencies (`src/engine/collections.ts`,
-//! `src/engine/collectionsPolicy.ts`, `receivablesTick` in `src/engine/contracts.ts`).
+//! [M64] [M65] Invoices: payments, reminders, formal demands, court and agencies.
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};

@@ -1,5 +1,4 @@
-//! The goals each chief brings to the quarterly meeting, and how far each one got (`proposals`, `measure` and
-//! `scoreOf` in `src/engine/exec.ts`).
+//! The goals each chief brings to the quarterly meeting, and how far each one got.
 use std::collections::HashSet;
 
 use serde_json::json;

@@ -28,7 +28,7 @@ import { techRank } from "../engine/data/roleTools";
 import { gearById } from "../engine/data/gear";
 import { deskOf } from "../engine/gear";
 import { HOMES, carById } from "../engine/data/life";
-import { income, outgoings } from "../engine/life";
+import { life } from "../engine/life";
 import { Av, Backdrop, Bar, Chart, Pill } from "./kit";
 import { Flag } from "./face";
 import { sexOf } from "../engine/sex";
@@ -544,7 +544,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
               </div>
               <div className="row between small">
                 <span className="mute">{tr("Every month")}</span>
-                <span className={"num " + (income(s) - outgoings(s) >= 0 ? "good" : "bad")}>{fmt$(income(s) - outgoings(s))}</span>
+                <span className={"num " + (life(s).income >= life(s).out ? "good" : "bad")}>{fmt$(life(s).income - life(s).out)}</span>
               </div>
               <div className="row between small">
                 <span className="mute">{tr("Home")}</span>

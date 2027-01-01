@@ -1,4 +1,4 @@
-//! [M117] Costs the company could do without, the biggest saving first (`costCuts` in `src/engine/exec.ts`).
+//! [M117] Costs the company could do without, the biggest saving first.
 use serde_json::json;
 
 use crate::accounts::{hosting, month_year};

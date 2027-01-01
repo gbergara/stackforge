@@ -1,5 +1,4 @@
-//! The executive team: the quarterly meeting, what each leader gets done every week, and the review (`execQuarter`,
-//! `execWeek` and `execMonth` in `src/engine/exec.ts`).
+//! The executive team: the quarterly meeting, what each leader gets done every week, and the review.
 use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;

@@ -15,7 +15,7 @@ import {
   veteran,
   windUp,
 } from "../testPlay";
-import { myBank } from "./banks";
+import { banking } from "./banks";
 import { describe, expect, it } from "vitest";
 import { serialize, deserialize, type GameState } from "./index";
 const newGame = (seed?: number, city?: string, name?: string, y?: number) => veteran(freshGame(seed, city, name, y));
@@ -86,7 +86,7 @@ describe("fix 1: loans", () => {
   it("a card application is decided and pays out", () => {
     const s = newGame98(1);
     const before = s.cash + s.savings;
-    const msg = act(s, { t: "applyLoan", lid: `${myBank(s).id}/card`, amt: 2000, term: 12 });
+    const msg = act(s, { t: "applyLoan", lid: `${banking(s).mine.id}/card`, amt: 2000, term: 12 });
     expect(msg).toMatch(/Application sent/);
     days(s, 2);
     const got = s.loans.length > 0;
@@ -96,7 +96,7 @@ describe("fix 1: loans", () => {
   });
   it("explains why an application can't be sent", () => {
     const s = newGame98(1);
-    expect(act(s, { t: "applyLoan", lid: `${myBank(s).id}/biz`, amt: 20000, term: 24 })).toMatch(/needs/);
+    expect(act(s, { t: "applyLoan", lid: `${banking(s).mine.id}/biz`, amt: 20000, term: 24 })).toMatch(/needs/);
   });
 });
 

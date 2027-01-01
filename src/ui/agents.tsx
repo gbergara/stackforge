@@ -4,7 +4,7 @@ import { tr, perLang, tx } from "../i18n";
 import { useState } from "react";
 import type { GameState } from "../engine";
 import { fmt$, year } from "../engine";
-import { agenciesNow, agencyById, canSearch, localAgency, AGENCIES, type AgKind, type BriefW } from "../engine/agents";
+import { agencies, canSearch, type Agency, type AgKind, type BriefW } from "../engine/agents";
 import { cityById } from "../engine/data/offices";
 import { homeCity } from "../engine/homes";
 import { CNAME } from "../engine/data/people";
@@ -21,7 +21,7 @@ const W_L: [keyof BriefW, string][] = perLang(() => [
 ]);
 
 /** The agency's terms as bars, scaled against the other agencies. */
-function stats(a: (typeof AGENCIES)[number], kind: AgKind, all: (typeof AGENCIES)[number][]): Stat[] {
+function stats(a: Agency, kind: AgKind, all: Agency[]): Stat[] {
   const REF = 250000; // a typical purchase, to compare flat fees with percentages
   const buyPct = (x: typeof a) => (x.flat ? x.flat / REF : x.buyFee),
     days = (x: typeof a) => (x.days[0] + x.days[1]) / 2;
@@ -122,16 +122,15 @@ function stats(a: (typeof AGENCIES)[number], kind: AgKind, all: (typeof AGENCIES
 export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; place?: Place }) {
   const [pl, setPl] = useState<Place>(place?.cc ? place : { cc: cityById(homeCity(s)).cc, city: homeCity(s) });
   const cc = pl.cc ?? cityById(homeCity(s)).cc,
-    y = year(s),
-    ags = agenciesNow(s, kind, cc),
-    all = AGENCIES.filter((x) => x.kinds.includes(kind)).map((x) => localAgency(x, cc, y));
+    all = agencies(s, cc, kind),
+    ags = all.filter((x) => x.from <= year(s));
   const [ag, setAg] = useState(ags[0]?.id ?? ""),
     [deal, setDeal] = useState<"buy" | "rent">("rent");
   const [max, setMax] = useState(0),
     [minSize, setMinSize] = useState(0),
     [minCond, setMinCond] = useState(0);
   const [w, setW] = useState<BriefW>({ price: 2, morale: 1, cond: 1, size: 1 });
-  const a = agencyById(ag, cc, y),
+  const a = all.find((x) => x.id === ag),
     open = (s.briefs ?? []).filter((b) => b.kind === kind && !b.done);
   const why = a && pl.cc ? canSearch(s, a, pl.cc, pl.city) : tr("Pick a country.");
   const money = kind === "home" ? s.savings : s.cash;
@@ -144,7 +143,7 @@ export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; plac
       {open.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           {open.map((b) => {
-            const x = agencyById(b.ag, b.cc, y)!;
+            const x = agencies(s, b.cc).find((g) => g.id === b.ag)!;
             return (
               <div key={b.id} className="row between small lfbox">
                 <span>

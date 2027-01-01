@@ -1,5 +1,4 @@
-//! Companies for sale and the products they'd bring (`dealsMonth` in `src/engine/acquisitions.ts`,
-//! `src/engine/dealProducts.ts`).
+//! Companies for sale and the products they'd bring.
 use crate::js::{exp, ln, pow, round};
 use crate::json::Num;
 use crate::ranking::{line, year_month};

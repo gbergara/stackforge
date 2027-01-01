@@ -5,7 +5,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { buyoutCost, type Property } from "../engine/property";
+import { life } from "../engine/life";
+import type { Property } from "../engine/property";
 import { Homes } from "./screens/Life";
 
 const let5 = (since: number): Property =>
@@ -29,8 +30,7 @@ describe("[#114] leases abroad", () => {
     const s = newGame(9, "noi", undefined, 1998);
     s.props = [let5(0)] as never;
     s.savings = 5000;
-    const p = (s.props as Property[])[0];
-    const cost = buyoutCost(s, p);
+    const cost = life(s).props.p1.buyout;
     expect(cost).toBe(260 * 5);
     expect(renderToStaticMarkup(createElement(Homes, { s }))).toContain("To move in, the tenant has to leave first");
     act(s, { t: "endLeaseEarly", id: "p1" });

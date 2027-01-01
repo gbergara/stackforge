@@ -1,4 +1,4 @@
-//! Your bank and your other private accounts (`pickBank` in `src/engine/banks.ts`, `src/engine/accounts.ts`).
+//! Your bank and your other private accounts.
 use crate::actions::Reply;
 use crate::banks::{ABROAD, bank, business, choice, currency, in_money, named, yours};
 use crate::dayjob::{book_kind, book_other, note_kind, personal};
@@ -104,6 +104,27 @@ fn transfer_cost(s: &GameState, from: &Account, to: &Account, amount: f64) -> (f
     (change, wire)
 }
 
+/// What moving money between two of your accounts costs: changing the currency, and sending it abroad.
+pub fn cost(s: &GameState, from: &str, to: &str, amount: f64) -> Option<(f64, f64)> {
+    let some = from != to && amount > 0.0;
+    let (from, to) = (account(s, from)?, account(s, to)?);
+    some.then(|| transfer_cost(s, &from, &to, amount))
+}
+/// Where you can open an account: where you live, where you own a home, and your own country.
+pub fn countries(s: &GameState) -> Vec<&str> {
+    let lets = s.props.iter().flatten().filter_map(|p| p.city.as_deref());
+    let lets = lets.filter(|c| !c.is_empty());
+    let mut all: Vec<&str> = vec![s.home_country()];
+    for cc in lets
+        .map(|c| tables().city_country(c))
+        .chain([citizenship(s)])
+    {
+        if !all.contains(&cc) {
+            all.push(cc);
+        }
+    }
+    all
+}
 pub fn open(s: &mut GameState, id: &str, at: Option<&str>) -> Reply {
     let list = s.paccts.get_or_insert_default();
     if list.len() >= MOST {
@@ -113,11 +134,7 @@ pub fn open(s: &mut GameState, id: &str, at: Option<&str>) -> Reply {
         ));
     }
     let y = s.year();
-    let lets = s.props.iter().flatten().filter_map(|p| p.city.as_deref());
-    let lets = lets.filter(|c| !c.is_empty());
-    let mut all = vec![s.home_country()];
-    all.extend(lets.map(|c| tables().city_country(c)));
-    all.push(citizenship(s));
+    let all = countries(s);
     let at = at.filter(|v| !v.is_empty());
     let found = all.into_iter().filter(|cc| at.is_none_or(|v| v == *cc));
     let found = found

@@ -1,5 +1,4 @@
-//! The founder's job elsewhere: raises, offers, leaving it, and money paid to a private account
-//! (`src/engine/contracts.ts`, `src/engine/life.ts`, `src/engine/jobContract.ts`).
+//! The founder's job elsewhere: raises, offers, leaving it, and money paid to a private account.
 use serde_json::json;
 
 use crate::actions::Reply;

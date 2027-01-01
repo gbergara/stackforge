@@ -1,5 +1,4 @@
-//! People leaving: the record kept of them, their contract's clauses, and what it does to the rest
-//! (`depart` in `src/engine/people.ts`, `src/engine/exits.ts`, `src/engine/clauses.ts`).
+//! People leaving: the record kept of them, their contract's clauses, and what it does to the rest.
 use serde_json::json;
 
 use crate::actions::{Action, Reply, act};
@@ -274,6 +273,10 @@ pub fn noncompete(s: &GameState, p: &Person) -> Option<&'static NonCompete> {
         Some(o) => tables().city_country(&o.city),
         None => s.head_country(),
     };
+    noncompete_in(cc)
+}
+/// The law of a country on non-competes; most have none of their own.
+pub fn noncompete_in(cc: &str) -> Option<&'static NonCompete> {
     let law = &tables().noncompete;
     law.get(cc).or_else(|| law.get(""))
 }

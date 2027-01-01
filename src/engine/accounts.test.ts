@@ -2,8 +2,8 @@
 import { act, newGame, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 
-import { abroadCosts } from "./abroad";
-import { acctCountries, extraBalance, openable, transferCost, acctOf, WIRE_FEE } from "./accounts";
+import { banking, transferCost } from "./banks";
+import { life } from "./life";
 import { serialize, deserialize } from "./state";
 
 // a Spanish founder living in Kraków in 1999, banking with a Spanish bank
@@ -14,12 +14,12 @@ function kr() {
   s.pbank = "openbank";
   return s;
 }
-const plBank = (s: ReturnType<typeof kr>) => openable(s).find((x) => x.cc === "PL")!.banks[0];
+const plBank = (s: ReturnType<typeof kr>) => banking(s).openable.find((x) => x.cc === "PL")!.banks[0];
 
 describe("[#118] more than one personal account", () => {
   it("you can open accounts where you live and in your own country", () => {
     const s = kr();
-    expect(acctCountries(s)).toEqual(expect.arrayContaining(["PL", "ES"]));
+    expect(banking(s).openable.map((x) => x.cc)).toEqual(expect.arrayContaining(["PL", "ES"]));
     act(s, { t: "openAcct", bank: plBank(s).id });
     expect(s.paccts).toHaveLength(1);
     expect(s.paccts![0].cc).toBe("PL");
@@ -28,23 +28,23 @@ describe("[#118] more than one personal account", () => {
     const s = kr();
     act(s, { t: "openAcct", bank: plBank(s).id });
     const id = s.paccts![0].id,
-      c = transferCost(s, acctOf(s, "main")!, acctOf(s, id)!, 1000);
-    expect(c.wire).toBe(WIRE_FEE);
-    expect(c.fx).toBe(20);
+      [fx, wire] = transferCost(s, "main", id, 1000)!;
+    expect(wire).toBe(24);
+    expect(fx).toBe(20);
     const before = s.savings;
     act(s, { t: "transfer", from: "main", to: id, amt: 1000 });
     expect(s.paccts![0].bal).toBe(1000);
-    expect(before - s.savings).toBeCloseTo(1000 + c.total, 2);
-    expect(extraBalance(s)).toBe(1000);
+    expect(before - s.savings).toBeCloseTo(1000 + fx + wire, 2);
+    expect(life(s).others).toBe(1000);
   });
   it("paying living costs from the Polish account stops the conversion markup and takes the money from there", () => {
     const s = kr();
-    expect(abroadCosts(s).living).toBeGreaterThan(0);
+    expect(banking(s).living).toBeGreaterThan(0);
     act(s, { t: "openAcct", bank: plBank(s).id });
     const id = s.paccts![0].id;
     act(s, { t: "transfer", from: "main", to: id, amt: 5000 });
     act(s, { t: "setRoute", what: "living", id });
-    expect(abroadCosts(s).living).toBe(0);
+    expect(banking(s).living).toBe(0);
     const main = s.savings,
       pl = s.paccts![0].bal;
     for (let i = 0; i < 10; i++) tick(s);

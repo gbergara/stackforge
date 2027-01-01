@@ -303,5 +303,3 @@ export const PIT: Record<string, Pit[]> = {
     { from: 2025, ss: [], ssDeduct: false, allow: 0, br: [[Infinity, 0.18]], levy: [[Infinity, 0.05]] }, // military levy 5% from 1 Dec 2024
   ],
 };
-/** The year amounts above are set in. */
-export const PIT_YEAR = 2024;

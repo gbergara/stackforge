@@ -4,8 +4,8 @@ import { act, newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { myMortgages } from "../engine/mortgages";
-import { myBank } from "../engine/banks";
+import { banking } from "../engine/banks";
+import { life } from "../engine/life";
 import { BankProducts, OtherLenders } from "./bankAccount";
 import type { Property } from "../engine/property";
 
@@ -29,10 +29,10 @@ describe("[#111] mortgages", () => {
     const s = newGame(9, "noi", undefined, 1999);
     // [#115] the loan's law is the lender's: a Spanish bank's loan on a Kraków flat pays Spain's 0.25%
     s.props = [flat("krk")] as never;
-    expect(myMortgages(s)[0].fee).toBe(0.0025);
+    expect(life(s).mortgages[0].fee).toBe(0.0025);
     s.props = [flat("krk", "pko")] as never;
     s.savings = 10000;
-    expect(myMortgages(s)[0].fee).toBe(0.03);
+    expect(life(s).mortgages[0].fee).toBe(0.03);
     act(s, { t: "payPropLoan", id: "p1", amt: 5000, mode: "term" });
     const L = (s.props as Property[])[0].loan!;
     expect(L.bal).toBe(18000);
@@ -42,7 +42,7 @@ describe("[#111] mortgages", () => {
   it("an older loan stays at your bank; a new one abroad comes from that country's bank", () => {
     const s = newGame(9, "noi", undefined, 1999);
     s.props = [flat("krk")] as never;
-    expect(myMortgages(s)[0].bank.id).toBe(myBank(s).id);
+    expect(life(s).mortgages[0].bank.id).toBe(banking(s).mine.id);
     const pl = "pko";
     s.props = [flat("krk", pl)] as never;
     const html = renderToStaticMarkup(createElement(OtherLenders, { s }));
@@ -53,14 +53,13 @@ describe("[#111] mortgages", () => {
 });
 
 describe("[#117] switching your bank leaves mortgages where they are", () => {
-  it("an older mortgage keeps the old bank after you switch", async () => {
-    const { banksNow } = await import("../engine/banks");
+  it("an older mortgage keeps the old bank after you switch", () => {
     const s = newGame(9, "noi", undefined, 2005);
     s.props = [flat("noi")] as never;
-    const before = myBank(s).id;
-    const other = banksNow(s, "ES").find((b) => b.id !== before)!;
+    const before = banking(s).mine.id;
+    const other = banking(s).personal.find((b) => b.id !== before)!;
     act(s, { t: "pickBank", who: "me", id: other.id });
-    expect(myBank(s).id).toBe(other.id);
-    expect(myMortgages(s)[0].bank.id).toBe(before);
+    expect(banking(s).mine.id).toBe(other.id);
+    expect(life(s).mortgages[0].bank.id).toBe(before);
   });
 });

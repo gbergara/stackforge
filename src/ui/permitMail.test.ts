@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { residenceInfo } from "../engine/residence";
+import { countryFacts } from "../engine/countryInfo";
 import { MoveThere } from "./screens/Countries";
 
 describe("[#104] permit applications", () => {
@@ -15,7 +15,7 @@ describe("[#104] permit applications", () => {
     s.savings = 500000;
     // a US citizen living in Spain applies to live in Germany
     const cc = "DE",
-      route = residenceInfo(s, cc).routes.find((x) => !x.why)!;
+      route = countryFacts(s, cc).moving.routes.find((x) => !x.why)!;
     act(s, { t: "applyResidence", cc, route: route.id });
     const got = s.feed.find((f) => /received your application/.test(f.title));
     expect(got?.mail).toBe(true);

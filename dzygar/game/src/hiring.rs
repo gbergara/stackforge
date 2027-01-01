@@ -1,5 +1,4 @@
-//! Job offers: what a candidate says, on what terms they join, and their first day (`src/engine/hiring.ts`,
-//! `src/engine/clauses.ts`, `src/engine/employment.ts`).
+//! Job offers: what a candidate says, on what terms they join, and their first day.
 use serde::{Deserialize, Serialize};
 
 use crate::applicants::applicant;
@@ -12,6 +11,7 @@ use crate::js::{euros, exp, ln, pow, round};
 use crate::json::Num;
 use crate::leadership::{is_manager, warn_extra_managers};
 use crate::leavers::first_word;
+use crate::leavers::noncompete_in;
 use crate::living::Place;
 use crate::money::spend;
 use crate::outsourcing::security_rate;
@@ -133,11 +133,7 @@ fn noncompete_cost(s: &GameState, cc: &str) -> f64 {
     if n == 0.0 {
         return 0.0;
     }
-    let law = tables()
-        .noncompete
-        .get(cc)
-        .or_else(|| tables().noncompete.get(""));
-    let paid = law.is_some_and(|l| l.pay > 0.0);
+    let paid = noncompete_in(cc).is_some_and(|l| l.pay > 0.0);
     if paid {
         0.03 * (n / 12.0)
     } else {

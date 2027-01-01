@@ -4,14 +4,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { AGENCIES, localAgency } from "../engine/agents";
+import { agencies } from "../engine/agents";
 import { AgentDesk } from "./agents";
 
 describe("[#91] local estate agents", () => {
   it("in Bucharest the agencies are Romanian, and the premium agent's retainer follows local pay", () => {
     const s = newGame(4, "buh", undefined, 2010);
     s.savings = 10000;
-    const card = localAgency(AGENCIES.find((a) => a.id === "cardinal")!, "RO", 2010);
+    const card = agencies(s, "RO").find((a) => a.id === "cardinal")!;
     expect(card.retainer).toBeLessThan(600);
     const before = s.savings;
     const msg = act(s, {

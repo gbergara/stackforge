@@ -1,4 +1,4 @@
-//! [#357] A chief's first draft of a new product (`src/engine/productDraft.ts`).
+//! [#357] A chief's first draft of a new product.
 use serde_json::json;
 
 use crate::crew::{department, is_founder};

@@ -1,4 +1,4 @@
-//! [#18] Work permits: who needs one, the best way to get it, and starting it (`src/engine/permits.ts`).
+//! [#18] Work permits: who needs one, the best way to get it, and starting it.
 use serde::Serialize;
 
 use crate::careers::log_career;
@@ -27,7 +27,7 @@ pub fn today(s: &GameState) -> f64 {
     (y * 10_000 + m * 100 + d) as f64
 }
 /// The day a candidate joins the EU in this game, if it ever does.
-fn accession(s: &GameState, cc: &str) -> Option<f64> {
+pub fn accession(s: &GameState, cc: &str) -> Option<f64> {
     let (_, rate) = tables().permits.candidates.iter().find(|(c, _)| c == cc)?;
     let u = (f64::from(fnv(&format!("{}:eu:{cc}", text(*s.seed)))) + 0.5) / 4_294_967_296.0;
     let t = 2_027.0 + -ln(1.0 - u) / rate;
@@ -362,5 +362,67 @@ pub fn decided(s: &mut GameState) {
         let v = [route(), ("country", country.into())];
         let body = "The {{route}} for {{country}} was turned down, so they can't join. You could still hire them remote, from where they live.";
         refused(s, &x.name, msg(body, &v));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn game(seed: f64) -> GameState {
+        GameState {
+            seed: Num(seed),
+            ..GameState::default()
+        }
+    }
+    #[test]
+    fn free_movement_follows_the_real_dates() {
+        let s = game(7.0);
+        let cases = [
+            ("FR", "ES", 19_900_101.0, false), // Spain joined in 1986; workers free from 1992
+            ("FR", "ES", 19_960_101.0, true),
+            ("NO", "SE", 19_700_101.0, true), // Nordic passport union
+            ("IE", "GB", 20_250_101.0, true), // Common Travel Area
+            ("PL", "GB", 20_040_601.0, true), // the 2004, 2007 and 2013 enlargements, country by country
+            ("PL", "ES", 20_050_601.0, false),
+            ("PL", "ES", 20_060_601.0, true),
+            ("PL", "DE", 20_100_101.0, false),
+            ("PL", "DE", 20_110_601.0, true),
+            ("RO", "ES", 20_100_101.0, true),
+            ("RO", "ES", 20_120_101.0, false), // Spain asked Romanians for permits again, 2011–2013
+            ("BG", "ES", 20_120_101.0, true),
+            ("HR", "DE", 20_140_101.0, false),
+            ("HR", "DE", 20_160_101.0, true),
+            ("ES", "GB", 20_201_201.0, true), // Brexit
+            ("ES", "GB", 20_210_201.0, false),
+            ("GB", "ES", 20_210_201.0, false),
+            ("DE", "CH", 20_000_101.0, false),
+            ("DE", "CH", 20_080_101.0, true),
+            ("PL", "CH", 20_080_101.0, false),
+        ];
+        for (cc, dest, day, free) in cases {
+            assert_eq!(free_to_work(&s, cc, dest, day), free, "{cc} {dest} {day}");
+        }
+        assert!(!in_eea(&s, "PL", 20_030_101.0) && in_eea(&s, "PL", 20_040_501.0));
+    }
+    #[test]
+    fn new_members_join_after_2026_and_differ_by_game() {
+        let all = &tables().permits.candidates;
+        let days = |seed: f64| -> Vec<Option<f64>> {
+            let s = game(seed);
+            all.iter().map(|(cc, _)| accession(&s, cc)).collect()
+        };
+        assert!(all.iter().all(|(cc, _)| cc != "RU"));
+        assert!(days(7.0).iter().flatten().all(|d| *d > 20_270_000.0));
+        assert_eq!(days(7.0), days(7.0));
+        assert_ne!(days(7.0), days(8.0));
+        // workers of a new member are free in Spain after 2 years and in Germany after 7
+        let s = game(7.0);
+        let from = accession(&s, "ME").expect("Montenegro joins in this game");
+        let free =
+            |cc: &str, dest: &str, years: f64| free_to_work(&s, cc, dest, from + years * 10_000.0);
+        assert!(free("ES", "ME", 0.0));
+        assert!(!free("ME", "ES", 1.0) && free("ME", "ES", 2.0));
+        assert!(!free("ME", "DE", 5.0) && free("ME", "DE", 7.0));
     }
 }

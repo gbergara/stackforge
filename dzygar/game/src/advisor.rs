@@ -1,5 +1,5 @@
 //! The company advisor (#335, #351): what holds the company back, area by area, with the numbers behind it and what to
-//! do. A quarter's plan deals with the urgent part; the screens show all of it (`shown`, `src/engine/advisor.ts`).
+//! do. A quarter's plan deals with the urgent part; the screens show all of it.
 use std::collections::HashSet;
 
 use serde::Serialize;

@@ -1,5 +1,5 @@
-//! The steps behind each goal of a quarter's plan, and whether one is done (`planFor` and `stepDone` in
-//! `src/engine/exec.ts`). Steps follow the levers the game models: priorities, prices, hiring by need, client work.
+//! The steps behind each goal of a quarter's plan, and whether one is done. Steps follow the levers the game models:
+//! priorities, prices, hiring by need, client work.
 use indexmap::IndexMap;
 use serde_json::json;
 

@@ -1,5 +1,4 @@
-//! Organizations: teams that share one kind of work, spread by load, and what their director does
-//! (`src/engine/orgs.ts`).
+//! Organizations: teams that share one kind of work, spread by load, and what their director does.
 use std::collections::HashSet;
 
 use serde::Serialize;

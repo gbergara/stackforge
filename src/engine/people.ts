@@ -10,7 +10,6 @@ import { holidayLabel } from "./holidays";
 import type { GameState, Person, Sk } from "./types";
 import { dateOf, dow, firstName } from "./core";
 import { CNAME, LV, MG, ROLES, TOP_IC, TOP_MGR, roleOf, topRole } from "./data/people";
-import { income, outgoings } from "./life";
 import { cityById } from "./data/offices";
 import { homeCity } from "./homes";
 
@@ -208,18 +207,6 @@ export const joinedTitle = (p: Person): string => {
     mgr = (p.log ?? []).some((e) => e.k === "mgr");
   return titleOf({ ...p, level: Math.max(1, p.level - promos), track: mgr ? "ic" : p.track });
 };
-/** Cost of living for one person in Spain, rising with inflation (~2.5%/yr, INE CPI average). */
-export const livingCost = (s: GameState) => outgoings(s);
-/** [M48] Scarcity and cognition (Mani, Mullainathan, Shafir & Zhao 2013): money worries tax attention.
- * Paying yourself under living costs with no savings to cover it: output and learning × 0.9; morale −8. */
-export const moneyStress = (s: GameState) => {
-  const f = s.people.find((x) => x.founder);
-  return !!f && income(s) < livingCost(s) && s.savings <= 0;
-};
-
-/** Skill weights an activity trains. */
-export const maxLevel = (p: Pick<Person, "track">) => (p.track === "mgr" ? TOP_MGR : TOP_IC);
-export const hasNextLevel = (p: Pick<Person, "track" | "level">) => p.level < maxLevel(p);
 /** Management levels (Team Lead 3, Manager 4, Senior Manager 5, Director 6, Executive 7) need leadership instead of craft skill. */
 export const LEAD_MIN = [0, 0, 0, 40, 60, 70, 80, 90];
 export const nextTitle = (p: Person, track = p.track) =>
@@ -355,8 +342,6 @@ export function statusText(s: GameState, p: Person, row: StaffRow): string {
   const main = p.activities.reduce((a, x) => (x.share > a.share ? x : a));
   return activityLabel(main) || tr("Idle");
 }
-/** [M17] What tiredness leaves of a day's work, as in `rested` (dzygar/game/src/crew.rs). */
-export const rested = (fatigue: number) => (fatigue <= SUSTAIN ? 1 : Math.max(0.55, 1 - (fatigue - SUSTAIN) / 100));
 /** What each way of working does to people once they are used to it: tiredness, output rested = 1, and a week's work
  * against 40 good hours. */
 export const paces = (s: GameState) =>

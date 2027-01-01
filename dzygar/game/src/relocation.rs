@@ -1,4 +1,4 @@
-//! People who said yes to moving and wait for a desk (`relocTick` in `src/engine/relocation.ts`).
+//! People who said yes to moving and wait for a desk.
 use serde::Serialize;
 use serde_json::json;
 

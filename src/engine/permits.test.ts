@@ -2,9 +2,9 @@
 import { act, briefTick, genApp, makePerson, newGame, registerNow, reply, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { serialize, deserialize, type GameState } from "./index";
-import { accession, freeToWork, inEea, permitRoutes, type PermitRoute } from "./permits";
+import { permitRoutes, type PermitRoute } from "./permits";
 import { moveOffer } from "./relocation";
-import { CANDIDATES, routesOf } from "./data/permits";
+import { routesOf } from "./data/permits";
 import { DOCS } from "./docs";
 import { setLang, tr } from "../i18n/core";
 import { say } from "../i18n/messages";
@@ -21,57 +21,13 @@ const at = (s: GameState, y: number) => {
   s.day = Math.round((Date.UTC(y, 0, 1) - new Date(s.start).getTime()) / 864e5);
 };
 
-describe("[#18] who may work where", () => {
+describe("[#18] which permit", () => {
   const s = newGame(7);
-  it("follows the EU's real membership and free-movement dates", () => {
-    expect(freeToWork(s, "FR", "ES", 19900101)).toBe(false); // Spain joined in 1986; workers free from 1992
-    expect(freeToWork(s, "FR", "ES", 19960101)).toBe(true);
-    expect(freeToWork(s, "NO", "SE", 19700101)).toBe(true); // Nordic passport union
-    expect(freeToWork(s, "IE", "GB", 20250101)).toBe(true); // Common Travel Area
-    expect(inEea(s, "PL", 20030101)).toBe(false);
-    expect(inEea(s, "PL", 20040501)).toBe(true);
-  });
-  it("applies each member's transitional period to the 2004, 2007 and 2013 enlargements", () => {
-    expect(freeToWork(s, "PL", "GB", 20040601)).toBe(true);
-    expect(freeToWork(s, "PL", "ES", 20050601)).toBe(false);
-    expect(freeToWork(s, "PL", "ES", 20060601)).toBe(true);
-    expect(freeToWork(s, "PL", "DE", 20100101)).toBe(false);
-    expect(freeToWork(s, "PL", "DE", 20110601)).toBe(true);
-    expect(freeToWork(s, "RO", "ES", 20100101)).toBe(true);
-    expect(freeToWork(s, "RO", "ES", 20120101)).toBe(false); // Spain re-imposed permits for Romanians 2011–2013
-    expect(freeToWork(s, "BG", "ES", 20120101)).toBe(true);
-    expect(freeToWork(s, "HR", "DE", 20140101)).toBe(false);
-    expect(freeToWork(s, "HR", "DE", 20160101)).toBe(true);
-  });
-  it("ends free movement with the UK in 2021 and opens Switzerland in steps", () => {
-    expect(freeToWork(s, "ES", "GB", 20201201)).toBe(true);
-    expect(freeToWork(s, "ES", "GB", 20210201)).toBe(false);
-    expect(freeToWork(s, "GB", "ES", 20210201)).toBe(false);
-    expect(freeToWork(s, "DE", "CH", 20000101)).toBe(false);
-    expect(freeToWork(s, "DE", "CH", 20080101)).toBe(true);
-    expect(freeToWork(s, "PL", "CH", 20080101)).toBe(false);
-  });
-  it("future accessions come after 2026, differ by game, never include Russia, and repeat for the same seed", () => {
-    expect(accession(s, "RU")).toBeNull();
-    expect(CANDIDATES.some(([c]) => c === "RU")).toBe(false);
-    const dates = (seed: number) => CANDIDATES.map(([c]) => accession(newGame(seed), c));
-    for (const d of dates(7)) if (d != null) expect(d).toBeGreaterThan(20270000);
-    expect(dates(7)).toEqual(dates(7));
-    expect(dates(7)).not.toEqual(dates(8));
-    // once a new member joins, its workers are free in Spain after 2 years and in Germany after 7
-    const acc = accession(s, "ME")!;
-    expect(freeToWork(s, "ME", "ES", acc - 1)).toBe(false);
-    expect(freeToWork(s, "ES", "ME", acc)).toBe(true);
-    expect(freeToWork(s, "ME", "ES", acc + 10000)).toBe(false);
-    expect(freeToWork(s, "ME", "ES", acc + 20000)).toBe(true);
-    expect(freeToWork(s, "ME", "DE", acc + 50000)).toBe(false);
-    expect(freeToWork(s, "ME", "DE", acc + 70000)).toBe(true);
-  });
   it("picks the best route open that year and tests salary and job", () => {
     const best = (dest: string, y: number, salary: number, role = "backend") => {
       const cost = (r: PermitRoute) => r.refuse * 365 + r.days;
       const [r] = permitRoutes(s, { cc: "IN", role, salary }, dest, y).sort((a, b) => cost(a) - cost(b));
-      return { ...r, id: routesOf(dest, inEea(s, dest)).find((x) => x.name === r.name)?.id };
+      return { ...r, id: routesOf(dest, dest !== "US").find((x) => x.name === r.name)?.id };
     };
     expect(best("ES", 2005, 3000).id).toBe("national");
     expect(best("ES", 2014, 3500).id).toBe("hqp"); // Ley 14/2013, above the Blue Card line

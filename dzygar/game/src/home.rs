@@ -1,5 +1,4 @@
-//! The founder's family and where they work from (`src/engine/family.ts`, `founderSeat` in
-//! `src/engine/relocation.ts`).
+//! The founder's family and where they work from.
 use serde::Deserialize;
 use serde_json::json;
 
@@ -47,6 +46,17 @@ fn first_name(s: &mut GameState) -> String {
     s.rng().pick(list).cloned().unwrap_or_default()
 }
 
+/// Chance a month of meeting someone while you look: half of single people do (see the Engine screen).
+pub fn meet() -> f64 {
+    2.0 * (1.0 - pow((1.0 - 0.518) / (1.0 - 0.024), 1.0 / 192.0))
+}
+/// Chance a month of conceiving at your age.
+pub fn conceive(s: &GameState) -> f64 {
+    let age = s.age0.map_or(17.0, |a| *a) + *s.day / 365.25;
+    let known = BY_AGE.iter().rev().find(|(from, _)| age >= *from);
+    CONCEIVE * known.map_or(1.0, |x| x.1)
+}
+
 pub fn family(s: &mut GameState) {
     let day = *s.day;
     let Some(f) = &mut s.family else { return };
@@ -56,13 +66,11 @@ pub fn family(s: &mut GameState) {
     if s.date().is_none_or(|d| d.parts().2 != 1) {
         return;
     }
-    // half of the people looking meet someone within some years (see the Engine screen)
-    let meet = 2.0 * (1.0 - pow((1.0 - 0.518) / (1.0 - 0.024), 1.0 / 192.0));
     let looking = s
         .family
         .as_ref()
         .is_some_and(|f| f.looking.is_some() && f.partner.is_none());
-    if looking && s.rng().chance(meet) {
+    if looking && s.rng().chance(meet()) {
         let name = first_name(s);
         if let Some(f) = &mut s.family {
             f.partner = Some(FamilyPartner {
@@ -91,13 +99,8 @@ pub fn family(s: &mut GameState) {
         .filter(|f| f.partner.is_some())
         .and_then(|f| f.trying.clone());
     let Some(trying) = trying else { return };
-    let age = s.age0.map_or(17.0, |a| *a) + day / 365.25;
-    let part = BY_AGE
-        .iter()
-        .rev()
-        .find(|(from, _)| age >= *from)
-        .map_or(1.0, |x| x.1);
-    if s.rng().chance(CONCEIVE * part) {
+    let chance = conceive(s);
+    if s.rng().chance(chance) {
         if let Some(f) = &mut s.family {
             f.due = Some(FamilyDue {
                 day: Num(day + PREGNANCY),

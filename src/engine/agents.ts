@@ -6,14 +6,13 @@ import { tr, kept } from "../i18n/core";
 //    U = Σ wᵢ·uᵢ(x), each uᵢ min–max scaled across the candidates
 //  · the agent judges with noise: Û = U + N(0, σ), σ = 0.3·(1 − skill) (Thurstone 1927, case V)
 //  · negotiation: price × (1 − neg·U(0.5,1.5)); off-market stock comes in at a forced-sale discount (Campbell, Giglio & Pathak 2011)
-//  · fees: European norms (flat fees and retainers move with each country's pay, see localAgency): buyer's agent 2–5% of the price, renter one month's rent; commercial tenant reps are
+//  · fees: European norms (flat fees and retainers move with each country's pay, see agencies): buyer's agent 2–5% of the price, renter one month's rent; commercial tenant reps are
 //    paid by the landlord, so they charge you a retainer. Exclusive agreements: if you close anything of that kind in the
 //    brief's area while it runs, the fee is due anyway (that's what exclusivity means).
 import type { GameState } from "./types";
-import { year } from "./core";
+import { ask } from "./ask";
 import { cityById } from "./data/offices";
 import { homeCity } from "./homes";
-import { idx } from "./pit";
 import { localFirms } from "./localNames";
 import { firmLang } from "./data/localFirms";
 
@@ -179,32 +178,27 @@ const ONLINE: Record<string, string> = {
   tr: "EvHemen",
 };
 const initials = (n: string) => (n.match(/\p{Lu}/gu) ?? [n[0]]).slice(0, 2).join("");
-/** [#91] An agency as it is in that country: local agencies (the high-street one and the online one) take local names;
- * flat fees and retainers move with the country's pay (the pay index used for every other local amount, pit.ts idx);
- * percentage fees stay as they are. Spain keeps the originals. */
-export function localAgency(ag: Agency, cc: string, y: number): Agency {
-  if (cc === "ES") return ag;
-  const k = idx(cc, y) / idx("ES", y),
-    money = (v: number) => (v ? Math.max(50, Math.round((v * k) / 10) * 10) : 0);
-  let name = ag.name;
-  if (ag.id === "barrio") name = localFirms(cc).small.find(([t]) => t === "real-estate agency")?.[1] ?? name;
-  else if (ag.id === "pisoya") name = ONLINE[firmLang(cc)] ?? name;
-  return {
-    ...ag,
-    name,
-    tag: name === ag.name ? ag.tag : initials(name),
-    flat: ag.flat ? money(ag.flat) : ag.flat,
-    retainer: money(ag.retainer),
-  };
+/** [#91] An agency's name in a country: the high-street one and the online one have local names there. */
+export function agencyName(ag: Agency, cc: string): string {
+  if (cc === "ES") return ag.name;
+  if (ag.id === "barrio") return localFirms(cc).small.find(([t]) => t === "real-estate agency")?.[1] ?? ag.name;
+  if (ag.id === "pisoya") return ONLINE[firmLang(cc)] ?? ag.name;
+  return ag.name;
 }
-/** an agency; with a country, as it is there */
-export const agencyById = (id?: string, cc?: string, y = 2024) => {
+/** The name of the agency that found a listing. */
+export const foundBy = (id: string, cc: string) => {
   const a = AGENCIES.find((x) => x.id === id);
-  return a && cc ? localAgency(a, cc, y) : a;
+  return a ? agencyName(a, cc) : "";
 };
-export const agenciesNow = (s: GameState, kind?: AgKind, cc?: string) =>
-  AGENCIES.filter((a) => a.from <= year(s) && (!kind || a.kinds.includes(kind))).map((a) => (cc ? localAgency(a, cc, year(s)) : a));
-
+/** The agencies as they are in a country. Percentage fees are the same everywhere; fixed ones follow its pay
+ * (dzygar/game/src/premises.rs). */
+export function agencies(s: GameState, cc: string, kind?: AgKind): Agency[] {
+  const fees = ask<Record<string, { flat: number; retainer: number }>>(s, { q: "agencies", cc });
+  return AGENCIES.filter((a) => !kind || a.kinds.includes(kind)).map((a) => {
+    const name = agencyName(a, cc);
+    return { ...a, ...fees[a.id], name, tag: name === a.name ? a.tag : initials(name) };
+  });
+}
 export interface BriefW {
   price: number;
   morale: number;

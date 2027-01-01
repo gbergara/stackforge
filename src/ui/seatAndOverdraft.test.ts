@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { seatHolder } from "../engine/exec";
 import { activityLabel } from "../engine/activity";
-import { odLimit } from "../engine/life";
+import { banking } from "../engine/banks";
 import { fmt$ } from "../engine/core";
 import type { Person } from "../engine/types";
 import { BankProducts } from "./bankAccount";
@@ -36,6 +36,6 @@ describe("stability run on 0.72.2", () => {
   it("the bank card shows how far the overdraft goes", () => {
     const s = company();
     const html = renderToStaticMarkup(createElement(BankProducts, { s }));
-    expect(html).toContain(`overdraft up to ${fmt$(odLimit(s))}`);
+    expect(html).toContain(`overdraft up to ${fmt$(banking(s).limit)}`);
   });
 });

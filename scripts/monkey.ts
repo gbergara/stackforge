@@ -10,7 +10,7 @@ import { stocks } from "../src/engine/market";
 import { usedPCs } from "../src/engine/gear";
 import { burn, funds } from "../src/engine/ledger";
 import { TECHS } from "../src/engine/research";
-import { openable } from "../src/engine/accounts";
+import { banking } from "../src/engine/banks";
 import { marketReading } from "../src/engine/productAdvice";
 import { ceoOf, ceoSkill, hasExecTeam, mySeat } from "../src/engine/exec";
 import { advisor } from "../src/engine/advisor";
@@ -746,7 +746,7 @@ for (const seed of seeds) {
           ids = ["main", ...ac.map((x) => x.id)],
           r = rnd();
         if (r < 0.25) {
-          const c = pick(openable(s));
+          const c = pick(banking(s).openable);
           const b = c && pick(c.banks);
           if (c && b) act(s, { t: "openAcct", bank: b.id, cc: c.cc });
         } else if (r < 0.6 && ac.length) act(s, { t: "transfer", from: pick(ids)!, to: pick(ids)!, amt: Math.round(rnd() * 3000) });

@@ -1,12 +1,13 @@
-import { tr, kept } from "../i18n/core";
 // [M120] Company events and the quarterly all-hands.
 // Morale effect: team-building and social events have a moderate, positive effect on how people feel about their team
 // (Klein, DiazGranados, Salas et al. 2009, meta-analysis of team building, Small Group Research 40(2)). The lift fades
 // (hedonic adaptation: Frederick & Loewenstein 1999), and the same treat again soon after lifts half as much.
 // All-hands: open-book communication of results raises trust and engagement (Men 2014, transparent internal
-// communication, Management Communication Quarterly 28(2)); once a quarter.
-import type { GameState, Person } from "./types";
-import { fmt$, dateOf, daysBetween } from "./core";
+// communication, Management Communication Quarterly 28(2)); once a quarter. The rules: dzygar/game/src/events.rs.
+import { kept } from "../i18n/core";
+import type { FeedMessage } from "../i18n/messages";
+import { ask } from "./ask";
+import type { GameState } from "./types";
 
 export type EventKind = "lunch" | "offsite" | "party" | "hackathon" | "allhands";
 export interface EventDef {
@@ -76,62 +77,12 @@ export interface CoEvent {
   who?: string[];
 }
 
-/** prices follow 2.5% a year from 1998, as elsewhere */
-const cpi = (s: GameState) => Math.pow(1.025, dateOf(s).getFullYear() - 1998);
-const qOf = (s: GameState, day = s.day) => {
-  const d = dateOf(s, day);
-  return `${d.getFullYear()} Q${Math.floor(d.getMonth() / 3) + 1}`;
-};
-/** [M120] The quarter an all-hands is about: the one that just closed (the first 45 days of a quarter), else the current one. */
-export function allHandsQ(s: GameState): string {
-  const d = dateOf(s),
-    q0 = new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1);
-  const into = daysBetween(q0, d);
-  return into < 45 && s.day > into ? qOf(s, s.day - into - 1) : qOf(s);
+export interface EventsPage {
+  /** the quarter an all-hands now would be about */
+  quarter: string;
+  /** what past events still add to the average person's morale */
+  glow: number;
+  /** each event: how many would come, what it costs, and why it can't be held now */
+  kinds: Record<EventKind, { n: number; cost: number; why: FeedMessage | null }>;
 }
-const audience = (s: GameState, e: { team?: string }) =>
-  e.team ? (s.teams.find((t) => t.id === e.team)?.members ?? []) : s.people.filter((p) => !p.founder).map((p) => p.id);
-const defOf = (k: EventKind) => EVENTS.find((x) => x.k === k)!;
-
-/** Cost today: per head × CPI (prices follow inflation). */
-export function eventCost(s: GameState, k: EventKind, team?: string) {
-  const n = audience(s, { team }).length;
-  return { n, cost: Math.round((defOf(k).perHead * cpi(s) * n) / 10) * 10 };
-}
-/** Morale from recent events for one person: lift × (1 − age/days), halved when the same kind reached them in the
- * 90 days before it (habituation); at most +10 in all. */
-export function eventGlow(s: GameState, p: Person): number {
-  let v = 0;
-  const events = s.events ?? [];
-  // [#321] Bound history before checking attendance. An event can affect morale for at most its own duration
-  // (max 90 days) or count as habituation for a newer active event within 90 days before it.
-  const maxAge = Math.max(90, ...EVENTS.map((d) => d.days)) + 90;
-  // Only attended events can affect this person; expired ones inside the bound still count for habituation below.
-  const mine: CoEvent[] = [];
-  for (const e of events) {
-    const age = s.day - e.day;
-    if (age < 0 || age >= maxAge) continue;
-    if (e.who ? e.who.includes(p.id) : !e.team || (s.teams.find((t) => t.id === e.team)?.members.includes(p.id) ?? false)) mine.push(e);
-  }
-  for (const e of mine) {
-    const d = defOf(e.k),
-      age = s.day - e.day;
-    if (age < 0 || age >= d.days) continue;
-    if (p.hired > e.day) continue;
-    const again = mine.some((x) => x !== e && x.k === e.k && x.day < e.day && e.day - x.day < 90);
-    v += d.lift * (1 - age / d.days) * (again ? 0.5 : 1);
-  }
-  return Math.min(10, v);
-}
-/** Why an event can't be held right now, or "". */
-export function eventBlock(s: GameState, k: EventKind, team?: string): string {
-  if (!s.company) return tr("Register a company first.");
-  const d = defOf(k);
-  if (d.team && !team) return tr("Pick a team.");
-  const { n, cost } = eventCost(s, k, team);
-  if (!n) return tr("Nobody to invite yet.");
-  if (k === "allhands" && (s.events ?? []).some((e) => e.k === "allhands" && e.q === allHandsQ(s)))
-    return tr("You already held the {{v0}} all-hands.", { v0: allHandsQ(s) });
-  if (s.cash < cost) return tr("Needs {{v0}}.", { v0: fmt$(cost) });
-  return "";
-}
+export const events = (s: GameState, team?: string) => ask<EventsPage>(s, { q: "events", team });

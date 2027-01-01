@@ -11,31 +11,6 @@ export const RENT_M2: [number, number][] = [
   [2022, 11.3],
   [2025, 14],
 ];
-/** Average price of free-market housing, € per m² (Ministerio de Vivienda / MITMA series anchors). */
-export const PRICE_M2: [number, number][] = [
-  [1998, 700],
-  [2003, 1200],
-  [2007, 2085],
-  [2013, 1460],
-  [2019, 1630],
-  [2022, 1750],
-  [2025, 2050],
-];
-/** Typical new mortgage rate in Spain (Banco de España, average new-loan rates). */
-export const MORT_RATE: [number, number][] = [
-  [1998, 5.5],
-  [1999, 4.7],
-  [2000, 5.8],
-  [2003, 3.6],
-  [2006, 4.5],
-  [2008, 5.8],
-  [2009, 2.8],
-  [2013, 3.2],
-  [2016, 2.0],
-  [2021, 1.5],
-  [2023, 3.8],
-  [2025, 3.0],
-];
 export const interp = (t: [number, number][], y: number) => {
   if (y <= t[0][0]) return t[0][1];
   for (let i = 1; i < t.length; i++) {

@@ -1,4 +1,4 @@
-//! Keeping products running: outages, error budgets, on-call and service credits (`src/engine/reliability.ts`).
+//! Keeping products running: outages, error budgets, on-call and service credits.
 use serde::Serialize;
 use serde_json::json;
 

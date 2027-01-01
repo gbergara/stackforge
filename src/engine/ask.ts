@@ -28,6 +28,10 @@ export type Question =
         | "lending"
         | "league"
         | "staff"
+        | "life"
+        | "legacy"
+        | "banking"
+        | "countries"
         | "care"
         | "stars"
         | "backOffice"
@@ -90,6 +94,11 @@ export type Question =
   | { q: "loanQuote"; id: string; amount: number; months: number }
   | { q: "rankAt"; revenue: number }
   | { q: "rivalOffices"; id: string }
+  | { q: "agencies" | "accession" | "country" | "countryHistory"; cc: string }
+  | { q: "homeMarket"; years: number; down: number }
+  | { q: "transferCost"; from: string; to: string; amount: number }
+  | { q: "taxes"; gross: number; cc?: string; year?: number }
+  | { q: "events"; team?: string }
   | { q: "news"; days: number }
   | { q: "allHands"; quarter: string }
   | { q: "teamFor"; role: RoleId; product?: string; clients: boolean }

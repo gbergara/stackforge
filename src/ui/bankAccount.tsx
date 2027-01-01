@@ -1,4 +1,3 @@
-import { odLimit } from "../engine/life";
 // [#98] Your personal account, as a bank shows it: the bank's colours and mark, your account number, the balance,
 // your products at the bank (account, mortgage, loans, overdraft), and a statement with running balance.
 import { useMemo, useState } from "react";
@@ -6,17 +5,19 @@ import type { GameState } from "../engine";
 import { fmt$, shortDate } from "../engine";
 import { dateLoc, dateOf } from "../engine/core";
 import { tr, tx } from "../i18n/core";
-import { bankFee, myBank, odRate } from "../engine/banks";
+import { banking } from "../engine/banks";
 import { BANK_COLOR } from "../engine/data/banks";
 import { accountNumber } from "../engine/bankAccount";
 import { homeCc } from "../engine/data/offices";
 import { pending, type Ptx } from "../engine/statement";
 import { inkOn, Pill } from "./kit";
-import { myMortgages, type MyMortgage } from "../engine/mortgages";
+import { life, type MyMortgage } from "../engine/life";
+import { say } from "../i18n/messages";
 import { MortgagePay } from "./mortgagePay";
-import { abroadCosts, FX_MARKUP } from "../engine/abroad";
 
 const PAGE = 6;
+/** what a bank adds to the exchange rate, in percent (`ABROAD` in dzygar/game/src/banks.rs) */
+const FX_MARKUP = 2;
 const sg = (v: number) => (Math.abs(v) < 0.5 ? fmt$(0) : (v >= 0 ? "+" : "−") + fmt$(Math.abs(v)));
 const initials = (n: string) => (n.match(/\p{Lu}|\b\p{Ll}/gu) ?? [n[0]]).slice(0, 2).join("").toUpperCase();
 /** the colour a bank uses: its brand colour, or a steady one from its name */
@@ -36,7 +37,7 @@ export function BankMark({ b, big }: { b: { id: string; n: string }; big?: boole
 }
 /** the account header: bank, holder, number, balance */
 export function BankHead({ s }: { s: GameState }) {
-  const b = myBank(s),
+  const b = banking(s).mine,
     me = s.people.find((p) => p.founder)!,
     no = accountNumber(s, homeCc(s), b);
   return (
@@ -67,16 +68,17 @@ export function PendingLine({ v, bal }: { v: number; bal: number }) {
 
 /** your products at the bank: the account, home and property loans, a repayment plan, the overdraft */
 export function BankProducts({ s }: { s: GameState }) {
-  const b = myBank(s),
-    mine = myMortgages(s).filter((m) => m.bank.id === b.id),
+  const B = banking(s),
+    b = B.mine,
+    mine = life(s).mortgages.filter((m) => m.bank.id === b.id),
     rows: { l: string; sub: string; v: string; bad?: boolean }[] = [];
   rows.push({
     l: tr("Current account"),
     // [Run 0.72.2] the arranged overdraft's limit, not only its rate: how far below zero you can go
     sub: tr("{{fee}} a month · overdraft up to {{limit}} at {{r}}% a year", {
-      fee: fmt$(bankFee(s, b, false)),
-      limit: fmt$(odLimit(s)),
-      r: (odRate(s) * 100).toFixed(1),
+      fee: fmt$(b.fee),
+      limit: fmt$(B.limit),
+      r: (b.od * 100).toFixed(1),
     }),
     v: fmt$(s.savings),
     bad: s.savings < 0,
@@ -116,7 +118,7 @@ function MortgageRow({ s, m }: { s: GameState; m: MyMortgage }) {
     <div className="stack" style={{ gap: 4 }}>
       <div className="row between small">
         <span className="stack" style={{ gap: 0 }}>
-          <b>{m.let ? tr("Buy-to-let mortgage · {{home}}", { home: tx(m.home) }) : tr("Mortgage · {{home}}", { home: tx(m.home) })}</b>
+          <b>{m.let ? tr("Buy-to-let mortgage · {{home}}", { home: say(m.home) }) : tr("Mortgage · {{home}}", { home: say(m.home) })}</b>
           <span className="tiny mute">
             {tr("{{pay}} a month at {{r}}% · {{left}} months left of {{all}}", {
               pay: fmt$(L.pay),
@@ -137,9 +139,9 @@ function MortgageRow({ s, m }: { s: GameState; m: MyMortgage }) {
 }
 /** [#111] mortgages at banks other than yours: one card per lender */
 export function OtherLenders({ s }: { s: GameState }) {
-  const mine = myBank(s).id,
+  const mine = banking(s).mine.id,
     by = new Map<string, MyMortgage[]>();
-  for (const m of myMortgages(s)) if (m.bank.id !== mine) by.set(m.bank.id, [...(by.get(m.bank.id) ?? []), m]);
+  for (const m of life(s).mortgages) if (m.bank.id !== mine) by.set(m.bank.id, [...(by.get(m.bank.id) ?? []), m]);
   return (
     <>
       {[...by.values()].map((ms) => (
@@ -147,16 +149,16 @@ export function OtherLenders({ s }: { s: GameState }) {
           key={ms[0].bank.id}
           className="card stack"
           style={{ gap: 6 }}
-          aria-label={tr("Your products at {{bank}}", { bank: ms[0].bank.n })}
+          aria-label={tr("Your products at {{bank}}", { bank: tx(ms[0].bank.n) })}
         >
           <div className="cardh row" style={{ gap: 8 }}>
             <BankMark b={ms[0].bank} />
-            <h3>{tr("Your products at {{bank}}", { bank: ms[0].bank.n })}</h3>
+            <h3>{tr("Your products at {{bank}}", { bank: tx(ms[0].bank.n) })}</h3>
           </div>
           <div className="row between small">
             <span className="stack" style={{ gap: 0 }}>
               <b>{tr("Current account · for the repayments")}</b>
-              <span className="tiny mute">{tr("{{fee}} a month", { fee: fmt$(bankFee(s, ms[0].bank, false)) })}</span>
+              <span className="tiny mute">{tr("{{fee}} a month", { fee: fmt$(ms[0].bank.fee) })}</span>
             </span>
           </div>
           {ms.map((m) => (
@@ -170,7 +172,7 @@ export function OtherLenders({ s }: { s: GameState }) {
 }
 /** [#106] what living or owning abroad costs you at the bank each month */
 function AbroadCard({ s }: { s: GameState }) {
-  const c = abroadCosts(s);
+  const c = banking(s);
   if (!c.living && !c.repay) return null;
   return (
     <section className="card stack" style={{ gap: 6 }} aria-label={tr("Across borders")}>
@@ -179,13 +181,13 @@ function AbroadCard({ s }: { s: GameState }) {
       </div>
       {c.living > 0 && (
         <div className="row between small">
-          <span className="mute">{tr("Card payments in another currency ({{p}}% markup)", { p: FX_MARKUP * 100 })}</span>
+          <span className="mute">{tr("Card payments in another currency ({{p}}% markup)", { p: FX_MARKUP })}</span>
           <span className="num">−{fmt$(c.living)}</span>
         </div>
       )}
       {c.repay > 0 && (
         <div className="row between small">
-          <span className="mute">{tr("Mortgage repayments in another currency ({{p}}% markup)", { p: FX_MARKUP * 100 })}</span>
+          <span className="mute">{tr("Mortgage repayments in another currency ({{p}}% markup)", { p: FX_MARKUP })}</span>
           <span className="num">−{fmt$(c.repay)}</span>
         </div>
       )}

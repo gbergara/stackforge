@@ -7,7 +7,7 @@ import type { GameState } from "../engine";
 import { BAND, JOB_NEED, LV, LV_MIN, MG, TENURE, TOP_IC, TOP_MGR, jobTitle, marketPay } from "../engine/data/people";
 import { isCLevel } from "../engine/exec";
 import { terms } from "../engine/jobMarket";
-import { hasNextLevel, staffRow, titleOf } from "../engine/people";
+import { staffRow, titleOf } from "../engine/people";
 import { setLang } from "../i18n";
 import { Company } from "./screens/Company";
 import { CareerPaths } from "./screens/CareerPaths";
@@ -102,7 +102,6 @@ describe("[#308] career levels", () => {
 
     p.level = 8;
     expect(titleOf(p)).toBe("Fellow Backend dev");
-    expect(hasNextLevel(p)).toBe(false);
     expect(staffRow(s, p.id).eligible).toBe(false);
     act(s, { t: "promote", id: p.id });
     expect(p.level).toBe(8);

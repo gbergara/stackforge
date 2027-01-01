@@ -1,4 +1,4 @@
-//! How a team's time is split between its work, and which projects each member takes (`src/engine/work.ts`).
+//! How a team's time is split between its work, and which projects each member takes.
 use std::collections::HashMap;
 
 use crate::assign::{Matrix, greedy, hungarian};

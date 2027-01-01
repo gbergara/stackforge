@@ -1,5 +1,4 @@
-//! What someone's resignation puts at risk, and the question it asks you (`src/engine/noticeReview.ts`,
-//! `noticeDecision` in `src/engine/people.ts`).
+//! What someone's resignation puts at risk, and the question it asks you.
 use serde_json::json;
 
 use crate::careers::{eligible, next_title, title, turned_down};

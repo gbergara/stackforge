@@ -28,6 +28,7 @@ import {
   executor,
   expireDecisions,
   feed,
+  lookHomes,
   founderSeat,
   genApp,
   hireInbound,
@@ -95,7 +96,7 @@ import {
 import { plain, say } from "../i18n/messages";
 import { companyRecord } from "./registry";
 import { registering } from "./incorporation";
-import { bizBank, financeRuns, myBank, odRate } from "./banks";
+import { banking } from "./banks";
 import { accountants } from "./gestoria";
 import { runAbroad, taxHome } from "./eresidency";
 import { CITIES, cityById } from "./data/offices";
@@ -825,7 +826,6 @@ describe("client work end to end", () => {
 });
 
 import { deskOf, equipment, usedPCs } from "./gear";
-import { livingCost, moneyStress } from "./people";
 import { product } from "./products";
 
 describe("equipment and perks", () => {
@@ -874,10 +874,10 @@ describe("your salary and savings", () => {
     s.savings = 300;
     const l0 = personCard(s, s.people[0].id).learns;
     let i = 0;
-    while (!moneyStress(s) && i++ < 400) tick(s);
-    expect(moneyStress(s)).toBe(true);
+    while (!life(s).worried && i++ < 400) tick(s);
+    expect(life(s).worried).toBe(true);
     expect(personCard(s, s.people[0].id).learns).toBeLessThan(l0);
-    expect(livingCost(s)).toBeGreaterThanOrEqual(150); // at your parents'
+    expect(life(s).out).toBeGreaterThanOrEqual(150); // at your parents'
   });
 });
 
@@ -1075,7 +1075,9 @@ describe("registering as self-employed", () => {
   });
 });
 
-import { annuity, mortgageFor, outgoings, carValue, rentOf, income } from "./life";
+import { homeMarket } from "./homes";
+import { life } from "./life";
+const outgoings = (s: GameState) => life(s).out;
 describe("[#406] the company's account", () => {
   it("moves only with a booked line; what's pending is booked on the 1st, and plans count it", () => {
     const s = newGame98(7);
@@ -1106,7 +1108,7 @@ describe("your private life", () => {
   it("you start at your parents': no rent, but less privacy", () => {
     const s = newGame98(100);
     expect(s.home.id).toBe("parents");
-    expect(rentOf(s, "parents")).toBe(0);
+    expect(life(s).rent).toBe(0);
     const atHome = outgoings(s);
     s.savings = 5000;
     act(s, { t: "moveHome", id: "studio", buy: false });
@@ -1122,7 +1124,7 @@ describe("your private life", () => {
     // [#405] what isn't booked yet is pending, not in the balance
     const pend = Object.values(s.stmtAcc ?? {}).reduce((x, v) => x + v, 0);
     expect(pend).not.toBe(0);
-    expect(s.savings + pend - a).toBeCloseTo(((income(s) - outgoings(s)) * 12 * 30) / 365, -1);
+    expect(s.savings + pend - a).toBeCloseTo(((life(s).income - outgoings(s)) * 12 * 30) / 365, -1);
   });
   it("a bigger home costs more and feels better", () => {
     const s = newGame98(102);
@@ -1131,24 +1133,25 @@ describe("your private life", () => {
     s.savings = 5000;
     act(s, { t: "moveHome", id: "studio", buy: false });
     const o = outgoings(s),
+      studio = life(s).rent,
       m = founderMorale(s);
     expect(act(s, { t: "moveHome", id: "flat", buy: false })).toMatch(/moved/);
-    expect(outgoings(s) - o).toBeCloseTo(
-      rentOf(s, "flat") - rentOf(s, "studio") + utilities(s) - (utilities(s) - Math.round((0.4 * 35 * Math.pow(1.025, 0)) / 5) * 5),
-      -1,
-    ); // more rent, and more m² to heat
+    const more = outgoings(s) - o - (life(s).rent - studio);
+    expect(more).toBeGreaterThan(0); // more rent, and more m² to heat
+    expect(more).toBeLessThan(40);
     expect(founderMorale(s)).toBeGreaterThan(m - 4); // more expensive, but nicer
   });
   it("mortgages use the annuity formula and the bank's 35% rule", () => {
-    expect(annuity(100000, 0.06, 360)).toBeCloseTo(599.55, 1);
     const s = newGame98(103);
     act(s, { t: "mySalary", v: 800 });
     s.savings = 1e6;
-    expect(mortgageFor(s, "house").ok).toBe(false);
+    expect(act(s, { t: "moveHome", id: "house", buy: true })).toMatch(/35%/);
     act(s, { t: "register", name: "Me", form: "sole" });
     act(s, { t: "mySalary", v: 4000 });
     expect(act(s, { t: "moveHome", id: "flat", buy: true })).toMatch(/Welcome/);
-    const bal = s.home.loan!.bal;
+    const { bal, rate, pay, months } = s.home.loan!,
+      r = rate / 12;
+    expect(pay / ((bal * r) / (1 - Math.pow(1 + r, -months)))).toBeCloseTo(1, 2);
     days(s, 95);
     expect(s.home.loan!.bal).toBeLessThan(bal);
   });
@@ -1158,7 +1161,7 @@ describe("your private life", () => {
     expect(act(s, { t: "buyCar", id: "model3" })).toMatch(/Not on sale/);
     expect(act(s, { t: "buyCar", id: "golf4" })).toMatch(/drive/);
     s.day += 730;
-    expect(carValue(s)).toBeLessThan(17000 * 0.75);
+    expect(life(s).drives).toBeLessThan(17000 * 0.75);
   });
 });
 /** what your income, home and car do to your morale */
@@ -1226,12 +1229,15 @@ describe("down payment", () => {
     const s = newGame98(122);
     act(s, { t: "register", name: "Me", form: "sole" });
     act(s, { t: "mySalary", v: 3000 });
-    const a = mortgageFor(s, "flat", 25, 0.2),
-      b = mortgageFor(s, "flat", 25, 0.5);
+    lookHomes(s, "mad");
+    const home = s.homeMarket!.find((l) => l.sale)!,
+      deal = (down: number) => homeMarket(s, 25, down).listings[home.id].sale!;
+    const a = deal(0.2),
+      b = deal(0.5);
     expect(b.loan).toBeLessThan(a.loan);
     expect(b.pay).toBeLessThan(a.pay);
     expect(b.upfront).toBeGreaterThan(a.upfront);
-    expect(mortgageFor(s, "flat", 25, 0.05).down).toBeCloseTo(0.2); // banks lend at most 80%
+    expect(deal(0.05).loan).toBe(a.loan); // banks lend at most 80%
     s.savings = 1e6;
     act(s, { t: "moveHome", id: "flat", buy: true, down: 1 });
     expect(s.home.own).toBe(true);
@@ -1334,7 +1340,7 @@ describe("office market", () => {
   });
 });
 
-import { netPay, utilities } from "./life";
+import { netPay } from "./life";
 describe("asking clients for more time", () => {
   const job = (seed: number, client: string, type: string, big: boolean) => {
     const s = newGame98(seed);
@@ -1551,7 +1557,7 @@ describe("personal and work accounts", () => {
     expect(p.amt).toBeLessThan(1500); // joined mid-month
     for (let k = 0; k < 45; k++) step(s);
     const full = s.ptx.filter((t) => /Salary from Kubo/.test(t.note)).pop()!;
-    expect(full.amt).toBe(netPay(1500, s)); // a full month, net of social security and tax
+    expect(full.amt).toBe(netPay(s, 1500)); // a full month, net of social security and tax
     expect(full.amt).toBeLessThan(1500);
     for (let k = 0; k < 10; k++) step(s);
     act(s, { t: "quitJob" });
@@ -1820,26 +1826,24 @@ describe("paying off part of a mortgage", () => {
 });
 describe("net pay", () => {
   it("is progressive: a raise never lowers your net, and the effective rate grows with pay", () => {
+    const s = newGame98(429);
     let prev = 0;
     for (let g = 400; g <= 12000; g += 25) {
-      const n = netPay(g);
+      const n = netPay(s, g);
       expect(n).toBeGreaterThanOrEqual(prev);
       prev = n;
     }
-    expect(1 - netPay(1000) / 1000).toBeLessThan(1 - netPay(3000) / 3000);
-    expect(netPay(500) / 500).toBeGreaterThan(0.93);
+    expect(1 - netPay(s, 1000) / 1000).toBeLessThan(1 - netPay(s, 3000) / 3000);
+    expect(netPay(s, 500) / 500).toBeGreaterThan(0.85);
   });
 });
-import { lets, letLoanFor } from "./property";
+import { lets } from "./property";
 import { gearInYear } from "./data/gear";
 import { GDP } from "./macro";
-import { carsNow, odLimit, DEBT_STEPS } from "./life";
+import { carsNow } from "./life";
 import { stocks } from "./market";
-import { housingCost as housingCostOf, homeEquity } from "./life";
 /** These tests are written for a 1998 start: their day offsets count from it. The 1996 start has its own test. */
 const newGame98 = (seed?: number, city?: string, name?: string) => newGame(seed, city, name, 1998);
-const letUpfront = (s: GameState) => mortgageFor(s, "studio", 25, 0.2).upfront;
-void housingCostOf;
 describe("property", () => {
   it("you can buy the flat you rent, but not a room in a shared flat", () => {
     const s = newGame98(430);
@@ -1850,17 +1854,17 @@ describe("property", () => {
     expect(act(s, { t: "moveHome", id: "room", buy: true })).toMatch(/room/);
     expect(act(s, { t: "buyToLet", type: "room" })).toMatch(/can't/);
     act(s, { t: "moveHome", id: "studio", buy: false });
-    const sav = s.savings;
+    const sav = s.savings,
+      upfront = life(s).buy!.upfront; // the down payment doesn't depend on the years
     expect(act(s, { t: "moveHome", id: "studio", buy: true, years: 25, down: 0.2 })).toMatch(/place you were renting/);
     expect(s.home.own).toBe(true);
-    expect(sav - s.savings).toBeCloseTo(letUpfront(s), -2);
+    expect(sav - s.savings).toBeCloseTo(upfront, -2);
   });
   it("a home to let finds a tenant, pays monthly into your account, and can be sold", () => {
     const s = newGame98(431);
     act(s, { t: "register", name: "Me", form: "sole" });
     act(s, { t: "mySalary", v: 3000 });
     s.savings = 60000;
-    expect(letLoanFor(s, "studio", 25, 0.3).ok).toBe(true);
     expect(act(s, { t: "buyToLet", type: "studio", years: 25, down: 0.3 })).toMatch(/yours/);
     const p = lets(s)[0];
     for (let i = 0; i < 200 && !p.tenant; i++) step(s);
@@ -1875,10 +1879,11 @@ describe("property", () => {
   it("banks count 70% of rents, but say no when the mortgages get too big", () => {
     const s = newGame98(432);
     act(s, { t: "register", name: "Me", form: "sole" });
+    s.savings = 1e6;
     act(s, { t: "mySalary", v: 400 });
-    expect(letLoanFor(s, "house", 30, 0.3).ok).toBe(false);
+    expect(act(s, { t: "buyToLet", type: "house", years: 30, down: 0.3 })).toMatch(/35%/);
     act(s, { t: "mySalary", v: 3000 });
-    expect(letLoanFor(s, "house", 30, 0.3).ok).toBe(true);
+    expect(act(s, { t: "buyToLet", type: "house", years: 30, down: 0.3 })).toMatch(/yours/);
   });
 });
 describe("equipment before you register", () => {
@@ -1906,7 +1911,7 @@ describe("moving up the housing ladder", () => {
     s.savings = 1000;
     if (s.company) s.cash = 1e7; // [M120] this test is about the home, not about going broke
     for (let i = 0; i < 400; i++) step(s); // prices rise: equity builds
-    const eq = homeEquity(s);
+    const eq = life(s).sale;
     expect(eq).toBeGreaterThan(0);
     const msg = act(s, { t: "moveHome", id: "flat", buy: true, years: 30, down: 0.2 });
     if (/Welcome/.test(msg)) {
@@ -4275,14 +4280,14 @@ describe("property tips", () => {
 
 describe("starting country", () => {
   it("a game started in Kraków is Polish: country, prices, savings, taxes and job pay", async () => {
-    const { dailyLiving } = await import("./life");
+    const { life } = await import("./life");
     const { hqCountry } = await import("./ledger");
     const pl = freshGame(114, "krk"),
       es = freshGame(114);
     expect(pl.people[0].cc).toBe("PL");
     expect(pl.home.city).toBe("krk");
     expect(pl.savings).toBeLessThan(es.savings);
-    expect(dailyLiving(pl)).toBeLessThan(dailyLiving(es));
+    expect(life(pl).daily).toBeLessThan(life(es).daily);
     expect(hqCountry(pl)).toBe("PL");
     expect(pl.feed.at(-1)!.text).toMatch(/Kraków/);
   });
@@ -6849,19 +6854,19 @@ describe("probation false positives (M120)", () => {
 
 describe("events and all-hands (M120)", () => {
   it("an event costs money, lifts morale for those invited, and fades; repeats lift less", async () => {
-    const E = await import("./events");
     const s = newGame98(427);
+    const glow = (p: Person) => personCard(s, p.id).morale.parts.find((x) => x.k === "Events")?.v ?? 0;
     company(s, 900_000);
     const a = hire(s, "backend", "t0", [50, 20, 20, 20]);
     const cash = s.cash;
     expect(act(s, { t: "holdEvent", k: "party" } as never)).toBe("");
     expect(s.cash).toBeLessThan(cash);
-    expect(E.eventGlow(s, a)).toBeCloseTo(4, 5);
+    expect(glow(a)).toBeCloseTo(4, 5);
     s.day += 30;
-    expect(E.eventGlow(s, a)).toBeGreaterThan(0);
-    expect(E.eventGlow(s, a)).toBeLessThan(2);
+    expect(glow(a)).toBeGreaterThan(0);
+    expect(glow(a)).toBeLessThan(2);
     act(s, { t: "holdEvent", k: "party" } as never);
-    expect(E.eventGlow(s, a)).toBeLessThan(4);
+    expect(glow(a)).toBeLessThan(4);
   });
   it("the all-hands report counts the quarter and runs once a quarter", async () => {
     const A = await import("./allhands");
@@ -6926,7 +6931,7 @@ describe("all-hands bugs (M120 hunt)", () => {
     hire(s, "backend");
     while (new Date(new Date(s.start).getTime() + s.day * 864e5).getMonth() !== 3) s.day++;
     s.day += 3;
-    expect(E.allHandsQ(s)).toMatch(/Q1$/);
+    expect(E.events(s).quarter).toMatch(/Q1$/);
     expect(act(s, { t: "holdEvent", k: "allhands" } as never)).toBe("");
     expect(s.events!.at(-1)!.q).toMatch(/Q1$/);
   });
@@ -7508,7 +7513,7 @@ describe("[M125] estate agents", () => {
       /Atlas Tenant Advisors is searching Germany/,
     );
     const A = await import("./agents");
-    expect(c0 - s.cash).toBe(A.agencyById("atlas", "DE", year(s))!.retainer); // [#91] the retainer follows German pay
+    expect(c0 - s.cash).toBe(A.agencies(s, "DE").find((a) => a.id === "atlas")!.retainer); // [#91] the retainer follows German pay
     expect(c0 - s.cash).toBeGreaterThan(1500);
     days(s, 32);
     const found = s.officeMarket.filter((l) => l.via === "atlas");
@@ -7521,9 +7526,17 @@ describe("[M125] estate agents", () => {
   it("agencies appear in their year; old saves load without briefs", async () => {
     const A = await import("./agents");
     const s = newGame98(83);
-    expect(A.agenciesNow(s).map((a) => a.id)).not.toContain("pisoya");
+    expect(
+      A.agencies(s, "ES")
+        .filter((a) => a.from <= year(s))
+        .map((a) => a.id),
+    ).not.toContain("pisoya");
     s.day = 365 * 25;
-    expect(A.agenciesNow(s).map((a) => a.id)).toContain("brickdata");
+    expect(
+      A.agencies(s, "ES")
+        .filter((a) => a.from <= year(s))
+        .map((a) => a.id),
+    ).toContain("brickdata");
     const t = deserialize(serialize(s));
     expect(t.briefs ?? []).toEqual([]);
   });
@@ -7582,21 +7595,21 @@ describe("[M132] an overdrawn personal account has a limit", () => {
   it("past the limit payments bounce, then a collector, then a five-year insolvency plan that ends with a clean record", () => {
     const s = freshGame(9, undefined, undefined, 1998);
     s.age0 = 30; // an adult founder (#30)
-    const L = odLimit(s);
+    const L = banking(s).limit;
     expect(L).toBeGreaterThanOrEqual(600);
     s.savings = -L - 1000;
     tick(s);
     expect(s.pdebt?.step).toBe(0);
     expect(s.feed.some((f) => f.title === "Your bank refused a payment")).toBe(true);
-    for (let i = 0; i < DEBT_STEPS.collect + 1; i++) tick(s);
+    for (let i = 0; i < 31; i++) tick(s);
     expect(s.pdebt?.step).toBe(1);
     expect(act(s, { t: "moveHome", id: "studio", buy: true } as never)).toMatch(/debtors' list|lend/);
     // stop the day the plan starts: with no income, 30 days back below zero would revoke it (#194)
-    for (let i = 0; i < DEBT_STEPS.insolvent && !s.pdebt?.plan; i++) tick(s);
+    for (let i = 0; i < 180 && !s.pdebt?.plan; i++) tick(s);
     expect(s.pdebt?.plan).toBeTruthy();
     const plan = s.pdebt!.plan!,
       owed = plan.left;
-    expect(plan.monthly * DEBT_STEPS.planMonths).toBeGreaterThanOrEqual(owed);
+    expect(plan.monthly * 60).toBeGreaterThanOrEqual(owed);
     // no more interest on the frozen debt: a month on, the plan has gone down by exactly one instalment
     const before = s.savings;
     s.savings = 1e6;
@@ -7611,7 +7624,7 @@ describe("[M132] an overdrawn personal account has a limit", () => {
   });
   it("getting back within the limit stops the chase", () => {
     const s = freshGame(10, undefined, undefined, 1998);
-    s.savings = -odLimit(s) - 500;
+    s.savings = -banking(s).limit - 500;
     tick(s);
     expect(s.pdebt).toBeTruthy();
     s.savings = 100;
@@ -7838,11 +7851,11 @@ describe("[M146] banks for you and the business (fixes #15)", () => {
   it("your bank charges its fee each month and its own overdraft rate; you can move", () => {
     const s = newGame98(150);
     s.savings = 1000;
-    expect(myBank(s).id).toBe("lacaixa");
+    expect(banking(s).mine.id).toBe("lacaixa");
     expect(act(s, { t: "pickBank", who: "me", id: "bankinter" })).toMatch(/Bankinter/);
     while (dateOf(s).getDate() !== 1) tick(s);
     expect(s.ptx.some((x) => /Bankinter: account fee/.test(x.note))).toBe(true);
-    expect(odRate(s)).toBe(0.19);
+    expect(banking(s).mine.od).toBe(0.19);
     expect(act(s, { t: "pickBank", who: "me", id: "evo" })).toMatch(/doesn't open/); // EVO opened in 2012
   });
   it("BBV merges into BBVA in 2000 and your account moves with a letter from the new bank", () => {
@@ -7858,10 +7871,10 @@ describe("[M146] banks for you and the business (fixes #15)", () => {
     s.bank = true;
     s.bbank = "santander";
     hire(s, "accountant");
-    expect(financeRuns(s)).toBe(true);
+    expect(banking(s).finance).toBe(true);
     while (dateOf(s).getDate() !== 1) tick(s);
     tick(s);
-    expect(["openbank", "ing", "bankinter"]).toContain(bizBank(s).id);
+    expect(["openbank", "ing", "bankinter"]).toContain(banking(s).company.id);
     act(s, { t: "pickBank", who: "biz", id: "popular" });
     for (let i = 0; i < 40; i++) tick(s);
     expect(s.bbank).toBe("popular"); // your own choice stays

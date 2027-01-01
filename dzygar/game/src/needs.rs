@@ -1,5 +1,4 @@
-//! Who each team is missing, and which team a new hire belongs in (`teamNeeds` and `teamForRole` in
-//! `src/engine/leadership.ts`).
+//! Who each team is missing, and which team a new hire belongs in.
 use std::collections::{HashMap, HashSet};
 
 use crate::clients::{Desk, pay_for, policy};

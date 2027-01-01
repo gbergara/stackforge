@@ -1,4 +1,4 @@
-//! Lawsuits from rivals: deadlines and verdicts (`suitsTick` in `src/engine/founders.ts`).
+//! Lawsuits from rivals: deadlines and verdicts.
 use crate::actions::Reply;
 use crate::feed::{feed, msg};
 use crate::hr::legal;

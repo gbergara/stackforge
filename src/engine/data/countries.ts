@@ -262,5 +262,4 @@ export const COUNTRIES: Record<string, Country> = {
 for (const w of WORLD)
   COUNTRIES[w.cc] ??= { cc: w.cc, l: w.l, cit: w.cit, ss: w.ss, setup: w.setup, notes: w.notes, distributed: w.distributed };
 export const countryOf = (cc: string) => COUNTRIES[cc] ?? COUNTRIES.ES;
-export const citRate = (cc: string, y: number) => at(countryOf(cc).cit, y) / 100;
 export const ssRate = (cc: string, y: number) => at(countryOf(cc).ss, y) / 100;

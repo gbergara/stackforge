@@ -1,5 +1,6 @@
-//! Renting, buying, doing up and subletting offices, and estate agencies' searches (`src/engine/offices.ts`,
-//! `src/engine/agents.ts`, `src/engine/extensions.ts`).
+//! Renting, buying, doing up and subletting offices, and estate agencies' searches.
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::actions::Reply;
@@ -375,6 +376,20 @@ fn agency(s: &GameState, id: &str, cc: &str) -> Option<Local> {
         flat: money(a.flat),
         retainer: money(a.retainer),
     })
+}
+/// What an agency charges in a country: a fixed fee when you close, and what it wants upfront.
+#[derive(Serialize)]
+pub struct Charges {
+    flat: f64,
+    retainer: f64,
+}
+pub fn charges(s: &GameState, cc: &str) -> BTreeMap<&'static str, Charges> {
+    let all = tables().agencies.iter();
+    all.filter_map(|a| {
+        let Local { flat, retainer, .. } = agency(s, &a.id, cc)?;
+        Some((a.id.as_str(), Charges { flat, retainer }))
+    })
+    .collect()
 }
 /// What the agency charges when you close.
 pub fn agent_fee(

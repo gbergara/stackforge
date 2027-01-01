@@ -2,7 +2,7 @@
 import { act, newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
 
-import { moversCost } from "./life";
+import { life } from "./life";
 
 describe("[#120] one move a day", () => {
   it("a second move on the same day is refused and costs nothing", () => {
@@ -33,6 +33,6 @@ describe("[#120] one move a day", () => {
     act(s, { t: "moveIntoProp", id: back.id });
     expect(s.home.city).toBe("mad");
     expect(s.savings).toBe(after);
-    expect(moversCost(s)).toBeGreaterThan(400);
+    expect(life(s).movers).toBeGreaterThan(400);
   });
 });

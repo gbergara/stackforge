@@ -14,12 +14,13 @@ use crate::products::fit;
 use crate::ranking::{rank_at, year_month};
 use crate::state::{GameState, Okr, ProductStack};
 use crate::{
-    alerts, banks, books_page, budget, client_page, clients, collections, companies, cuts,
-    employment_page, equipment_page, exec, first_steps, forecast, goals, group_page, hiring,
-    hosting, job_market, layoffs, league, ma_history, market_page, movers, my_job, office_page,
-    offices, orgs, payreview, people_page, plans, privacy, product_advice, product_page, pulse,
-    quarter, registration_page, reliability, relocation, research, seats, severance, stocks,
-    strategist, strategy, tax_returns, team_page, turnover, vacations,
+    account_page, alerts, banks, books_page, budget, client_page, clients, collections, companies,
+    country_page, cuts, employment_page, equipment_page, events, exec, first_steps, forecast,
+    goals, group_page, hiring, homes_page, hosting, job_market, layoffs, league, life_page,
+    ma_history, market_page, movers, my_job, office_page, offices, orgs, payreview, people_page,
+    plans, premises, privacy, private_accounts, product_advice, product_page, pulse, quarter,
+    registration_page, reliability, relocation, research, seats, severance, stocks, strategist,
+    strategy, tax_returns, team_page, turnover, vacations,
 };
 
 #[derive(Deserialize)]
@@ -319,6 +320,47 @@ enum Question {
     Registering,
     /// who left, why, and who still has to be replaced
     Leavers,
+    /// your private life: money, homes, mortgages, the car and your family; and what you'd leave behind
+    Life,
+    Legacy,
+    /// what the estate agencies charge in a country
+    Agencies {
+        cc: String,
+    },
+    /// homes on the market, paid with a mortgage of some years and a part down
+    HomeMarket {
+        years: Num,
+        down: Num,
+    },
+    /// your banks and the company's; and what sending money from one account to another costs
+    Banking,
+    TransferCost {
+        from: String,
+        to: String,
+        amount: Num,
+    },
+    /// what a year's pay loses to taxes, where you live or somewhere else, this year or another
+    Taxes {
+        gross: Num,
+        cc: Option<String>,
+        year: Option<Num>,
+    },
+    /// the day a country joins the EU in this game, for the tests
+    Accession {
+        cc: String,
+    },
+    /// every country in a table; all about one, and the years behind it
+    Countries,
+    Country {
+        cc: String,
+    },
+    CountryHistory {
+        cc: String,
+    },
+    /// the events the company could hold, or one of its teams
+    Events {
+        team: Option<String>,
+    },
     /// employing people in a country
     Abroad {
         cc: String,
@@ -505,6 +547,24 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
         Question::Accountants => json(&tax_returns::page(s)),
         Question::Registering => json(&registration_page::page(s)),
         Question::Leavers => json(&turnover::page(s)),
+        Question::Life => json(&life_page::page(s)),
+        Question::Agencies { cc } => json(&premises::charges(s, &cc)),
+        Question::Legacy => json(&life_page::legacy(s)),
+        Question::HomeMarket { years, down } => json(&homes_page::page(s, *years, *down)),
+        Question::Banking => json(&account_page::page(s)),
+        Question::TransferCost { from, to, amount } => {
+            json(&private_accounts::cost(s, &from, &to, *amount))
+        }
+        Question::Taxes { gross, cc, year } => json(&life_page::taxes(
+            cc.as_deref().unwrap_or_else(|| s.home_country()),
+            year.map_or_else(|| s.year(), |y| *y),
+            *gross,
+        )),
+        Question::Accession { cc } => json(&permits::accession(s, &cc)),
+        Question::Countries => json(&country_page::rows(s)),
+        Question::Country { cc } => json(&country_page::facts(s, &cc)),
+        Question::CountryHistory { cc } => json(&country_page::history(s, &cc)),
+        Question::Events { team } => json(&events::page(s, team.as_deref())),
         Question::Abroad { cc } => json(&employment_page::abroad(s, &cc)),
         Question::Ways {
             cc,

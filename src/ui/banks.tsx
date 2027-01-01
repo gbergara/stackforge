@@ -3,9 +3,7 @@ import { SortableTable } from "./SortableTable";
 import { tr, tx } from "../i18n";
 import type { GameState } from "../engine";
 import { fmt$ } from "../engine";
-import { banksNow, bankFee, bizBank, financeRuns, knownBy, myBank } from "../engine/banks";
-import { hqCountry } from "../engine/ledger";
-import { cityById, homeCityOf } from "../engine/data/offices";
+import { about, banking } from "../engine/banks";
 import { dispatch } from "./store";
 
 const KIND = () => ({ bank: tr("Bank"), savings: tr("Savings bank"), online: tr("Online bank"), neo: tr("Mobile bank") });
@@ -17,19 +15,20 @@ const LOANS = () => ({
   neo: tr("Small personal loans in a day; nothing for companies"),
 });
 export function BankPicker({ s, who }: { s: GameState; who: "me" | "biz" }) {
-  const biz = who === "biz",
-    cc = biz ? hqCountry(s) : (cityById(homeCityOf(s))?.cc ?? "ES"),
-    cur = biz ? bizBank(s) : myBank(s),
+  const B = banking(s),
+    biz = who === "biz",
+    cur = biz ? B.company : B.mine,
+    all = biz ? B.business : B.personal,
     K = KIND();
-  const runs = biz && financeRuns(s) && s.bfin !== false;
+  const runs = biz && B.finance && s.bfin !== false;
   return (
     <div className="stack" style={{ gap: 8 }}>
       <div className="row between">
         <span className="small">
-          {tr("Your bank: {{n}}", { n: cur.n })} · <span className="mute">{tx(cur.note)}</span>
+          {tr("Your bank: {{n}}", { n: cur.n })} · <span className="mute">{tx(about(cur.id).note)}</span>
         </span>
         {biz &&
-          financeRuns(s) &&
+          B.finance &&
           (runs ? (
             <span className="small mute">{tr("Finance runs the business banking")}</span>
           ) : (
@@ -53,7 +52,7 @@ export function BankPicker({ s, who }: { s: GameState; who: "me" | "biz" }) {
             </tr>
           </thead>
           <tbody>
-            {banksNow(s, cc).map((b) => (
+            {all.map((b) => (
               <tr key={b.id} aria-current={b.id === cur.id ? "true" : undefined}>
                 <td>
                   <b>{tx(b.n)}</b>
@@ -61,11 +60,11 @@ export function BankPicker({ s, who }: { s: GameState; who: "me" | "biz" }) {
                 <td className="small" title={LOANS()[b.kind]}>
                   {K[b.kind]}
                 </td>
-                <td className="r num">{fmt$(bankFee(s, b, biz))}</td>
+                <td className="r num">{fmt$(biz ? b.biz : b.fee)}</td>
                 {!biz && <td className="r num">{Math.round(b.od * 100)}%</td>}
-                {biz && <td className="r num">{tr("{{d}} days", { d: b.open })}</td>}
-                <td data-sort={b.web ?? 0} className="r num">
-                  {b.web ?? "—"}
+                {biz && <td className="r num">{tr("{{d}} days", { d: about(b.id).open })}</td>}
+                <td data-sort={about(b.id).web ?? 0} className="r num">
+                  {about(b.id).web ?? "—"}
                 </td>
                 <td className="r">
                   {b.id === cur.id ? (
@@ -76,7 +75,7 @@ export function BankPicker({ s, who }: { s: GameState; who: "me" | "biz" }) {
                       disabled={runs}
                       title={runs ? tr("Finance runs the business banking") : undefined}
                       onClick={() => dispatch({ t: "pickBank", who, id: b.id })}
-                      aria-label={tr("Move here: {{n}}", { n: b.n })}
+                      aria-label={tr("Move here: {{n}}", { n: tx(b.n) })}
                     >
                       {tr("Move here")}
                     </button>
@@ -88,14 +87,14 @@ export function BankPicker({ s, who }: { s: GameState; who: "me" | "biz" }) {
         </SortableTable>
       </div>
       <ul className="small mute" style={{ margin: 0, paddingLeft: 18 }}>
-        {[...new Set(banksNow(s, cc).map((b) => b.kind))].map((k) => (
+        {[...new Set(all.map((b) => b.kind))].map((k) => (
           <li key={k}>
             <b>{K[k]}</b>: {LOANS()[k]}
           </li>
         ))}
       </ul>
       <p className="small" style={{ margin: 0 }}>
-        {knownBy(s, cur.id)
+        {cur.known
           ? tr("{{n}} knows you: it asks for less history when you want a loan. Moving your account starts that again.", { n: tx(cur.n) })
           : tr("Keep your account at one bank for six months and it gets to know you: loans need less history and are answered sooner.")}
       </p>

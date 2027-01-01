@@ -6,7 +6,7 @@ import { deserialize, serialize, type GameState, type Person, type Sk } from "./
 import { peopleIn, person, peopleById } from "./core";
 import { leaderPlace } from "./placement";
 import { seatLift } from "./seatStatus";
-import { eventGlow } from "./events";
+import { personCard } from "./people";
 
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
 const SK: Sk = [60, 60, 60, 60];
@@ -95,7 +95,7 @@ describe("[#321] engine caches and indexes", () => {
     expect(seatLift(s, dev)).toBeCloseTo(0.8, 1);
   });
 
-  it("keeps eventGlow's old-save team fallback and counts expired events for habituation", () => {
+  it("keeps the events' old-save team fallback and counts expired events for habituation", () => {
     const s = company(323);
     const before = s.day;
     s.day = before + 100;
@@ -107,9 +107,10 @@ describe("[#321] engine caches and indexes", () => {
       { id: "e2", day: s.day - 15, k: "lunch", team: "t1", n: 1, cost: 0, who: [p.id] } as never,
     ];
     // e1 is expired so it adds nothing, but it still halves e2 through habituation (expired events still count).
-    expect(eventGlow(s, p)).toBeCloseTo(3 * (1 - 15 / 30) * 0.5, 9);
+    const glow = (x: Person) => personCard(s, x.id).morale.parts.find((m) => m.k === "Events")?.v ?? 0;
+    expect(glow(p)).toBeCloseTo(3 * (1 - 15 / 30) * 0.5, 9);
     // Older events with no `who` still fall back to the team's current members.
-    expect(eventGlow(s, other)).toBe(0);
+    expect(glow(other)).toBe(0);
   });
 
   it("keeps the legacy weekly assignment schedule on an in-week share change", () => {

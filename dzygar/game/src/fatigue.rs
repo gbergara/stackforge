@@ -1,4 +1,4 @@
-//! Port of `fatigueTick` in `src/engine/people.ts`: hours worked, tiredness and sick days.
+//! Hours worked, tiredness and sick days.
 use std::collections::HashMap;
 
 use crate::data::{MENTOR_TIME, schedule_days};

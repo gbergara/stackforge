@@ -1,5 +1,4 @@
-//! Job posts: who applies, what your managers and recruiters do with them, and people who write on their own
-//! (`src/engine/hiring.ts`).
+//! Job posts: who applies, what your managers and recruiters do with them, and people who write on their own.
 use std::cmp::Ordering;
 
 use serde_json::json;

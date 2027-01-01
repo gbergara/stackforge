@@ -1,4 +1,4 @@
-//! Products and technology moves nobody is working on (`stallMonth` in `src/engine/migration.ts`).
+//! Products and technology moves nobody is working on.
 use crate::crew::Crew;
 use crate::data::task_skills;
 use crate::feed::{feed, msg};

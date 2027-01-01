@@ -1,4 +1,4 @@
-//! Pay moves with demand for software (`wageTick` in `src/engine/wages.ts`).
+//! Pay moves with demand for software.
 use serde::Serialize;
 
 use crate::crew::is_founder;

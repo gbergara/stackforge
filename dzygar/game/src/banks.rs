@@ -1,10 +1,8 @@
-//! Banks, their loans and their fees (`src/engine/banks.ts`, `src/engine/finance.ts`, `src/engine/accounts.ts`,
-//! `src/engine/abroad.ts`).
+//! Banks, their loans and their fees.
 use serde::Serialize;
 
 use crate::actions::Reply;
 use crate::clients::logistic;
-use crate::crew::{department, is_founder};
 use crate::dayjob::{book_other, note_month, personal};
 use crate::feed::{Value, feed, feed_by, join, msg};
 use crate::js::{euros, fixed, pow, round, text};
@@ -14,6 +12,7 @@ use crate::money::{demand, financing, of_year, reputation, spend};
 use crate::own_life::too_young;
 use crate::state::{FeedMessage, GameState, Loan, LoanApp};
 use crate::tables::{Bank, HOME_CITY, Terms, tables};
+use crate::tax_returns::finance_files;
 
 /// Days with a bank before it knows you.
 const KNOWS: f64 = 180.0;
@@ -89,9 +88,13 @@ pub fn new_lender(s: &GameState, cc: &str) -> String {
 }
 /// The country whose law a mortgage follows: its bank's.
 pub fn lender_country(s: &GameState, id: Option<&str>, cc: &str) -> String {
+    lender_of(s, id, cc).cc
+}
+/// Who a mortgage on a home in a country is with: yours, when nobody wrote it down.
+pub fn lender_of(s: &GameState, id: Option<&str>, cc: &str) -> Bank {
     match id.filter(|x| !x.is_empty()) {
-        Some(id) => named(id, s.year(), cc).cc,
-        None => yours(s).cc,
+        Some(id) => named(id, s.year(), cc),
+        None => yours(s),
     }
 }
 pub fn yours(s: &GameState) -> Bank {
@@ -115,7 +118,7 @@ fn money_country(s: &GameState) -> &'static str {
 }
 
 /// Whether a bank has had your account for half a year.
-fn knows(s: &GameState, id: &str) -> bool {
+pub fn knows(s: &GameState, id: &str) -> bool {
     let since = |d: Option<Num>| *s.day - d.map_or(0.0, |d| d.0) >= KNOWS;
     (yours(s).id == id && since(s.pbank_day))
         || (s.company.is_some() && s.bank && business(s).id == id && since(s.bbank_day))
@@ -496,9 +499,7 @@ fn merged(s: &mut GameState, id: Option<String>, which: &str) -> Option<String> 
 }
 /// Finance moves the company to the cheapest account, unless you chose one.
 fn cheapest(s: &mut GameState) {
-    let runs = back_office_lead(s, "finance").is_some()
-        || (s.people.iter()).any(|p| !is_founder(p) && department(&p.role) == "finance");
-    if !runs || s.bfin == Some(false) {
+    if !finance_files(s) || s.bfin == Some(false) {
         return;
     }
     let all = choice(s.head_country(), s.year());
@@ -560,8 +561,14 @@ fn payer(s: &GameState, own: &Bank, what: &str) -> (Bank, String) {
     };
     (own.clone(), cc.to_owned())
 }
-/// Costs of living in one country with money in another.
-fn abroad(s: &mut GameState, own: &Bank) {
+/// What a month between countries costs: converting what you pay to live and your mortgages, and the accounts at
+/// foreign lenders.
+pub struct Crossing {
+    pub living: f64,
+    pub repay: f64,
+    pub others: Vec<Bank>,
+}
+pub fn crossing(s: &GameState, own: &Bank) -> Crossing {
     let (y, here) = (s.year(), s.home_country());
     let converts =
         |(b, cc): (Bank, String), to: &str| b.kind != "neo" && currency(&cc, y) != currency(to, y);
@@ -591,8 +598,7 @@ fn abroad(s: &mut GameState, own: &Bank) {
     let mut repay = 0.0;
     for (what, pay, bank, city) in loans {
         let cc = tables().city_country(city);
-        let by = bank.filter(|b| !b.is_empty());
-        let by = by.map_or_else(|| own.clone(), |b| named(b, y, cc));
+        let by = lender_of(s, bank.map(String::as_str), cc);
         let to = if by.cc == "*" { cc } else { &by.cc };
         if converts(payer(s, own, what), to) {
             repay += pay * ABROAD;
@@ -601,7 +607,20 @@ fn abroad(s: &mut GameState, own: &Bank) {
             others.push(by);
         }
     }
-    let repay = round(repay);
+    Crossing {
+        living,
+        repay: round(repay),
+        others,
+    }
+}
+/// Costs of living in one country with money in another.
+fn abroad(s: &mut GameState, own: &Bank) {
+    let here = s.home_country();
+    let Crossing {
+        living,
+        repay,
+        others,
+    } = crossing(s, own);
     if living + repay > 0.0 {
         personal(s, -(living + repay), "Currency conversion fees".into());
     }

@@ -1,5 +1,5 @@
 //! What the company needs right now, from the same numbers the game runs on: each alert names the cause and the fix.
-//! The screens show them (`src/engine/insights.ts`).
+//! The screens show them.
 use std::collections::HashMap;
 
 use regex_lite::Regex;

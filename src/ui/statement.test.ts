@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { accountNumber } from "../engine/bankAccount";
-import { myBank } from "../engine/banks";
+import { banking } from "../engine/banks";
 import { BankHead, BankProducts, PendingNote, Statement } from "./bankAccount";
 
 const setup = (y: number) => {
@@ -49,13 +49,13 @@ describe("[#98] the bank statement", () => {
     expect(html).toContain("donostin.eus: hosting");
     expect(html).toContain("donostin.eus: ad revenue");
     expect(html).toContain("Card payments: food, phone, going out");
-    const no = accountNumber(s, "ES", myBank(s));
+    const no = accountNumber(s, "ES", banking(s).mine);
     expect(no.label).toBe("IBAN");
     // ISO 13616: the country and check digits go last, letters are 10 to 35, and the rest by 97 is 1
     const iban = no.value.replace(/ /g, ""),
       digits = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
     expect(BigInt(digits) % 97n).toBe(1n);
-    expect(renderToStaticMarkup(createElement(BankHead, { s }))).toContain(myBank(s).n);
+    expect(renderToStaticMarkup(createElement(BankHead, { s }))).toContain(banking(s).mine.n);
   });
   it("lists the mortgage among your bank products", () => {
     const s = setup(2004);

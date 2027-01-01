@@ -15,7 +15,7 @@ it("edge: no company, empty history, old save", () => {
   expect(page.report.rev).toBe(0);
   expect(page.prev).toBeNull();
   expect(page.stars).toEqual([]);
-  expect(E.eventBlock(s, "party")).toMatch(/company/i);
+  expect(plain(E.events(s).kinds.party.why!)).toMatch(/company/i);
   const old = JSON.parse(serialize(s));
   delete old.events;
   delete old.qStars;

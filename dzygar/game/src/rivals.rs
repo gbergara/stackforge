@@ -1,5 +1,4 @@
-//! Rival companies: how they grow, cut prices, launch, raise money and close, and what their founders do to you
-//! (`rivalsMonth` in `src/engine/rivals.ts`, `foundersMonth` in `src/engine/founders.ts`).
+//! Rival companies: how they grow, cut prices, launch, raise money and close, and what their founders do to you.
 use serde_json::json;
 
 use serde::Serialize;

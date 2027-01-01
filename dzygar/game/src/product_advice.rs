@@ -1,5 +1,5 @@
-//! What your people say about one product: whether a beta is ready to launch, why users come and go and what to do about
-//! it, and who to hire next. The screens ask for it by product (`src/engine/productAdvice.ts`).
+//! What your people say about one product: whether a beta is ready to launch, why users come and go and what to do
+//! about it, and who to hire next. The screens ask for it by product.
 use serde::Serialize;
 use serde_json::json;
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { type GameState, fmt$, shortDate } from "../engine";
-import { eventBlock, eventCost } from "../engine/events";
+import { events } from "../engine/events";
+import { say } from "../i18n/messages";
 import { displayFeed } from "../engine/feedText";
 import { tr, tx } from "../i18n";
 import { Backdrop, openDeep } from "./kit";
@@ -51,7 +52,7 @@ export function DecisionReview({ s, id, select }: { s: GameState; id: string; se
   if (!item) return null;
   const f = displayFeed(item);
   const selectedAction = choice == null ? undefined : item.choices?.[choice]?.action;
-  const selectedBlocked = selectedAction?.t === "holdEvent" && !!eventBlock(s, selectedAction.k, selectedAction.team);
+  const selectedBlocked = selectedAction?.t === "holdEvent" && !!events(s, selectedAction.team).kinds[selectedAction.k].why;
   return (
     <Backdrop close={close}>
       <dialog className="decision-review" ref={ref} aria-labelledby="decision-title" onCancel={close}>
@@ -84,14 +85,13 @@ export function DecisionReview({ s, id, select }: { s: GameState; id: string; se
           <p>{tx(f.text)}</p>
           {f.choices!.map((c, i) => {
             const a = c.action;
-            const block = a.t === "holdEvent" ? eventBlock(s, a.k, a.team) : "";
+            const held = a.t === "holdEvent" ? events(s, a.team).kinds[a.k] : null,
+              block = say(held?.why);
             return (
               <div key={i} className="stack" style={{ gap: 3 }}>
                 <button className="btn" aria-pressed={choice === i} disabled={!!block} onClick={() => setChoice(i)}>
                   {choice === i ? "✓ " : ""}
-                  {a.t === "holdEvent"
-                    ? tr("{{choice}} · {{cost}}", { choice: tx(c.label), cost: fmt$(eventCost(s, a.k, a.team).cost) })
-                    : tx(c.label)}
+                  {held ? tr("{{choice}} · {{cost}}", { choice: tx(c.label), cost: fmt$(held.cost) }) : tx(c.label)}
                 </button>
                 {block && <span className="small warn">{block}</span>}
               </div>

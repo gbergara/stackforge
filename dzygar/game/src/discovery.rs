@@ -1,4 +1,4 @@
-//! [#34] Product managers test ideas before they are built (`src/engine/discovery.ts`).
+//! [#34] Product managers test ideas before they are built.
 use crate::crew::{Crew, department, is_c_level};
 use crate::feed::{feed, msg};
 use crate::js::round;

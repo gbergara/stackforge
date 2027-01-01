@@ -2,7 +2,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
 pub struct RoleName {
@@ -211,7 +211,7 @@ pub struct Agency {
     pub excl: f64,
 }
 /// A rule for people from abroad who buy a home.
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct BuyRule {
     pub name: String,
     pub who: String,
@@ -226,7 +226,7 @@ pub struct BuyRule {
     #[serde(default)]
     pub exempt: Vec<String>,
 }
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct BuyPermit {
     pub name: String,
     pub fee: f64,
@@ -234,7 +234,7 @@ pub struct BuyPermit {
     pub refuse: f64,
 }
 /// A permit to live in a country.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct Stay {
     pub id: String,
     pub name: String,

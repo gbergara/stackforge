@@ -4,8 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { childCost, fecundity, kidsCost, LOOK_P, onLeave } from "../engine/family";
-import { outgoings } from "../engine/life";
+import { life } from "../engine/life";
 import { dateOf } from "../engine/core";
 import { FamilyCard } from "./familyCard";
 import type { GameState } from "../engine/types";
@@ -20,12 +19,18 @@ const firsts = (s: GameState, months: number, f: () => boolean) => {
 
 describe("[#30] family", () => {
   it("the sourced numbers", () => {
-    expect(LOOK_P).toBeGreaterThan(0.006);
-    expect(LOOK_P).toBeLessThan(0.009);
-    expect(1 - Math.pow(1 - fecundity(26), 12)).toBeCloseTo(0.79, 1);
-    expect(fecundity(41)).toBeCloseTo(0.054, 3);
-    expect(childCost(2018)).toBe(587);
-    expect(childCost(2024)).toBe(758);
+    const at = (year: number, age: number) => {
+      const s = newGame(8, "mad", undefined, year);
+      s.age0 = age;
+      s.family = { partner: { name: "Alex", since: 0 }, kids: [] };
+      return life(s).family;
+    };
+    expect(at(2018, 26).meet).toBeGreaterThan(0.006);
+    expect(at(2018, 26).meet).toBeLessThan(0.009);
+    expect(1 - Math.pow(1 - at(2018, 26).conceive, 12)).toBeCloseTo(0.79, 1);
+    expect(at(2018, 41).conceive).toBeCloseTo(0.054, 3);
+    expect(at(2018, 26).child).toBe(587);
+    expect(at(2024, 26).child).toBe(758);
   });
 
   it("look → meet → move in (half the home) → try → birth → leave, all from the Life card", () => {
@@ -37,18 +42,18 @@ describe("[#30] family", () => {
     expect(s.family!.partner).toBeDefined();
     expect(act(s, { t: "family", a: "moveIn" })).toContain("home of your own");
     s.home = { ...s.home, id: "flat" } as never;
-    const before = outgoings(s);
+    const before = life(s).out;
     act(s, { t: "family", a: "moveIn" });
-    expect(outgoings(s)).toBeLessThan(before);
+    expect(life(s).out).toBeLessThan(before);
     act(s, { t: "family", a: "tryPartner" });
     firsts(s, 200, () => !!s.family?.due);
     expect(s.family!.due).toBeDefined();
     s.day = s.family!.due!.day;
     familyTick(s);
     expect(s.family!.kids.length).toBe(1);
-    expect(kidsCost(s)).toBeGreaterThan(0);
+    expect(life(s).family.child).toBeGreaterThan(0);
     act(s, { t: "family", a: "takeLeave" });
-    expect(onLeave(s)).toBe(true);
+    expect(life(s).family.leave).toBe(true);
     hoursDay(s);
     expect(s.people.find((p) => p.founder)!.hours).toBe(0);
     const html = renderToStaticMarkup(createElement(FamilyCard, { s }));

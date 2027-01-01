@@ -1,4 +1,4 @@
-//! What investors ask for, and when the CFO or the CEO says to go and see them (`src/engine/funding.ts`).
+//! What investors ask for, and when the CFO or the CEO says to go and see them.
 use serde::Serialize;
 
 use crate::actions::Reply;

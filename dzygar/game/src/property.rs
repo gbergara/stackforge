@@ -1,5 +1,4 @@
-//! Homes you let out, and what offices are worth at the end of a month (`src/engine/property.ts`,
-//! `src/engine/data/propRules.ts`, `src/engine/valuation.ts`, `officeMonthEnd` in `src/engine/offices.ts`).
+//! Homes you let out, and what offices are worth at the end of a month.
 use serde::Serialize;
 use serde_json::json;
 
@@ -152,24 +151,36 @@ pub struct Month {
     pub pay: f64,
     pub tax: f64,
 }
-pub fn month(s: &GameState, p: &Property) -> Month {
-    let owed = |t: &&crate::state::PropertyTenant| *t.arrears != 0.0;
-    let paying = p.tenant.as_ref().filter(|t| !owed(t));
-    let rent = paying.map_or(0.0, |t| *t.rent);
-    let id = p.city.as_deref().unwrap_or(HOME_CITY);
+/// What a home costs its owner a month: community fees, property tax and upkeep.
+pub fn owner_costs(
+    s: &GameState,
+    kind: &str,
+    at: Option<&str>,
+    m2: Option<f64>,
+    value: f64,
+) -> f64 {
+    let id = at.unwrap_or(HOME_CITY);
     let cities = &tables().cities;
     let cc = tables().city_country(id);
-    let usual = tables().homes.get(&p.type_).map_or(0.0, |h| h.m2);
+    let usual = tables().homes.get(kind).map_or(0.0, |h| h.m2);
     let pay_in = |id: &str| cities.get(id).map_or(1.0, |c| c.pay);
     let local = if cc == "ES" {
         1.0
     } else {
         pay_in(id) / pay_in(HOME_CITY)
     };
-    let (y, value) = (s.year(), *p.value);
-    let tax = yearly_tax(cc, value, p.m2.map_or(usual, |m| m.0), y);
+    let tax = yearly_tax(cc, value, m2.unwrap_or(usual), s.year());
     let prices = pow(1.025, s.year_part() - 1998.0);
-    let costs = round((25.0 + 0.25 * usual) * prices * local + (tax + value * 0.005) / 12.0);
+    round((25.0 + 0.25 * usual) * prices * local + (tax + value * 0.005) / 12.0)
+}
+pub fn month(s: &GameState, p: &Property) -> Month {
+    let owed = |t: &&crate::state::PropertyTenant| *t.arrears != 0.0;
+    let paying = p.tenant.as_ref().filter(|t| !owed(t));
+    let rent = paying.map_or(0.0, |t| *t.rent);
+    let cc = tables().city_country(p.city.as_deref().unwrap_or(HOME_CITY));
+    let (y, value) = (s.year(), *p.value);
+    let m2 = p.m2.map(|m| m.0);
+    let costs = owner_costs(s, &p.type_, p.city.as_deref(), m2, value);
     let loan = p.loan.as_ref();
     let interest = loan.map_or(0.0, |l| (*l.bal * *l.rate) / 12.0);
     let equity = value - loan.map_or(0.0, |l| *l.bal);
@@ -472,5 +483,29 @@ fn home_tips(s: &mut GameState) {
             p.tip_day = Some(Num(day));
         }
         feed(s, "decision", head, body, Some(choices), None);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_country_taxes_homes_its_own_way() {
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 0.01, "{a} {b}");
+        near(yearly_tax("ES", 33_000.0, 71.0, 2005.0), 132.0);
+        assert!(yearly_tax("PL", 33_000.0, 71.0, 2005.0) < 20.0);
+        near(yearly_tax("GB", 200_000.0, 70.0, 2010.0), 0.0);
+        near(rent_tax("IT", 1_000.0, 600.0, 2015.0, 0.0), 210.0);
+        near(rent_tax("NL", 1_000.0, 600.0, 2010.0, 120_000.0), 120.0);
+        near(early_rate("FR", 2010.0, 12.0, 0.04), 0.02);
+        near(early_rate("PL", 2010.0, 12.0, 0.04), 0.03);
+    }
+    #[test]
+    fn rooms_follow_the_size() {
+        assert_eq!(rooms_of("studio", 200.0), (1.0, 1.0));
+        assert_eq!(rooms_of("house", 200.0), (6.0, 3.0));
+        assert_eq!(rooms_of("flat", 76.0), (2.0, 1.0));
+        assert_eq!(rooms_of("flat", 400.0), (6.0, 2.0));
     }
 }

@@ -1,4 +1,4 @@
-//! What the company should focus on this quarter, as its CEO reads it (`strategyOf` in `src/engine/exec.ts`).
+//! What the company should focus on this quarter, as its CEO reads it.
 use crate::crew::is_founder;
 use crate::feed::msg;
 use crate::js::{fixed, pow, text};

@@ -1,5 +1,5 @@
 //! [#352] Which goals make a plan: what each works on, what the company can pay for, how many fit and whether they're
-//! on pace. The screens read it from `Progress` (`src/engine/exec.ts`).
+//! on pace. The screens read it from `Progress`.
 use std::collections::HashSet;
 
 use serde::Serialize;

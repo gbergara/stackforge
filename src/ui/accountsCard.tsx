@@ -3,10 +3,10 @@ import { useState } from "react";
 import type { GameState } from "../engine/types";
 import { fmt$, shortDate } from "../engine";
 import { tr, tx } from "../i18n/core";
-import { bankFee } from "../engine/banks";
+import { banking, MAX_ACCTS, transferCost } from "../engine/banks";
+import { life } from "../engine/life";
 import { CNAME, flag } from "../engine/data/people";
-import { lets, label as propLabel } from "../engine/property";
-import { MAX_ACCTS, acctBank, acctOf, openable, transferCost } from "../engine/accounts";
+import { lets } from "../engine/property";
 import { dispatch } from "./store";
 import { BankMark, lineText } from "./bankAccount";
 
@@ -14,24 +14,25 @@ const sg = (v: number) => (Math.abs(v) < 0.5 ? fmt$(0) : (v >= 0 ? "+" : "−") 
 
 export function AccountsCard({ s }: { s: GameState }) {
   const extra = s.paccts ?? [],
-    main = acctOf(s, "main")!,
+    B = banking(s),
+    main = { bank: B.mine, cc: B.cc },
     all = [
-      { id: "main", name: tr("{{n}} (main)", { n: main.bank.n }), cc: main.cc },
-      ...extra.map((a) => ({ id: a.id, name: acctBank(s, a).n, cc: a.cc })),
+      { id: "main", name: tr("{{n}} (main)", { n: tx(main.bank.n) }), cc: main.cc },
+      ...extra.map((a) => ({ id: a.id, name: tx(B.others[a.id].n), cc: a.cc })),
     ],
     nameOf = (id: string) => all.find((x) => x.id === id) ?? all[0];
-  const choices = openable(s),
+  const choices = B.openable,
     [pick, setPick] = useState(""),
     [from, setFrom] = useState("main"),
     [to, setTo] = useState(extra[0]?.id ?? "main"),
     [amt, setAmt] = useState(1000);
-  const fa = acctOf(s, from),
-    ta = acctOf(s, to),
-    cost = fa && ta && from !== to && amt > 0 ? transferCost(s, fa, ta, amt) : null;
+  const has = from === "main" ? s.savings : (extra.find((a) => a.id === from)?.bal ?? 0),
+    cost = transferCost(s, from, to, amt),
+    [fx, wire] = cost ?? [0, 0];
   const uses: { what: string; l: string }[] = [
     { what: "pay", l: s.company ? tr("Your pay from the company") : tr("Your salary") },
     { what: "living", l: tr("Living costs and the home you live in") },
-    ...lets(s).map((p) => ({ what: p.id, l: tr("Rent and bills · {{home}}", { home: propLabel(p) }) })),
+    ...lets(s).map((p) => ({ what: p.id, l: tr("Rent and bills · {{home}}", { home: life(s).props[p.id].name }) })),
   ];
   const routeOf = (what: string) => (what === "pay" || what === "living" ? s.route?.[what] : s.route?.props?.[what]) ?? "main";
   return (
@@ -44,20 +45,20 @@ export function AccountsCard({ s }: { s: GameState }) {
           <span className="row" style={{ gap: 6 }}>
             <BankMark b={main.bank} />
             <span>
-              {flag(main.cc)} {tr("{{n}} (main)", { n: main.bank.n })}
+              {flag(main.cc)} {tr("{{n}} (main)", { n: tx(main.bank.n) })}
             </span>
           </span>
           <b className="num">{fmt$(s.savings)}</b>
         </div>
         {extra.map((a) => {
-          const b = acctBank(s, a);
+          const b = B.others[a.id];
           return (
             <details key={a.id} className="stack">
               <summary className="row between small">
                 <span className="row" style={{ gap: 6 }}>
                   <BankMark b={b} />
                   <span>
-                    {flag(a.cc)} {tx(b.n)} <span className="tiny mute">{tr("{{fee}} a month", { fee: fmt$(bankFee(s, b, false)) })}</span>
+                    {flag(a.cc)} {tx(b.n)} <span className="tiny mute">{tr("{{fee}} a month", { fee: fmt$(b.fee) })}</span>
                   </span>
                 </span>
                 <b className="num">{fmt$(a.bal)}</b>
@@ -118,7 +119,7 @@ export function AccountsCard({ s }: { s: GameState }) {
             />
             <button
               className="btn sm primary"
-              disabled={!cost || (fa?.bal ?? 0) < amt + (cost?.total ?? 0)}
+              disabled={!cost || has < amt + fx + wire}
               onClick={() => dispatch({ t: "transfer", from, to, amt })}
             >
               {tr("Send")}
@@ -126,11 +127,11 @@ export function AccountsCard({ s }: { s: GameState }) {
           </div>
           {cost && (
             <span className="tiny mute">
-              {cost.total
+              {fx + wire
                 ? tr("Costs {{v}}: conversion {{fx}}, cross-border charge {{wire}}.", {
-                    v: fmt$(cost.total),
-                    fx: fmt$(cost.fx),
-                    wire: fmt$(cost.wire),
+                    v: fmt$(fx + wire),
+                    fx: fmt$(fx),
+                    wire: fmt$(wire),
                   })
                 : tr("Free: same currency and no cross-border charge.")}
             </span>
@@ -166,7 +167,7 @@ export function AccountsCard({ s }: { s: GameState }) {
                 <optgroup key={c.cc} label={`${flag(c.cc)} ${tr(CNAME[c.cc] ?? c.cc)}`}>
                   {c.banks.map((b) => (
                     <option key={c.cc + b.id} value={`${c.cc}|${b.id}`}>
-                      {tr("{{n}} · {{fee}} a month", { n: b.n, fee: fmt$(bankFee(s, b, false)) })}
+                      {tr("{{n}} · {{fee}} a month", { n: tx(b.n), fee: fmt$(b.fee) })}
                     </option>
                   ))}
                 </optgroup>

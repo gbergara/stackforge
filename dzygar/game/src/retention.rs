@@ -1,4 +1,4 @@
-//! The People team's monthly warning about who may leave (`peopleOpsTick` in `src/engine/hr.ts`).
+//! The People team's monthly warning about who may leave.
 use crate::careers::{quit_chance, role_label};
 use crate::crew::{department, is_founder};
 use crate::feed::{Value, feed, join, msg};

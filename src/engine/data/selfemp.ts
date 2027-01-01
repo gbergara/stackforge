@@ -1,5 +1,5 @@
 // [#23] Self-employed social contributions by country and year, as a sole trader, on the pay you take (€/yr, 2024 euros,
-// moved to other years like income tax, see pit.ts). Spain's RETA stays in tax.ts (minimum base, flat rate).
+// moved to other years like income tax, see dzygar/game/src/living.rs). Spain's RETA is in unregistered.rs (minimum base, flat rate).
 // Sources: Portugal Código Contributivo arts. 162–168 (21.4% on 70% of income from 2019, 29.6% before); France
 // micro-entrepreneur regime (LME 2008, from 2009; URSSAF rates) and the TNS regime before; Germany SGB V §5 (health
 // insurance mandatory for all from 2009), GKV minimum assessment; Italy INPS Gestione Separata (L. 335/1995) rates;

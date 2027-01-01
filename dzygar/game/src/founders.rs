@@ -1,4 +1,4 @@
-//! Founders of rival companies, and where they come from (`src/engine/founders.ts`, `src/engine/expansion.ts`).
+//! Founders of rival companies, and where they come from.
 use core::f64::consts::PI;
 use std::collections::HashMap;
 

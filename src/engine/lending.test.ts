@@ -1,7 +1,7 @@
 import { act, feed, internTick, loanPayments, makePerson, newGame, registerNow, tick, windUp } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { BANK_COLOR, BANKS, bankById } from "./data/banks";
-import { knownBy, myBank, resolveBank } from "./banks";
+import { banking } from "./banks";
 import { lendersNow, lending, loanQuote } from "./finance";
 import { internDays, internLaw, internMaxDays, internMonths } from "./data/internLaw";
 import type { Action, GameState } from "./index";
@@ -33,6 +33,8 @@ const at = (y: number) => {
   s.start = `${y}-01-08T12:00:00`;
   return s;
 };
+const myBank = (s: GameState) => banking(s).mine;
+const knownBy = (s: GameState, id: string) => banking(s).personal.find((b) => b.id === id)!.known;
 const owed = (s: GameState, id: string) => lending(s).loans.find((l) => l.id === id)!;
 
 describe("[#364] loans you answer for", () => {
@@ -77,7 +79,9 @@ describe("[#366] banks lend", () => {
       expect(next, b.id).toBeDefined();
       expect(next!.cc, b.id).toBe(b.cc);
       expect(next!.from, b.id).toBeLessThanOrEqual(b.to);
-      expect(bankById(resolveBank(b.id, 2030))!.to, b.id).toBeUndefined();
+      let last = b;
+      for (let i = 0; i < 9 && last.next; i++) last = bankById(last.next)!;
+      expect(last.to, b.id).toBeUndefined();
     }
   });
   it("the lenders are the banks of the year and country", () => {

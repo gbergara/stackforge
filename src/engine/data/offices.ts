@@ -132,7 +132,6 @@ export const HOME_CITY = "bcn";
  * (the city pay index doubles as a price-level index, as Eurostat's comparative price levels track wages closely). */
 export const homeCityOf = (s: { home?: { city?: string } }) => s.home?.city ?? HOME_CITY;
 export const homeCc = (s: { home?: { city?: string } }) => cityById(homeCityOf(s)).cc;
-export const priceLevel = (s: { home?: { city?: string } }) => cityById(homeCityOf(s)).pay;
 export const CONDITION = [
   { min: 0, l: "Needs work", f: 0.75 },
   { min: 55, l: "Ready to use", f: 1 },

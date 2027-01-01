@@ -1,13 +1,6 @@
-import { tr } from "../i18n/core";
-// [M63] Buy to let. Homes follow the market (INE/MITMA price per m²); tenants arrive and leave as Poisson events,
-// a few stop paying; rent income is taxed after the housing-rental reduction (Ley 46/2002, Ley 35/2006 art. 23.2).
+// [M63] The homes you own besides the one you live in, on Dzygar (dzygar/game/src/property.rs): what each brings a month is
+// in `life()`.
 import type { GameState } from "./types";
-import { fmt$, year } from "./core";
-import { HOMES } from "./data/life";
-import { roomsOf } from "./homes";
-import { HOME_CITY, cityById } from "./data/offices";
-import { propRules } from "./data/propRules";
-import { annuity, income, mortRate, priceOf, rentOf } from "./life";
 
 export interface Property {
   id: string;
@@ -43,81 +36,4 @@ export interface Property {
   cond?: number;
 }
 export const isLet = (p: Property) => (p.use ?? "let") === "let";
-/** Banks lend less on a second home: 70% loan-to-value. */
-export const LET_LTV = 0.7;
-const BUY_COSTS = 0.1,
-  MAX_EFFORT = 0.35;
-const yf = (s: GameState) => year(s) + (s.day % 365) / 365;
-const cpi = (s: GameState) => Math.pow(1.025, yf(s) - 1998);
-const m2Of = (type: string) => HOMES.find((h) => h.id === type)!.m2;
-/** Market rent for the whole place. */
-export const marketRent = (s: GameState, type: string) => rentOf(s, type);
-/** [#110] the rules of the country a home stands in */
-export const rulesOf = (p: { city?: string }) => propRules(cityById(p.city ?? HOME_CITY).cc);
-/** Owner's monthly costs: community or association fees (€25 + €0.25/m², moved to local pay outside Spain), the local
- * property tax (Spain's IBI ≈ 0.4%/yr) and upkeep ≈ 0.5%/yr of value. */
-export const ownerCosts = (s: GameState, p: { type: string; value: number; city?: string; m2?: number }) => {
-  const cc = cityById(p.city ?? HOME_CITY).cc,
-    m2 = p.m2 ?? m2Of(p.type),
-    local = cc === "ES" ? 1 : cityById(p.city ?? HOME_CITY).pay / cityById(HOME_CITY).pay;
-  return Math.round((25 + 0.25 * m2Of(p.type)) * cpi(s) * local + (rulesOf(p).tax(p.value, m2, year(s)) + p.value * 0.005) / 12);
-};
-
-export const lets = (s: GameState) => (s.props ?? []) as Property[];
-export const propEquity = (s: GameState) => lets(s).reduce((a, p) => a + p.value - (p.loan?.bal ?? 0), 0);
-/** The bank's test: all mortgage payments under 35% of income, counting 70% of the expected rents. */
-export function letLoanFor(s: GameState, type: string, years = 25, down = 1 - LET_LTV, f = 1, fr = 1, city?: string) {
-  down = Math.max(1 - LET_LTV, Math.min(1, down));
-  const price = Math.round((priceOf(s, type) * f) / 500) * 500,
-    loan = Math.round(price * (1 - down)),
-    rate = mortRate(s) + 0.003;
-  const pay = loan > 0 ? Math.round(annuity(loan, rate, years * 12)) : 0;
-  const upfront = Math.round(price * down + price * BUY_COSTS);
-  const rents = lets(s).reduce((a, p) => a + (p.tenant ? p.tenant.rent : 0), 0) + marketRent(s, type) * fr;
-  const paying = (s.home.loan?.pay ?? 0) + lets(s).reduce((a, p) => a + (p.loan?.pay ?? 0), 0) + pay;
-  const cap = (income(s) + 0.7 * rents) * MAX_EFFORT;
-  const ok = !loan || paying <= cap;
-  const rent = Math.round((marketRent(s, type) * fr) / 5) * 5,
-    costs = ownerCosts(s, { type, value: price, city });
-  return {
-    price,
-    loan,
-    rate,
-    pay,
-    upfront,
-    years,
-    down,
-    rent,
-    costs,
-    gross: (rent * 12) / price,
-    cash: rent - costs - pay,
-    ok,
-    why: ok
-      ? ""
-      : tr("The bank wants all your mortgages under 35% of income plus 70% of rents: {{v0}} vs {{v1}} a month.", {
-          v0: fmt$(paying),
-          v1: fmt$(Math.round(cap)),
-        }),
-  };
-}
-export const label = (p: Property) => {
-  const base = HOMES.find((h) => h.id === p.type)?.l.split(",")[0] ?? "flat",
-    home = base.toLowerCase();
-  if (!p.m2 || p.type === "room") return `${home} in ${p.area}`;
-  const rb = roomsOf(p.type, p.m2),
-    rooms = p.rooms ?? rb.rooms,
-    baths = p.baths ?? rb.baths;
-  return `${home} · ${rooms} rooms · ${baths} baths · ${p.m2} m² in ${p.area}`;
-};
-/** Monthly result of one property (rent − costs − mortgage − tax), what lands in your account. */
-export function propMonth(s: GameState, p: Property) {
-  const rent = p.tenant && !p.tenant.arrears ? p.tenant.rent : 0,
-    costs = ownerCosts(s, p);
-  const interest = p.loan ? (p.loan.bal * p.loan.rate) / 12 : 0;
-  const tax = Math.round(rulesOf(p).rentTax(rent, rent - costs - interest, year(s), p.value - (p.loan?.bal ?? 0)));
-  return { rent, costs, pay: p.loan?.pay ?? 0, tax, net: rent - costs - (p.loan?.pay ?? 0) - tax };
-}
-/** [#114] what it costs to end a lease early by agreement: by analogy with the compensation a tenant owes for leaving
- * early (LAU art. 11: one month's rent per year left), one month's rent per year left, at least two */
-export const buyoutCost = (s: GameState, p: Property) =>
-  p.tenant ? p.tenant.rent * Math.max(2, Math.ceil((p.tenant.until - s.day) / 365)) : 0;
+export const lets = (s: GameState): Property[] => s.props ?? [];

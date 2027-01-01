@@ -1,4 +1,4 @@
-//! Client jobs: the pace, late warnings, delivery, cancellations and job offers (`src/engine/contracts.ts`).
+//! Client jobs: the pace, late warnings, delivery, cancellations and job offers.
 use std::collections::HashSet;
 
 use serde_json::json;

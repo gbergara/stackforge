@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { afterChoice, linkOf } from "./links";
 import { deserialize, serialize } from "../engine";
 import { lendersNow } from "../engine/finance";
-import { myBank } from "../engine/banks";
+import { banking } from "../engine/banks";
 import { DecisionInbox, DecisionReview } from "./DecisionInbox";
 import { Mail } from "./screens/Mail";
 import { LenderCard } from "./screens/Finance";
@@ -59,7 +59,7 @@ it("[#173] separates application eligibility, approval and liability", () => {
   const s = newGame(173);
   registerNow(s, "Testco", "llc");
   const card = (id: string) =>
-    renderToStaticMarkup(createElement(LenderCard, { s, L: lendersNow(s).find((L) => L.id === `${myBank(s).id}/${id}`)! }));
+    renderToStaticMarkup(createElement(LenderCard, { s, L: lendersNow(s).find((L) => L.id === `${banking(s).mine.id}/${id}`)! }));
   expect(card("biz")).toContain("You personally guarantee this business loan.");
   expect(card("card")).toContain("Eligible to apply");
   expect(card("card")).toContain("You are personally liable for this debt.");

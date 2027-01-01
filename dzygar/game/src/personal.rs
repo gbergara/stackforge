@@ -1,5 +1,4 @@
-//! The founder's own money each day: pay, living costs, the overdraft and what happens when it isn't paid
-//! (`lifeTick` in `src/engine/life.ts`).
+//! The founder's own money each day: pay, living costs, the overdraft and what happens when it isn't paid.
 use crate::banks::yours;
 use crate::dayjob::{payday, pending, personal};
 use crate::feed::{feed, msg};

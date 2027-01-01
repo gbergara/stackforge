@@ -10,7 +10,7 @@ import { dispatch } from "../store";
 import { allHands, quarters, MEDAL, medalLabel, topPct, type QReport } from "../../engine/allhands";
 import { fmtOkr, SEAT_INFO } from "../../engine/exec";
 import { person as personOf } from "../../engine/core";
-import { EVENTS, allHandsQ, eventBlock, eventCost, eventGlow, type EventKind } from "../../engine/events";
+import { EVENTS, events, type EventKind } from "../../engine/events";
 import { companyPulse, pulseSections, type PulseKind } from "../../engine/pulse";
 import { shortDate } from "../../engine/core";
 import { CNAME } from "../../engine/data/people";
@@ -200,7 +200,10 @@ function PulseHub({ s }: { s: GameState }) {
 
 export function AllHands({ s }: Props) {
   const qs = quarters(s);
-  const [q, setQ] = useState(qs.includes(allHandsQ(s)) ? allHandsQ(s) : qs[0]);
+  const { quarter, glow, kinds } = events(s),
+    hold = kinds.allhands,
+    why = say(hold.why);
+  const [q, setQ] = useState(qs.includes(quarter) ? quarter : qs[0]);
   const [team, setTeam] = useState(s.teams[0]?.id ?? "");
   const { report: r, prev, headlines, goals: G, notes, stars } = allHands(s, q),
     pi = qs.indexOf(q);
@@ -210,8 +213,6 @@ export function AllHands({ s }: Props) {
   const held = (s.events ?? []).find((e) => e.k === "allhands" && e.q === q);
   const quits = r.leavers.filter((l) => l.kind === "resigned" || l.kind === "poached").length;
   const me = s.people.find((p) => p.founder)?.id;
-  const staff = s.people.filter((p) => !p.founder);
-  const glow = staff.length ? staff.reduce((a, p) => a + eventGlow(s, p), 0) / staff.length : 0;
   const recent = (s.events ?? []).slice(-6).reverse();
   return (
     <div className="stack ah">
@@ -239,17 +240,14 @@ export function AllHands({ s }: Props) {
           <button className="btn sm" disabled={pi <= 0} onClick={() => setQ(qs[pi - 1])}>
             {qs[pi - 1] ?? ""} ›
           </button>
-          {q === allHandsQ(s) &&
+          {q === quarter &&
             (held ? (
               <Pill k="good">{tr("Held on {{v0}}", { v0: shortDate(s, held.day) })}</Pill>
             ) : (
               <button
                 className="btn sm pri"
-                disabled={!!eventBlock(s, "allhands")}
-                title={
-                  eventBlock(s, "allhands") ||
-                  tr("Share this with everyone: {{v0}}, morale up to +3", { v0: fmt$(eventCost(s, "allhands").cost) })
-                }
+                disabled={!!why}
+                title={why || tr("Share this with everyone: {{v0}}, morale up to +3", { v0: fmt$(hold.cost) })}
                 onClick={() => dispatch({ t: "holdEvent", k: "allhands" } as never)}
               >
                 {tr("Hold the all-hands")}
@@ -866,8 +864,8 @@ export function AllHands({ s }: Props) {
         <div className="grid g3">
           {EVENTS.filter((e) => e.k !== "allhands").map((e) => {
             const tm = e.team ? team : undefined,
-              why = eventBlock(s, e.k as EventKind, tm),
-              c = eventCost(s, e.k as EventKind, tm);
+              c = events(s, tm).kinds[e.k as EventKind],
+              why = say(c.why);
             return (
               <div key={e.k} className="ahev stack">
                 <div className="row between">

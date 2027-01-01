@@ -684,7 +684,7 @@ export function MyJob({ s }: { s: GameState }) {
                             have: Math.round(n.have),
                           });
                   return tr("{{pay}}, {{time}} in. {{when}}: {{step}} No freelancing while employed.", {
-                    pay: salaryStr(e.salary, s),
+                    pay: salaryStr(s, e.salary),
                     time: months === 1 ? tr("1 month") : tr("{{count}} months", { count: months }),
                     when,
                     step,
@@ -716,7 +716,7 @@ export function MyJob({ s }: { s: GameState }) {
           <h3>{tr("{{client}} offers you a full-time job", { client: jo.client })}</h3>
           <p className="mute small" style={{ margin: "6px 0 10px" }}>
             {tr("{{v0}}, steady. You'd stop freelancing; your products get your evenings. Expires in {{v1}} days.{{v2}}", {
-              v0: salaryStr(jo.salary, s),
+              v0: salaryStr(s, jo.salary),
               v1: jo.expires - s.day,
               v2: !isSolo(s) && tr(" You have employees, so you can't accept."),
             })}
@@ -764,7 +764,7 @@ export function JobsForYou({ s }: { s: GameState }) {
       {s.employment && top && s.employment.salary >= top && (
         <p className="mute small">
           {tr("You already earn the most employers pay for your level here ({{pay}}), so few will call. A higher level pays more.", {
-            pay: salaryStr(top, s),
+            pay: salaryStr(s, top),
           })}
         </p>
       )}
@@ -844,7 +844,7 @@ export function JobsForYou({ s }: { s: GameState }) {
                   </td>
                   <td className="r num">
                     {fmt$(o.salary * 12)}
-                    <div className="dim tiny">{tr("≈ {{v0}} net/mo", { v0: fmt$(netPay(o.salary, s)) })}</div>
+                    <div className="dim tiny">{tr("≈ {{v0}} net/mo", { v0: fmt$(netPay(s, o.salary)) })}</div>
                   </td>
                   <td className="r num">{Math.round((chance.get(o.id)?.odds ?? 0) * 100)}%</td>
                   <td className="r">

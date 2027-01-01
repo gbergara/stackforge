@@ -1,4 +1,4 @@
-//! Rivals who offer your people a job (`src/engine/poach.ts`, `delegatedPoach` in `src/engine/leadership.ts`).
+//! Rivals who offer your people a job.
 use serde_json::json;
 
 use crate::careers::{log_career, performance, standings, title};

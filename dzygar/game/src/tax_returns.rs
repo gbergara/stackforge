@@ -1,4 +1,4 @@
-//! Tax returns: your Finance team, an outside accountant or you file them (`src/engine/gestoria.ts`).
+//! Tax returns: your Finance team, an outside accountant or you file them.
 use serde::Serialize;
 
 use crate::actions::Reply;
@@ -50,7 +50,7 @@ fn slips(s: &GameState) -> f64 {
     0.25 * (1.0 - skill / 100.0)
 }
 /// Your Finance team files them.
-fn finance_files(s: &GameState) -> bool {
+pub fn finance_files(s: &GameState) -> bool {
     let finance = |p: &crate::state::Person| !is_founder(p) && department(&p.role) == "finance";
     back_office_lead(s, "finance").is_some() || s.people.iter().any(finance)
 }

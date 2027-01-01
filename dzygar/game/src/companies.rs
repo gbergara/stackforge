@@ -1,5 +1,4 @@
-//! Companies you buy, merge or set up, and the clients of your outsourcing companies (`src/engine/acquisitions.ts`,
-//! `src/engine/outsourcing.ts` and `src/engine/staffing.ts`).
+//! Companies you buy, merge or set up, and the clients of your outsourcing companies.
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};

@@ -1,4 +1,4 @@
-//! When desks run out, the heads of People and Finance suggest an office (`src/engine/officeAdvice.ts`).
+//! When desks run out, the heads of People and Finance suggest an office.
 use serde::Serialize;
 
 use crate::careers::role_label;

@@ -1,4 +1,4 @@
-//! Port of `allocateDay` in `src/engine/work.ts`: what everybody works on today, and how far it gets.
+//! What everybody works on today, and how far it gets.
 use std::collections::{HashMap, HashSet};
 
 use crate::activity::{activity, detail, general, record_line};

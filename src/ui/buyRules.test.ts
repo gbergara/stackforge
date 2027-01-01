@@ -4,7 +4,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { buyCheck } from "../engine/buyRules";
+import { countryFacts } from "../engine/countryInfo";
+import { homeMarket } from "../engine/homes";
 import { BuyThere } from "./screens/Countries";
 
 type S = ReturnType<typeof newGame>;
@@ -41,8 +42,7 @@ describe("[#96] foreign buyers", () => {
     s.age0 = 30; // an adult founder (#30)
     s.savings = 5000000;
     const f = forSale(s, "sin", "flat");
-    const c = buyCheck(s, "sin", "flat");
-    expect(c.tax).toBe(0.6);
+    expect(homeMarket(s, 25, 1).listings[f.id].sale!.foreign.tax).toBe(0.6);
     const before = s.savings;
     expect(act(s, { t: "buyToLet", type: f.type, lid: f.id, down: 1 })).toMatch(/It's yours/);
     expect(s.ptx.some((x) => x.note === "Foreign buyer tax" && x.amt < 0)).toBe(true);
@@ -68,7 +68,6 @@ describe("[#96] foreign buyers", () => {
   it("a citizen buys freely at home", () => {
     const s = newGame(25, "mad", undefined, 2010);
     s.age0 = 30; // an adult founder (#30)
-    expect(buyCheck(s, "mad", "house").ban).toBeUndefined();
-    expect(buyCheck(s, "mad", "house").permit).toBeUndefined();
+    for (const x of countryFacts(s, "ES").buying?.house ?? []) expect(x).toMatchObject({ ban: null, permit: null, tax: 0 });
   });
 });

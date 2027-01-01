@@ -1,5 +1,4 @@
-//! Decisions the founder has delegated: promotions, resignations and probation reviews
-//! (`src/engine/leadership.ts`).
+//! Decisions the founder has delegated: promotions, resignations and probation reviews.
 use crate::careers::{
     craft, eligible, is_lead, most_senior, next_title, performance, probation_performance, promote,
     refuse_promotion, retain, title,

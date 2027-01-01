@@ -6,9 +6,8 @@ import { ownPct } from "./core";
 
 import { topRole } from "./data/people";
 import { CITIES } from "./data/offices";
-import { localBank } from "./banks";
+import { banking } from "./banks";
 import { budgetPage } from "./budget";
-import { BANKS } from "./data/banks";
 
 const company = (city = "mad") => {
   const s = newGame(1, city);
@@ -64,9 +63,13 @@ describe("Stability run 4 findings", () => {
     expect(notes).not.toContain("Moving to Barcelona soon.");
   });
   it("[#382] a high-street bank kept after moving to Spain has a Spanish name", () => {
-    const bank = BANKS.find((b) => b.id === "local")!;
-    expect(localBank(bank, "ES").n).toBe("Banca Litoral");
-    expect(localBank(bank, "KE").n).not.toBe(bank.n);
+    const s = company("beg"),
+      serbian = banking(s).mine;
+    expect(serbian.id).toBe("local");
+    s.home.city = "mad";
+    s.pbank = "local";
+    expect(banking(s).mine.n).toBe("Banca Litoral");
+    expect(serbian.n).not.toBe("Banca Litoral");
   });
   it("[#383] the proposed budget pays each person outside a team once", () => {
     const s = company();

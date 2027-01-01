@@ -3,7 +3,7 @@
 import { act, makeHomeListing, newGame, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 
-import { myBank } from "./banks";
+import { banking } from "./banks";
 import { books } from "./ledger";
 import { stocks } from "./market";
 import { homeCc } from "./data/offices";
@@ -17,7 +17,7 @@ describe("[#91] playing outside Spain", () => {
     it(`a year in ${city}`, () => {
       const s = newGame(5, city, undefined, 2010);
       expect(homeCc(s)).toBe(cc);
-      expect(myBank(s).cc).toBe(cc);
+      expect(banking(s).mine.cc).toBe(cc);
       expect(makeHomeListing(s, city).area).not.toMatch(/^(Centre|Old town)$/);
       act(s, { t: "register", form: "sole", name: "Test" } as never);
       for (let i = 0; i < 365; i++) tick(s);

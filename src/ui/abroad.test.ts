@@ -5,19 +5,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { abroadCosts, curOf } from "../engine/abroad";
+import { banking } from "../engine/banks";
 import { OtherLenders } from "./bankAccount";
 
 describe("[#106] banking across borders", () => {
-  it("currencies: the euro from the cash changeover", () => {
-    expect(curOf("ES", 1998)).toBe("ESP");
-    expect(curOf("ES", 2005)).toBe("EUR");
-    expect(curOf("PL", 2005)).toBe("PLN");
-  });
   it("a Spanish bank's card in Kraków pays the markup, charged monthly; Bank account shows it", () => {
     const s = newGame(9, "krk", undefined, 2005);
     s.pbank = "lacaixa";
-    const c = abroadCosts(s);
+    const c = banking(s);
     expect(c.living).toBeGreaterThan(0);
     const before = s.savings;
     for (let i = 0; i < 40 && s.feed.every((f) => !/another currency/.test(f.title)); i++) tick(s);
@@ -28,7 +23,7 @@ describe("[#106] banking across borders", () => {
   it("in the euro area, nothing", () => {
     const s = newGame(9, "par", undefined, 2005);
     s.pbank = "lacaixa";
-    expect(abroadCosts(s).living).toBe(0);
+    expect(banking(s).living).toBe(0);
   });
   it("a mortgage from a Polish bank comes with an account there", () => {
     const s = newGame(9, "noi", undefined, 2005);
@@ -47,8 +42,8 @@ describe("[#106] banking across borders", () => {
         m2: 50,
       },
     ] as never;
-    const c = abroadCosts(s);
-    expect(c.accounts.length).toBe(1);
+    const c = banking(s);
+    expect(c.lenders.length).toBe(1);
     expect(c.repay).toBe(5);
     const html = renderToStaticMarkup(createElement(OtherLenders, { s }));
     expect(html).toContain("Current account · for the repayments");

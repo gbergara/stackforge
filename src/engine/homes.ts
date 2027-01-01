@@ -1,5 +1,8 @@
 import { DISTRICTS, genericAreas } from "./data/districts";
 import { tr } from "../i18n/core";
+import type { FeedText } from "../i18n/messages";
+import { ask } from "./ask";
+import type { Deal } from "./life";
 import { WORLD_CITIES } from "./data/world";
 // [M77] The housing market: listings in named neighbourhoods of your city and of the cities where you have offices.
 // A listing's price and rent are the market price per m² (INE/MITMA, Spain) × its size, × the neighbourhood (hedonic
@@ -111,43 +114,51 @@ export const areasOf = (city: string, house: boolean) =>
   DISTRICTS[city] || // [#91]
   WORLD_CITIES.find((c) => c.id === city)?.areas ||
   genericAreas(cityById(city).cc);
-/** Price and rent of a city relative to Barcelona. */
-export const cityPriceF = (city: string) => cityById(city).price / cityById(HOME_CITY).price;
-export const cityRentF = (city: string) => cityById(city).rent / cityById(HOME_CITY).rent;
 export const homeCity = (s: GameState) => s.home.city ?? HOME_CITY;
-/** Cities with a housing market for you: where you live, and where you have offices. */
-export const homeCities = (s: GameState) =>
-  [...new Set([homeCity(s), ...s.offices.map((o) => o.city), ...(s.homeLook ?? [])])].filter((c) => !!cityById(c));
 
-/** [#270] Rooms/bathrooms from type and m² (realistic Spanish dwelling layout): studio 1; flat/attic
- * clamp(round((m2 - 20) / 28), 1, 6); house clamp(round((m2 - 25) / 27), 3, 7); baths 1–3 by size. */
-export function roomsOf(type: string, m2: number) {
-  const size = Math.max(0, m2);
-  let rooms: number, baths: number;
-  if (type === "room" || type === "studio") {
-    rooms = 1;
-    baths = 1;
-  } else if (type === "house") {
-    rooms = Math.max(3, Math.min(7, Math.round((size - 25) / 27)));
-    baths = size >= 180 ? 3 : 2;
-  } else {
-    rooms = Math.max(1, Math.min(6, Math.round((size - 20) / 28)));
-    baths = size >= 140 ? 2 : 1;
-  }
-  return { rooms, baths };
+/** What stops a buyer from abroad, and what the law adds to the price. */
+export interface Foreign {
+  ban: string | null;
+  permit: string | null;
+  /** the permit is on its way, or you hold it */
+  pending: boolean;
+  held: boolean;
+  tax: number;
 }
+export interface HomeOffer {
+  /** a month's rent, and what the city asks on average for a home this size: to buy, or a month's rent */
+  rent: number;
+  usual: number;
+  /** what living there does to your morale */
+  morale: number;
+  /** why you can't move to that country */
+  stuck: FeedText | null;
+  /** money you need to move in, and why the bank won't let you keep the home you own */
+  need: number;
+  keep: FeedText | null;
+  sale:
+    | (Deal & {
+        law: FeedText | null;
+        foreign: Foreign;
+        /** to let: the rent, its costs, and what's left before tax */
+        invest: Deal & { rent: number; costs: number; gross: number; cash: number; law: FeedText | null };
+      })
+    | null;
+}
+/** Homes on the market, and how you'd pay for them with a mortgage of some years and a part down. */
+export const homeMarket = (s: GameState, years: number, down: number) =>
+  ask<{ cities: string[]; listings: Record<string, HomeOffer> }>(s, { q: "homeMarket", years, down });
+
 export const listingLabel = (l: { type: string; area: string; m2?: number; rooms?: number; baths?: number }) => {
-  const base = HOMES.find((h) => h.id === l.type)?.l.split(",")[0] ?? "Home";
-  if (!l.m2 || l.type === "room") return tr("{{home}} in {{area}}", { home: tr(base), area: tr(l.area) });
-  const rb = roomsOf(l.type, l.m2),
-    rooms = l.rooms ?? rb.rooms,
-    baths = l.baths ?? rb.baths;
+  const home = tr(HOMES.find((h) => h.id === l.type)?.l.split(",")[0] ?? "Home"),
+    area = tr(l.area);
+  if (!l.m2 || !l.rooms || l.type === "room") return tr("{{home}} in {{area}}", { home, area });
   return tr("{{home}} · {{rooms}} rooms · {{baths}} baths · {{m2}} m² in {{area}}", {
-    home: tr(base),
-    rooms,
-    baths,
+    home,
+    rooms: l.rooms,
+    baths: l.baths ?? 1,
     m2: l.m2,
-    area: tr(l.area),
+    area,
   });
 };
 export const condLabel = (c: number) => condOf(c).l;

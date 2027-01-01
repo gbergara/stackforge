@@ -1,5 +1,4 @@
-//! The end of a day and of a month: the books, corporate tax, and what happens in the world
-//! (`src/engine/ledger.ts`, `src/engine/macro.ts`).
+//! The end of a day and of a month: the books, corporate tax, and what happens in the world.
 use crate::crew::is_founder;
 use crate::feed::{feed, msg};
 use crate::js::{MONTHS, euros, fixed, round, text};

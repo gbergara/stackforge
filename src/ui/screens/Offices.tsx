@@ -5,7 +5,7 @@ import { openPerson } from "../face";
 import { AgentDesk } from "../agents";
 import { OfficePic } from "../pics";
 import { StatBars, scale } from "../statbars";
-import { agencyById } from "../../engine/agents";
+import { foundBy } from "../../engine/agents";
 import { PlacePicker, inPlace, placeLabel, type Place } from "../place";
 import { MarketViews, sortView, type MarketView } from "../marketview";
 import { PropArchive, PropHistory, ValueBox } from "./PropHistory";
@@ -373,7 +373,7 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
       )}
       {l.via && (
         <div className="small">
-          <Pill k="info">{tr("Found for you by {{name}}", { name: agencyById(l.via, cityById(l.city).cc, year(s))?.name })}</Pill>
+          <Pill k="info">{tr("Found for you by {{name}}", { name: foundBy(l.via, cityById(l.city).cc) })}</Pill>
         </div>
       )}
       {l.hot && !l.deal && (

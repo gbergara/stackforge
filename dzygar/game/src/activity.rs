@@ -1,4 +1,4 @@
-//! What someone is doing today, in words (`src/engine/activity.ts`). Labels are English; the game translates them.
+//! What someone is doing today, in words. Labels are English; the game translates them.
 use crate::feed::FeedText;
 use crate::json::Num;
 use crate::state::{Activity, ActivityDetail, ActivityTarget, TaskContext};

@@ -1,4 +1,4 @@
-//! Computers, monitors, desks, chairs and what makes the office nicer (`src/engine/gear.ts`).
+//! Computers, monitors, desks, chairs and what makes the office nicer.
 use crate::actions::Reply;
 use crate::crew::is_founder;
 use crate::feed::{Value, feed, msg};

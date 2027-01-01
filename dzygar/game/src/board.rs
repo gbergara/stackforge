@@ -1,5 +1,5 @@
 //! [#27] The board of directors' quarterly meeting: a revenue target, its confidence in you, and its votes on the
-//! budget and the CEO (`boardMonth` in `src/engine/board.ts`).
+//! budget and the CEO.
 use crate::closing::recurring;
 use crate::crew::{TOP_MANAGER, is_founder};
 use crate::feed::{Value, feed, msg};

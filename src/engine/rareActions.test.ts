@@ -6,7 +6,7 @@ import { askBackP } from "./boomerang";
 import { KEPT } from "../i18n/kept";
 import { setLang, tx } from "../i18n";
 import type { GameState } from "./index";
-import { carsNow, carValue } from "./life";
+import { carsNow, life } from "./life";
 
 const firm = () => {
   const s = newGame(5, "mad");
@@ -66,7 +66,7 @@ describe("actions no bot reaches", () => {
     s.savings = 60000;
     act(s, { t: "buyCar", id: carsNow(s)[0].id });
     for (let i = 0; i < 40; i++) tick(s);
-    const v = carValue(s),
+    const v = life(s).drives,
       had = s.savings;
     act(s, { t: "sellCar" });
     expect(s.car).toBeNull();

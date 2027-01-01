@@ -1,5 +1,4 @@
-//! A day's income and costs, by category (`accrueDay` in `src/engine/ledger.ts`, `src/engine/hosting.ts`,
-//! `src/engine/tax.ts`).
+//! A day's income and costs, by category.
 use std::collections::HashMap;
 
 use serde::Serialize;

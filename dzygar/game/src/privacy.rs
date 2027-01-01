@@ -1,4 +1,4 @@
-//! Data breaches: how often, what they cost, and the fine (`src/engine/privacy.ts`).
+//! Data breaches: how often, what they cost, and the fine.
 use serde::Serialize;
 
 use crate::feed::{feed, msg};

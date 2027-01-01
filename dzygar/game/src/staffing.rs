@@ -1,5 +1,4 @@
-//! [#266] The outsourcing company's staffing agreements: requests, people sent, days billed and renewals
-//! (`src/engine/staffing.ts`).
+//! [#266] The outsourcing company's staffing agreements: requests, people sent, days billed and renewals.
 use std::collections::{HashMap, HashSet};
 
 use serde::Serialize;

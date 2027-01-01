@@ -1,5 +1,4 @@
-//! The world's software companies by revenue, and offers for the whole company (`src/engine/ranking.ts`,
-//! `src/engine/ending.ts`).
+//! The world's software companies by revenue, and offers for the whole company.
 use crate::feed::{feed, msg};
 use crate::js::{euros, exp, grouped, ln, pow, round};
 use crate::json::Num;

@@ -1,4 +1,4 @@
-//! Titles, output against colleagues, promotions, notices and the day's morale (`src/engine/people.ts`).
+//! Titles, output against colleagues, promotions, notices and the day's morale.
 use serde_json::json;
 
 use crate::crew::{Roster, TOP_MANAGER, department, is_founder, lead_share, role_of};

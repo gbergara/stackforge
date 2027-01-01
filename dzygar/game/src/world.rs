@@ -1,5 +1,5 @@
 //! The large software companies of the world: their growth, risers and fallers, the giants' new markets, and your
-//! place among them (`worldMonth` in `src/engine/ranking.ts`).
+//! place among them.
 use std::collections::HashSet;
 
 use serde::Serialize;

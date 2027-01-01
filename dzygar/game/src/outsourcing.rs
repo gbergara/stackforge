@@ -1,4 +1,4 @@
-//! The outsourcing company: its account and the jobs it takes on its own (`src/engine/outsourcing.ts`).
+//! The outsourcing company: its account and the jobs it takes on its own.
 use std::cell::OnceCell;
 use std::collections::HashMap;
 

@@ -14,6 +14,7 @@ use crate::js::{euros, round, to_places};
 use crate::json::Num;
 use crate::leadership;
 use crate::leavers::first_word;
+use crate::leavers::noncompete_in;
 use crate::money::{financing, spend};
 use crate::orgs::clip;
 use crate::posting::{Post, post_job};
@@ -389,8 +390,7 @@ pub fn listing_exchange(s: &mut GameState, id: &str) -> Reply {
 }
 /// The clauses of new contracts, within the law's longest non-compete.
 pub fn set_clauses(s: &mut GameState, nc: f64, ip: bool, conf: bool) -> Reply {
-    let law = &tables().noncompete;
-    let law = law.get(s.head_country()).or_else(|| law.get(""));
+    let law = noncompete_in(s.head_country());
     let nc = round(nc).min(law.map_or(0.0, |l| l.max)).max(0.0);
     let first = if nc > 0.0 {
         msg("{{n}}-month non-compete", &[("n", nc.into())])

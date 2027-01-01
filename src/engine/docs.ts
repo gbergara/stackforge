@@ -10,12 +10,12 @@ import { CATS } from "./data/categories";
 import { eraReadout, openings, product } from "./products";
 import { lending } from "./finance";
 import { clientWork } from "./clientWork";
-import { personCard, rested, staffRow } from "./people";
+import { personCard, staffRow } from "./people";
 import { hiring } from "./jobMarket";
 import { advisor } from "./advisor";
 import { deskOf } from "./gear";
 import { GDP } from "./macro";
-import { livingCost } from "./people";
+import { life } from "./life";
 import { chances } from "./career";
 import { TOP_MGR } from "./data/people";
 import { financeTier, forecast } from "./forecast";
@@ -538,7 +538,7 @@ export const DOCS: Doc[] = [
       ["sick", "P = 2% per 10 points of F over 60"],
     ],
     ref: "Banister, E. W. et al. (1975). A systems model of training. Aust. J. Sports Med. 7. Pencavel, J. (2014). The productivity of working hours. Economic Journal 125.",
-    live: (s) => `you: F = ${founder(s).fatigue.toFixed(0)}, efficiency ${(rested(founder(s).fatigue) * 100).toFixed(0)}%`,
+    live: (s) => `you: F = ${founder(s).fatigue.toFixed(0)}`,
   },
   {
     id: "learn",
@@ -716,7 +716,7 @@ export const DOCS: Doc[] = [
     f: "living cost = 1,200 × 1.025^(year − 1998)\nsavings += salary − living cost (every month)\nsalary < living cost with no savings: output and learning × 0.9, morale −8\notherwise morale + 4·log₂(salary ÷ living cost), −6…+5\nsalary ≥ 1.5 × living cost: learning × 1.1 (books, courses)",
     p: [["savings", "can be put into the company as founder capital"]],
     ref: "Mani, A., Mullainathan, S., Shafir, E. & Zhao, J. (2013). Poverty impedes cognitive function. Science 341. Becker, G. S. (1964). Human Capital.",
-    live: (s) => `living cost ${livingCost(s)} · you pay yourself ${s.people[0].salary} · savings ${Math.round(s.savings)}`,
+    live: (s) => `living cost ${life(s).out} · you pay yourself ${s.people[0].salary} · savings ${Math.round(s.savings)}`,
   },
   {
     id: "career",

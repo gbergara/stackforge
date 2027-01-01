@@ -1,5 +1,4 @@
-//! Small things that happen on their own: former staff who come back, a term sheet that runs out, and Russia's war
-//! (`src/engine/boomerang.ts`, `src/engine/funding.ts`, `src/engine/war.ts`).
+//! Small things that happen on their own: former staff who come back, a term sheet that runs out, and Russia's war.
 use crate::actions::Reply;
 use crate::careers::{level_name, role_label};
 use crate::crew::is_founder;

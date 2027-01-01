@@ -1,4 +1,4 @@
-//! Opening a job (`postJob` in `src/engine/hiring.ts`).
+//! Opening a job.
 use serde::Deserialize;
 
 use crate::careers::post_title;

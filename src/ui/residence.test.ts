@@ -5,7 +5,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { freeToSettle, residenceInfo } from "../engine/residence";
+import { countryFacts } from "../engine/countryInfo";
+import { plain } from "../i18n/messages";
 import { homeCc } from "../engine/data/offices";
 
 import { MoveThere } from "./screens/Countries";
@@ -14,6 +15,7 @@ const rentIn = (s: ReturnType<typeof newGame>, city: string) => {
   lookHomes(s, city);
   return (s.homeMarket ?? []).find((l) => l.city === city && !l.sale)!;
 };
+const moving = (s: ReturnType<typeof newGame>, cc: string) => countryFacts(s, cc).moving;
 const html = (s: ReturnType<typeof newGame>, cc: string) =>
   renderToStaticMarkup(createElement(MoveThere, { s, cc, m: (v: number) => `€${v}` }));
 
@@ -21,17 +23,17 @@ describe("[#90] moving abroad", () => {
   it("a Spaniard needs a permit for Romania in 1996, applies, waits, and can then move", () => {
     const s = newGame(5, "mad", undefined, 1996);
     s.age0 = 30; // an adult founder (#30)
-    expect(freeToSettle(s, "RO")).toBe(false);
+    expect(moving(s, "RO").free).toBe(false);
     const l = rentIn(s, "buh");
     expect(l).toBeTruthy();
     s.savings = 2000;
     expect(act(s, { t: "moveHome", id: l.type, buy: false, lid: l.id })).toMatch(/residence permit/);
     expect(homeCc(s)).toBe("ES");
-    const info = residenceInfo(s, "RO");
+    const info = moving(s, "RO");
     expect(info.free).toBe(false);
     const biz = info.routes.find((r) => r.id === "biz")!;
     expect(biz.funds).toBe(70000);
-    expect(biz.why).toMatch(/means/);
+    expect(plain(biz.why!)).toMatch(/means/);
     expect(html(s, "RO")).toContain("Long-stay visa for business");
     s.savings = 80000;
     const before = s.savings;
@@ -51,8 +53,8 @@ describe("[#90] moving abroad", () => {
   it("after Romania joins the EU, a Spaniard just moves", () => {
     const s = newGame(6, "mad", undefined, 2010);
     s.age0 = 30; // an adult founder (#30)
-    expect(freeToSettle(s, "RO")).toBe(true);
-    expect(residenceInfo(s, "RO").eea).toBe(true);
+    expect(moving(s, "RO").free).toBe(true);
+    expect(moving(s, "RO").eea).toBe(true);
     expect(html(s, "RO")).toContain("Directive 2004/38/EC");
     s.savings = 5000;
     const l = rentIn(s, "buh");
@@ -62,12 +64,12 @@ describe("[#90] moving abroad", () => {
   it("routes follow history: after Brexit, the UK's founder visas by year", () => {
     const s = newGame(7, "mad", undefined, 2022);
     s.age0 = 30; // an adult founder (#30)
-    expect(freeToSettle(s, "GB")).toBe(false);
-    const ids = residenceInfo(s, "GB").routes.map((r) => r.id);
+    expect(moving(s, "GB").free).toBe(false);
+    const ids = moving(s, "GB").routes.map((r) => r.id);
     expect(ids).toContain("su");
     expect(ids).not.toContain("innf");
     const s2 = newGame(7, "mad", undefined, 2015);
-    expect(freeToSettle(s2, "GB")).toBe(true);
+    expect(moving(s2, "GB").free).toBe(true);
   });
   it("a digital nomad visa doesn't let you register a company there", () => {
     const s = newGame(8, "mad", undefined, 2024);
@@ -76,7 +78,7 @@ describe("[#90] moving abroad", () => {
     s.savings = 50000;
     // Spain–Romania is free movement in 2024, so the visa doesn't limit a Spaniard; take a US founder instead
     s.people.find((p) => p.founder)!.cc = "US";
-    expect(freeToSettle(s, "RO")).toBe(false);
+    expect(moving(s, "RO").free).toBe(false);
     s.home.city = "buh";
     expect(act(s, { t: "register", name: "Nomadco", form: "llc" })).toMatch(/digital nomad visa/);
   });

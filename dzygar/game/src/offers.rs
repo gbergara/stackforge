@@ -1,5 +1,4 @@
-//! New client work: how many offers arrive, who sends them and on what terms (`offerMarket` in
-//! `src/engine/contracts.ts`).
+//! New client work: how many offers arrive, who sends them and on what terms.
 use serde::Serialize;
 
 use crate::clients::{city_price, day_rate, weekend};

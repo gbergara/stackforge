@@ -8,7 +8,7 @@ import { COUNTRIES } from "../src/engine/data/countries";
 import { CHANNELS, CNAME, FEMALE, LV, NAMES, POOL, ROLES, jobTitle } from "../src/engine/data/people";
 import { CITIES, REAL_SPACES } from "../src/engine/data/offices";
 import { OSM_CITIES, osmPool } from "../src/engine/data/osm";
-import { AGENCIES, agencyById, localAgency } from "../src/engine/agents";
+import { AGENCIES, agencyName } from "../src/engine/agents";
 import { HOUSE_AREAS, areasOf } from "../src/engine/homes";
 import { genericAreas } from "../src/engine/data/districts";
 import { listingAreas } from "../src/engine/data/districts";
@@ -192,7 +192,9 @@ const tables = {
     codes.map((cc) => [
       cc,
       Object.fromEntries(
-        AGENCIES.map((a) => [a.id, localAgency(a, cc, 2024).name] as const).filter(([id, n]) => n !== agencyById(id)?.name),
+        AGENCIES.map((a) => [a.id, agencyName(a, cc), a.name] as const)
+          .filter(([, n, usual]) => n !== usual)
+          .map(([id, n]) => [id, n]),
       ),
     ]),
   ),

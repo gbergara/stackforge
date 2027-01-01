@@ -1,4 +1,4 @@
-//! Giving up offices and listing them for rent (`src/engine/offices.ts`).
+//! Giving up offices and listing them for rent.
 use crate::crew::is_founder;
 use crate::desks::{self, NEARLY};
 use crate::feed::msg;

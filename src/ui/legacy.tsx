@@ -3,7 +3,7 @@ import { tr } from "../i18n";
 import { fmt$, type GameState } from "../engine";
 import { shortDate } from "../engine";
 import { year } from "../engine/core";
-import { endingsOpen, endingLabels, legacy, myPct, companyValue, story, type EndingKind } from "../engine/ending";
+import { endingLabels, legacy, story, type EndingKind } from "../engine/ending";
 import { dispatch } from "./store";
 import { Kpi, Pill } from "./kit";
 
@@ -16,7 +16,6 @@ const WHY = (): Record<EndingKind, string> => ({
 
 export function Legacy({ s }: { s: GameState }) {
   const L = legacy(s),
-    open = endingsOpen(s),
     E = endingLabels(),
     W = WHY(),
     items = story(s);
@@ -31,7 +30,7 @@ export function Legacy({ s }: { s: GameState }) {
           <div className="kpis">
             <Kpi l={tr("Legacy score")} v={fmt$(s.ended?.score ?? L.score)} sub={tr("in {{y}} euros", { y: L.from })} />
             <Kpi l={tr("Personal net worth")} v={fmt$(s.ended?.worth ?? L.worth)} />
-            <Kpi l={tr("Your stake")} v={fmt$(s.ended?.stake ?? L.stake)} sub={s.company ? `${Math.round(myPct(s) * 100)}%` : undefined} />
+            <Kpi l={tr("Your stake")} v={fmt$(s.ended?.stake ?? L.stake)} sub={s.company ? `${Math.round(L.share * 100)}%` : undefined} />
           </div>
           <p className="dim tiny">
             {tr(
@@ -42,7 +41,7 @@ export function Legacy({ s }: { s: GameState }) {
         {!s.ended && (
           <div className="card stack" style={{ gap: 8 }}>
             <h3>{tr("End your story")}</h3>
-            {open.map((k) => (
+            {L.ways.map((k) => (
               <div key={k} className="row between small" style={{ gap: 8 }}>
                 <span>
                   <b>{E[k]}</b> <span className="mute">{W[k]}</span>
@@ -57,7 +56,7 @@ export function Legacy({ s }: { s: GameState }) {
                 <span className="mute">
                   {s.saleCoAt
                     ? tr("A banker is looking for buyers.")
-                    : tr("Worth about {{v0}} today. A banker can look for a buyer for all of it.", { v0: fmt$(companyValue(s)) })}
+                    : tr("Worth about {{v0}} today. A banker can look for a buyer for all of it.", { v0: fmt$(L.company) })}
                 </span>
                 {!s.saleCoAt && (
                   <button type="button" className="btn sm" onClick={() => dispatch({ t: "exploreSale" })}>

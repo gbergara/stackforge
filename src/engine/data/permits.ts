@@ -54,8 +54,6 @@ export const EEA_FROM: Record<string, Ymd> = {
 };
 /** Left free movement on this day. */
 export const EEA_TO: Record<string, Ymd> = { GB: 20210101 };
-export const CH_FROM: Ymd = 20020601;
-export const NORDIC = ["DK", "FI", "IS", "NO", "SE"];
 
 /** Transitional periods: when workers from a group could work in each destination without a permit. */
 export interface Transition {
@@ -138,8 +136,6 @@ export const TRANSITIONS: Transition[] = [
     },
   },
 ];
-/** Workers from the EU15/EEA in Switzerland: the labour-market test and quotas ended on 1 June 2007. */
-export const CH_EU15: Ymd = 20070601;
 
 /** [#18] Candidates that may join after 2026 (never Russia). Yearly hazard of accession: a game assumption, ordered by
  * how far each is in negotiations (European Commission, 2024 Enlargement Package). */
@@ -155,9 +151,6 @@ export const CANDIDATES: [string, number][] = [
   ["XK", 0.03],
   ["TR", 0.01],
 ];
-/** New members' workers: most members open after 2 years, the strictest after 7 (as in 2004 and 2007). */
-export const NEW_MEMBER_OPEN = 2,
-  NEW_MEMBER_STRICT: Record<string, number> = { DE: 7, AT: 7 };
 
 export type Need = "blue" | "ict" | "h1b" | "eng" | "km" | { min: [number, number][] };
 export interface Route {

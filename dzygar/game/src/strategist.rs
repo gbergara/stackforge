@@ -1,4 +1,4 @@
-//! [#374] The strategic advisor is a person: how much of the advisor's report reaches you (`src/engine/strategist.ts`).
+//! [#374] The strategic advisor is a person: how much of the advisor's report reaches you.
 use serde::Serialize;
 
 use crate::actions::Reply;

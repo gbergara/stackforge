@@ -1,8 +1,9 @@
-//! Estate agencies looking for a home or an office for you (`src/engine/agents.ts`).
+//! Estate agencies looking for a home or an office for you.
 use crate::feed::{feed, msg};
 use crate::homes;
 use crate::js::round;
 use crate::json::Num;
+use crate::morale::from_home;
 use crate::offices;
 use crate::state::{Brief, BriefW, GameState, HomeListing, OfficeListing};
 use crate::tables::tables;
@@ -26,13 +27,12 @@ impl Found {
     fn points(&self, s: &GameState, buying: bool) -> [f64; 4] {
         match self {
             Self::Home(h) => {
-                let mor = tables().homes.get(&h.type_).map_or(0.0, |x| x.mor);
                 let price = if h.sale {
                     homes::price(s, &h.type_) * *h.f
                 } else {
                     s.rent_of(&h.type_) * *h.fr
                 };
-                let morale = mor + round((*h.cond - 60.0) / 20.0);
+                let morale = from_home(&h.type_, *h.cond);
                 [price, morale, *h.cond, *h.m2]
             }
             Self::Office(o) => {

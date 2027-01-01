@@ -18,7 +18,7 @@ import { BANKS } from "../src/engine/data/banks";
 import { BUY_RULES } from "../src/engine/data/propertyRules";
 import { RES_ROUTES } from "../src/engine/data/residence";
 import { CARS, HOMES } from "../src/engine/data/life";
-import { residenceInfo } from "../src/engine/residence";
+import { countryFacts } from "../src/engine/countryInfo";
 import type { Action, GameState } from "../src/engine";
 import { CATS, MODELS, type CategoryId } from "../src/engine/data/categories";
 import { CHANNELS, ROLES, topRole } from "../src/engine/data/people";
@@ -33,8 +33,7 @@ import { usedPCs } from "../src/engine/gear";
 import { EXCHANGES } from "../src/engine/market";
 import { PROVIDERS } from "../src/engine/employment";
 import { spinOuts } from "../src/engine/group";
-import { banksNow } from "../src/engine/banks";
-import { openable } from "../src/engine/accounts";
+import { banking } from "../src/engine/banks";
 import type { Rng } from "../src/engine/rng";
 import type { Duty, Office, RoleId } from "../src/engine/types";
 import { year } from "../src/engine/core";
@@ -1236,7 +1235,7 @@ export const ACTIONS: Record<string, Make> = {
   applyResidence: (s, r) => {
     abroad(s, r);
     const cc = r.pick(["US", "GB", "CH", "IE", r.pick(Object.keys(RES_ROUTES)), r.pick(CITIES).cc]),
-      open = residenceInfo(s, cc).routes;
+      open = countryFacts(s, cc).moving.routes;
     return own(s, r, { t: "applyResidence", cc, route: r.chance(0.8) && open.length ? r.pick(open).id : "self" });
   },
   applyBuyPermit: (s, r) => {
@@ -1512,11 +1511,10 @@ export const ACTIONS: Record<string, Make> = {
   pickBank: (s, r) => {
     accounts(s, r);
     for (const p of s.props ?? []) if (p.loan && r.chance(0.5)) p.loan.bank = undefined;
-    const cc = cityById(s.home.city ?? "bcn").cc;
     return own(s, r, {
       t: "pickBank",
       who: r.chance(0.6) ? "me" : "biz",
-      id: r.chance(0.03) ? "gone" : r.pick(r.chance(0.8) ? banksNow(s, cc) : BANKS).id,
+      id: r.chance(0.03) ? "gone" : r.pick((r.chance(0.8) ? banking(s).personal : BANKS).map((b) => b.id)),
     });
   },
   pickGestor: (s, r) => {
@@ -1680,8 +1678,12 @@ export const ACTIONS: Record<string, Make> = {
   openAcct: (s, r) => {
     accounts(s, r);
     if (r.chance(0.7)) s.paccts = s.paccts?.slice(0, 1);
-    const w = r.pick(openable(s));
-    return own(s, r, { t: "openAcct", bank: r.pick(r.chance(0.9) ? w.banks : BANKS).id, ...(r.chance(0.5) ? { cc: w.cc } : {}) });
+    const w = r.pick(banking(s).openable);
+    return own(s, r, {
+      t: "openAcct",
+      bank: r.pick((r.chance(0.9) ? w.banks : BANKS).map((b) => b.id)),
+      ...(r.chance(0.5) ? { cc: w.cc } : {}),
+    });
   },
   closeAcct: (s, r) => own(s, r, { t: "closeAcct", id: accounts(s, r) }),
   transfer: (s, r) => {

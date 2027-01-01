@@ -1,4 +1,4 @@
-//! The yearly pay review (`src/engine/payreview.ts`): a merit matrix over where people are in their range.
+//! The yearly pay review: a merit matrix over where people are in their range.
 use core::f64::consts::SQRT_2;
 use std::collections::HashMap;
 

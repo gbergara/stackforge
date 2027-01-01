@@ -1,4 +1,4 @@
-//! What the founder earns, pays in tax and spends (`src/engine/life.ts`, `family.ts`, `pit.ts`, `wages.ts`).
+//! What the founder earns, pays in tax and spends.
 use crate::crew::is_founder;
 use crate::data::{BAND, M_BAND};
 use crate::holidays::holidays_in;
@@ -317,17 +317,25 @@ impl GameState {
                 round((h.m2 * m2 * h.share) / 5.0) * 5.0
             })
     }
-    pub fn housing(&self) -> f64 {
+    /// What a home like yours, where it is and as it is, would let for.
+    pub fn home_rent(&self) -> f64 {
         let h = &self.home;
-        if !h.own {
-            return round((self.rent_of(&h.id) * h.fr.map_or(1.0, |v| v.0)) / 5.0) * 5.0;
-        }
-        let lodgers = if h.id == "room" {
+        round((self.rent_of(&h.id) * h.fr.map_or(1.0, |v| v.0)) / 5.0) * 5.0
+    }
+    /// Two flatmates pay you when the shared flat is yours.
+    pub fn lodgers(&self) -> f64 {
+        if self.home.own && self.home.id == "room" {
             2.0 * self.rent_of("room")
         } else {
             0.0
-        };
-        h.loan.as_ref().map_or(0.0, |l| *l.pay) + round((*h.value * 0.004) / 12.0) - lodgers
+        }
+    }
+    pub fn housing(&self) -> f64 {
+        let h = &self.home;
+        if !h.own {
+            return self.home_rent();
+        }
+        h.loan.as_ref().map_or(0.0, |l| *l.pay) + round((*h.value * 0.004) / 12.0) - self.lodgers()
     }
     pub fn car_cost(&self) -> f64 {
         let years = self.year_part() - 1998.0;

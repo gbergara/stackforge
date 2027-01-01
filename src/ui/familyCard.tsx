@@ -1,23 +1,25 @@
 // [#30] Life → overview: partner and children, as your choices.
 import { tr } from "../i18n";
 import { fmt$, type GameState } from "../engine";
-import { dateStr, year } from "../engine/core";
-import { childCost, fecundity, kidsCost, LOOK_P, onLeave } from "../engine/family";
-import { ageOf, isMinor } from "../engine/age";
+import { dateStr } from "../engine/core";
+import type { FamilyAct } from "../engine/family";
+import { life } from "../engine/life";
+import { isMinor } from "../engine/age";
 import { dispatch } from "./store";
 
-const act = (a: import("../engine/family").FamilyAct) => () => dispatch({ t: "family", a });
+const act = (a: FamilyAct) => () => dispatch({ t: "family", a });
 
 export function FamilyCard({ s }: { s: GameState }) {
   const f = s.family ?? { kids: [] },
-    p = f.partner;
+    p = f.partner,
+    now = life(s).family;
   return (
     <section className="card stack" style={{ gap: 8 }} aria-label={tr("Family")}>
       <h3>{tr("Family")}</h3>
       {!p ? (
         f.looking != null ? (
           <div className="row between small" style={{ gap: 8 }}>
-            <span>{tr("You're open to meeting someone: about a {{v0}}% chance each month.", { v0: (LOOK_P * 100).toFixed(1) })}</span>
+            <span>{tr("You're open to meeting someone: about a {{v0}}% chance each month.", { v0: (now.meet * 100).toFixed(1) })}</span>
             <button type="button" className="btn sm ghost" onClick={act("stopLook")}>
               {tr("Stop looking")}
             </button>
@@ -49,7 +51,7 @@ export function FamilyCard({ s }: { s: GameState }) {
           {f.trying ? (
             <>
               <span>
-                {tr("Trying for a child: about a {{v0}}% chance each month at your age.", { v0: Math.round(fecundity(ageOf(s)) * 100) })}
+                {tr("Trying for a child: about a {{v0}}% chance each month at your age.", { v0: Math.round(now.conceive * 100) })}
               </span>
               <button type="button" className="btn sm ghost" onClick={act("stopTry")}>
                 {tr("Stop trying")}
@@ -57,7 +59,7 @@ export function FamilyCard({ s }: { s: GameState }) {
             </>
           ) : (
             <>
-              <span className="mute">{tr("A child costs about {{v0}} a month.", { v0: fmt$(childCost(year(s))) })}</span>
+              <span className="mute">{tr("A child costs about {{v0}} a month.", { v0: fmt$(now.child) })}</span>
               <span className="row" style={{ gap: 6 }}>
                 <button type="button" className="btn sm" onClick={act("tryMe")}>
                   {tr("Try for a child (you carry)")}
@@ -77,9 +79,9 @@ export function FamilyCard({ s }: { s: GameState }) {
         </p>
       ))}
       {f.kids.length > 0 && (
-        <p className="small mute">{tr("Your share of the children's costs: {{v0}} a month.", { v0: fmt$(kidsCost(s)) })}</p>
+        <p className="small mute">{tr("Your share of the children's costs: {{v0}} a month.", { v0: fmt$(now.share) })}</p>
       )}
-      {onLeave(s) && f.leave && <p className="small">{tr("On leave until {{v0}}: you don't work.", { v0: dateStr(s, f.leave.to) })}</p>}
+      {now.leave && f.leave && <p className="small">{tr("On leave until {{v0}}: you don't work.", { v0: dateStr(s, f.leave.to) })}</p>}
     </section>
   );
 }

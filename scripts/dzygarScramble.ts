@@ -3,12 +3,12 @@ import { proposals, strategyOf, refreshPlans } from "../src/testPlay";
 // (scripts/dzygarFuzz.ts) reaches rules an ordinary company rarely does.
 import type { GameState } from "../src/engine";
 import { AGENCIES } from "../src/engine/agents";
-import { dateOf } from "../src/engine/core";
+import { dateOf, daysBetween } from "../src/engine/core";
 import { CATS, MODELS, type CategoryId } from "../src/engine/data/categories";
 import { INDUSTRY, type IndustryId } from "../src/engine/data/industries";
 import { GEAR, PERKS } from "../src/engine/data/gear";
 import type { Okr, OkrKind } from "../src/engine/exec";
-import { accession, ymd } from "../src/engine/permits";
+import { ask } from "../src/engine/ask";
 import { CANDIDATES } from "../src/engine/data/permits";
 import { teamAsks } from "../src/engine/teamPage";
 import { feedMsg, type FeedText } from "../src/i18n/messages";
@@ -2597,16 +2597,13 @@ export function scrambleLast(s: GameState, seed: number, step: number) {
   if (step === 75) {
     if (r.chance(0.3)) {
       // the day a country joins the EU
-      const joins = CANDIDATES.map(([cc]) => accession(s, cc)).filter((d): d is number => !!d && d < 20_600_000);
+      const joins = CANDIDATES.map(([cc]) => ask<number | null>(s, { q: "accession", cc })).filter(
+        (d): d is number => !!d && d < 20_600_000,
+      );
       const day = joins.length ? r.pick(joins) : 0;
-      if (day)
-        s.day +=
-          Math.round(
-            (Date.UTC(Math.floor(day / 1e4), (Math.floor(day / 100) % 100) - 1, day % 100) -
-              Date.parse(`${dateOf(s).getFullYear()}-01-01`)) /
-              864e5,
-          ) - 200;
-      while (day && ymd(s) < day) s.day++;
+      const that = new Date(Math.floor(day / 1e4), (Math.floor(day / 100) % 100) - 1, day % 100);
+      if (day) s.day += daysBetween(dateOf(s), that);
+      while (day && dateOf(s) < that) s.day++;
     }
     const base = () => ({
       cc: r.pick(["IN", "US", "ES"]),

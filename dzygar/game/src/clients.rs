@@ -1,4 +1,4 @@
-//! Taking client work: the team's estimate, the sales autopilot and its negotiation (`src/engine/contracts.ts`).
+//! Taking client work: the team's estimate, the sales autopilot and its negotiation.
 use std::collections::HashSet;
 
 use crate::actions::Reply;

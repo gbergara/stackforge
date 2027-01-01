@@ -1,22 +1,21 @@
 // [#78] Countries: everything the game knows about each country, for the year you're in and how it got there.
 // Three views: one country's profile, up to four side by side, and every country in one sortable table.
 // Amounts are in euros, with the local currency in brackets where it has its own.
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { GameState } from "../../engine";
 import { fmt$, year } from "../../engine/core";
 import { locale, region, tr, tx } from "../../i18n/core";
-import { countryFacts, countryRows, countrySeries, fxRate, localStr, money, type CountryRow } from "../../engine/countryInfo";
+import { countryFacts, countryRows, countrySeries, countryText, localStr, money, type CountryRow } from "../../engine/countryInfo";
 import { hqCountry } from "../../engine/ledger";
 import { workPlace } from "../../engine/people";
-import { residenceInfo } from "../../engine/residence";
-import { buyCheck } from "../../engine/buyRules";
+import type { Foreign } from "../../engine/homes";
+import { say } from "../../i18n/messages";
 import { dispatch } from "../store";
 import { flag } from "../../engine/data/people";
-import { CITIES, cityById, homeCityOf } from "../../engine/data/offices";
+import { cityById, homeCityOf } from "../../engine/data/offices";
 import type { Continent } from "../../engine/data/atlas/parse";
 import { Chart, Kpi, Pill, Tabs, useDeepTab } from "../kit";
 import { shortDate } from "../../engine";
-import { propRules } from "../../engine/data/propRules";
 import { SortableTable } from "../SortableTable";
 import { contLabels } from "../place";
 
@@ -35,8 +34,8 @@ const SER = ["var(--acc)", "var(--cyan)", "var(--violet)", "var(--good)"];
 /** the country's name in the player's language (the browser's own region names), else its English name */
 export const cname = (cc: string, en: string) => region(cc) ?? en;
 /** euros, with the local amount on a small line underneath */
-function Mo({ cc, y, v }: { cc: string; y: number; v: number }) {
-  const l = localStr(cc, y, v);
+function Mo({ cc, fx, v }: { cc: string; fx: number | null; v: number }) {
+  const l = localStr(cc, fx, v);
   return (
     <>
       {fmt$(v)}
@@ -74,8 +73,7 @@ const months = (m: number) => (m < 0.05 ? tr("none") : tr("{{n}} months' pay", {
 export function Countries({ s }: { s: GameState }) {
   const y = year(s),
     hq = s.company ? hqCountry(s) : cityById(homeCityOf(s)).cc;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the game state is one object changed in place (store.ts), so the memo is keyed on fields that change; the year and your staff
-  const rows = useMemo(() => countryRows(s, y), [y, s.people.length]);
+  const rows = countryRows(s);
   const [view, setView] = useDeepTab<"profile" | "compare" | "all">("countries", "profile");
   // [#105] a link from elsewhere (e.g. a home abroad you can't buy yet) opens that country
   const [cc, setCc] = useState(() => {
@@ -305,9 +303,11 @@ export function Applications({ s, cc, kind }: { s: GameState; cc: string; kind: 
   );
 }
 export function MoveThere({ s, cc, m }: { s: GameState; cc: string; m: (v: number) => string }) {
-  const r = residenceInfo(s, cc),
+  const r = countryFacts(s, cc).moving,
+    held = s.residence?.[cc],
+    pending = s.permits?.find((x) => x.kind === "stay" && x.dest === cc),
     nat = cname(r.citizen, r.citizen),
-    days = r.pending ? Math.max(0, r.pending.ready - s.day) : 0;
+    days = pending ? Math.max(0, pending.ready - s.day) : 0;
   const what = (k: string) =>
     k === "nomad" ? tr("remote work for employers and clients abroad only") : tr("freelance and register a company");
   return (
@@ -329,13 +329,13 @@ export function MoveThere({ s, cc, m }: { s: GameState; cc: string; m: (v: numbe
             </p>
           )}
         </>
-      ) : r.held ? (
-        <Row l={tr(r.held.name)} v={tr("yours: {{what}}", { what: what(r.held.kind) })} />
+      ) : held ? (
+        <Row l={tr(held.name)} v={tr("yours: {{what}}", { what: what(held.kind) })} />
       ) : (
         <>
           <p className="small" style={{ margin: 0 }}>
             {tr("As a citizen of {{country}}, you need a residence permit to live here.", { country: nat })}
-            {r.pending && " " + tr("Your {{route}} application: a decision in about {{d}} days.", { route: tr(r.pending.name), d: days })}
+            {pending && " " + tr("Your {{route}} application: a decision in about {{d}} days.", { route: tr(pending.routeName), d: days })}
           </p>
           <div className="scroll">
             <table className="table">
@@ -369,7 +369,7 @@ export function MoveThere({ s, cc, m }: { s: GameState; cc: string; m: (v: numbe
                       <button
                         className="btn sm"
                         disabled={!!x.why}
-                        title={x.why || undefined}
+                        title={say(x.why) || undefined}
                         onClick={() => dispatch({ t: "applyResidence", cc, route: x.id })}
                       >
                         {tr("Apply")}
@@ -388,8 +388,7 @@ export function MoveThere({ s, cc, m }: { s: GameState; cc: string; m: (v: numbe
 }
 /** [#112] owning a home there: the rules the game applies to homes in that country, this year */
 export function OwningThere({ s, cc }: { s: GameState; cc: string }) {
-  const r = propRules(cc),
-    i = r.info(year(s));
+  const r = countryFacts(s, cc).owning;
   return (
     <Section
       title={tr("Owning a home")}
@@ -400,29 +399,25 @@ export function OwningThere({ s, cc }: { s: GameState; cc: string }) {
           : tr("Approximate: this country doesn't have its own rules in the game yet. Rent is taxed in the country where the home is.")
       }
     >
-      <Row l={tr("Property tax")} v={i.tax} />
-      <Row l={tr("Tax on rent")} v={i.rent} />
-      <Row l={tr("Shortest lease")} v={i.lease} />
-      <Row l={tr("Early mortgage repayment")} v={i.prepay} />
+      <Row l={tr("Property tax")} v={say(r.tax)} />
+      <Row l={tr("Tax on rent")} v={say(r.rent)} />
+      <Row l={tr("Shortest lease")} v={say(r.lease)} />
+      <Row l={tr("Early mortgage repayment")} v={say(r.prepay)} />
     </Section>
   );
 }
 /** [#96] the rules for foreigners buying a home there, and what they mean for you */
 export function BuyThere({ s, cc, m }: { s: GameState; cc: string; m: (v: number) => string }) {
-  const city = CITIES.find((c) => c.cc === cc)?.id;
-  if (!city) return null;
-  const rules = buyCheck(s, city, "house").rules.concat(
-      CITIES.filter((c) => c.cc === cc && c.id !== city).flatMap((c) => buyCheck(s, c.id, "house").rules.filter((r) => r.city)),
-    ),
+  const { buying, moving } = countryFacts(s, cc);
+  if (!buying) return null;
+  const { rules, flat, house, need } = buying,
     who = { foreign: tr("foreigners"), nonres: tr("foreigners living abroad"), nonEea: tr("non-EU citizens") };
-  const status = (type: string, live: boolean) => {
-    const c = buyCheck(s, city, type, live);
+  const status = (c: Foreign) => {
     if (c.ban) return <span className="bad">{tr("not allowed")}</span>;
     if (c.permit) return c.pending ? tr("permit: waiting") : tr("needs a permit");
     if (c.held) return <span className="good">{tr("permit held")}</span>;
     return c.tax ? tr("+{{p}}% tax", { p: Math.round(c.tax * 100) }) : <span className="good">{tr("free to buy")}</span>;
   };
-  const need = buyCheck(s, city, "house").permit ?? buyCheck(s, city, "house", true).permit;
   return (
     <Section
       title={tr("Buying property")}
@@ -451,7 +446,7 @@ export function BuyThere({ s, cc, m }: { s: GameState; cc: string; m: (v: number
       ) : (
         <Row l={tr("Foreign buyers")} v={tr("no restrictions")} />
       )}
-      {cc !== residenceInfo(s, cc).citizen && (
+      {cc !== moving.citizen && (
         <div className="scroll">
           <table className="table">
             <caption className="sr-only">{tr("What you can buy")}</caption>
@@ -465,27 +460,27 @@ export function BuyThere({ s, cc, m }: { s: GameState; cc: string; m: (v: number
             <tbody>
               <tr>
                 <td>{tr("To live in")}</td>
-                <td>{status("flat", true)}</td>
-                <td>{status("house", true)}</td>
+                <td>{status(flat[0])}</td>
+                <td>{status(house[0])}</td>
               </tr>
               <tr>
                 <td>{tr("To let")}</td>
-                <td>{status("flat", false)}</td>
-                <td>{status("house", false)}</td>
+                <td>{status(flat[1])}</td>
+                <td>{status(house[1])}</td>
               </tr>
             </tbody>
           </table>
         </div>
       )}
-      {need?.permit && !buyCheck(s, city, "house").pending && (
+      {need && (
         <div className="row between small" style={{ gap: 8, flexWrap: "wrap" }}>
           <span>
             {tr("{{name}}: {{fee}} · {{a}}–{{b}} days · {{p}}% refused", {
-              name: tr(need.permit.name),
-              fee: m(need.permit.fee),
-              a: need.permit.days[0],
-              b: need.permit.days[1],
-              p: Math.round(need.permit.refuse * 100),
+              name: tr(need.name),
+              fee: m(need.fee),
+              a: need.days[0],
+              b: need.days[1],
+              p: Math.round(need.refuse * 100),
             })}
           </span>
           <button className="btn sm" onClick={() => dispatch({ t: "applyBuyPermit", cc })}>
@@ -511,16 +506,14 @@ function Row({ l, v }: { l: ReactNode; v: ReactNode }) {
 /** one country, every system */
 function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
   const y = year(s),
-    // biome-ignore lint/correctness/useExhaustiveDependencies: a country's facts change with the country and the year (the state object is changed in place)
-    f = useMemo(() => countryFacts(s, cc, y), [cc, y]),
-    hist = useMemo(() => countrySeries(cc, y), [cc, y]);
-  const m = (v: number) => money(cc, y, v),
-    mo = (v: number) => <Mo cc={cc} y={y} v={v} />,
-    t = f.taxes,
-    reg = f.dev.regular,
-    cost = Math.round(reg * (1 + t.ss / 100));
-  const fx = fxRate(cc, y),
-    mine = s.offices.some((o) => cityById(o.city).cc === cc);
+    f = countryFacts(s, cc),
+    text = countryText(s, cc),
+    hist = countrySeries(s, cc),
+    { fx, dev: reg } = f;
+  const m = (v: number) => money(cc, fx, v),
+    mo = (v: number) => <Mo cc={cc} fx={fx} v={v} />,
+    cost = Math.round(reg * (1 + f.ss / 100));
+  const mine = s.offices.some((o) => cityById(o.city).cc === cc);
   const yl = (i: number) => String(hist[i].y);
   return (
     <div className="stack" style={{ gap: 12 }}>
@@ -529,17 +522,17 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
           {flag(cc)}
         </span>
         <div className="stack" style={{ gap: 4 }}>
-          <h2 style={{ margin: 0 }}>{cname(cc, f.l)}</h2>
+          <h2 style={{ margin: 0 }}>{cname(cc, text.l)}</h2>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            <Pill>{contLabels()[CONTS.indexOf(f.cont)]}</Pill>
-            {f.permits.eu && <Pill k="info">{tr("EU / EEA: free movement")}</Pill>}
+            <Pill>{contLabels()[CONTS.indexOf(text.cont)]}</Pill>
+            {f.eu && <Pill k="info">{tr("EU / EEA: free movement")}</Pill>}
             {cc === hq && <Pill k="acc">{s.company ? tr("Your headquarters") : tr("You live here")}</Pill>}
             {mine && cc !== hq && <Pill k="info">{tr("You have an office here")}</Pill>}
             <Pill>
               {fx
                 ? tr("{{code}} · {{r}} per €", {
-                    code: fx.cur.code,
-                    r: fx.rate >= 100 ? Math.round(fx.rate) : Math.round(fx.rate * 1000) / 1000,
+                    code: text.cur ?? "",
+                    r: fx >= 100 ? Math.round(fx) : Math.round(fx * 1000) / 1000,
                   })
                 : tr("Pays in euros")}
             </Pill>
@@ -549,21 +542,21 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
       <div className="kpis atlas-kpis">
         <Kpi
           l={tr("Corporate tax")}
-          v={t.kept ? tr("0% kept") : pctS(t.cit)}
-          sub={t.kept ? tr("{{v}} when paid out", { v: pctS(t.cit) }) : undefined}
+          v={f.kept ? tr("0% kept") : pctS(f.cit)}
+          sub={f.kept ? tr("{{v}} when paid out", { v: pctS(f.cit) }) : undefined}
         />
-        <Kpi l={tr("Employer social security")} v={pctS(t.ss)} sub={tr("on top of gross pay")} />
-        <Kpi l={tr("Regular developer")} v={mo(reg)} sub={tr("gross a month · {{v}} net", { v: m(t.pay[1].net) })} />
+        <Kpi l={tr("Employer social security")} v={pctS(f.ss)} sub={tr("on top of gross pay")} />
+        <Kpi l={tr("Regular developer")} v={mo(reg)} sub={tr("gross a month · {{v}} net", { v: m(f.pay[1].net) })} />
         <Kpi l={tr("Cost to employ")} v={mo(cost)} sub={tr("a month, with social security")} />
-        <Kpi l={tr("Set up a company")} v={f.company.setup <= 1 ? tr("a day") : tr("{{n}} days", { n: f.company.setup })} />
-        <Kpi l={tr("Paid holiday")} v={tr("{{n}} days", { n: f.employment.vac })} sub={tr("working days a year")} />
+        <Kpi l={tr("Set up a company")} v={f.setup <= 1 ? tr("a day") : tr("{{n}} days", { n: f.setup })} />
+        <Kpi l={tr("Paid holiday")} v={tr("{{n}} days", { n: f.vac })} sub={tr("working days a year")} />
       </div>
       <div className="atlas-grid">
         <Section
           wide
           title={tr("Taxes on pay")}
           note={
-            t.pay[0].own
+            f.pay[0].own
               ? tr("Income tax as the law sets it for that year.")
               : tr("No schedule of its own in the game yet: Spain's structure, scaled to local pay.")
           }
@@ -581,7 +574,7 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
                 </tr>
               </thead>
               <tbody>
-                {t.pay.map((p) => (
+                {f.pay.map((p) => (
                   <tr key={p.gross}>
                     <td data-sort={p.gross} className="num">
                       {mo(p.gross)}
@@ -607,15 +600,15 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
             className="atlas-net"
             role="img"
             aria-label={tr("Of {{g}} gross: {{n}} net, {{ss}} social security, {{t}} income tax", {
-              g: m(t.pay[1].gross),
-              n: m(t.pay[1].net),
-              ss: m(t.pay[1].ss),
-              t: m(t.pay[1].tax),
+              g: m(f.pay[1].gross),
+              n: m(f.pay[1].net),
+              ss: m(f.pay[1].ss),
+              t: m(f.pay[1].tax),
             })}
           >
-            <i style={{ flexGrow: t.pay[1].net, background: "var(--good)" }} />
-            <i style={{ flexGrow: t.pay[1].ss, background: "var(--info)" }} />
-            <i style={{ flexGrow: Math.max(0.001, t.pay[1].tax), background: "var(--warn)" }} />
+            <i style={{ flexGrow: f.pay[1].net, background: "var(--good)" }} />
+            <i style={{ flexGrow: f.pay[1].ss, background: "var(--info)" }} />
+            <i style={{ flexGrow: Math.max(0.001, f.pay[1].tax), background: "var(--warn)" }} />
           </div>
           <div className="row tiny mute" style={{ gap: 12 }}>
             <span>
@@ -633,15 +626,15 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
             v={
               cc === "ES"
                 ? tr("RETA: see Company → Paperwork")
-                : t.self.monthly != null
-                  ? tr("{{v}} a month ({{n}})", { v: m(t.self.monthly), n: t.self.name ?? "" })
+                : f.own
+                  ? tr("{{v}} a month ({{n}})", { v: m(f.own[0]), n: f.own[1] })
                   : tr("not modelled: Spain's, scaled to local prices")
             }
           />
         </Section>
         <Section
           title={tr("Companies")}
-          note={f.company.forms[0].known ? undefined : tr("Generic legal forms: this country's registry isn't modelled in detail.")}
+          note={text.forms[0].known ? undefined : tr("Generic legal forms: this country's registry isn't modelled in detail.")}
         >
           <SortableTable className="table">
             <caption className="sr-only">{tr("Legal forms")}</caption>
@@ -653,23 +646,14 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
               </tr>
             </thead>
             <tbody>
-              {f.company.forms.map((x) => (
+              {text.forms.map((x, i) => (
                 <tr key={x.form}>
                   <td>
-                    {tx(x.local)}
+                    {tx(x.formName)}
                     {x.notary && <div className="tiny mute">{tr("needs a notary")}</div>}
                   </td>
-                  <td
-                    data-sort={x.fee}
-                    className={cls(
-                      "r num",
-                      tint(
-                        x.fee,
-                        f.company.forms.map((q) => q.fee),
-                      ),
-                    )}
-                  >
-                    {mo(x.fee)}
+                  <td data-sort={f.forms[i]} className={cls("r num", tint(f.forms[i], f.forms))}>
+                    {mo(f.forms[i])}
                   </td>
                   <td data-sort={x.capital ? (x.capital.eur ?? (x.capital.cur === "EUR" ? x.capital.amt : 0)) : 0} className="r num">
                     {x.form === "sole" ? (
@@ -688,13 +672,13 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
               ))}
             </tbody>
           </SortableTable>
-          <Row l={tr("Days to set up")} v={f.company.setup <= 1 ? tr("a day") : tr("{{n}} days", { n: f.company.setup })} />
-          <Row l={tr("A subsidiary's running costs")} v={tr("{{v}} a month", { v: m(f.company.entity) })} />
+          <Row l={tr("Days to set up")} v={f.setup <= 1 ? tr("a day") : tr("{{n}} days", { n: f.setup })} />
+          <Row l={tr("A subsidiary's running costs")} v={tr("{{v}} a month", { v: m(f.entity) })} />
         </Section>
         <Section title={tr("Employment law")} note={tr("For a regular developer on {{v}} a month, let go without cause.", { v: m(reg) })}>
-          <Row l={tr("Probation")} v={tr("{{n}} months", { n: f.employment.probation })} />
-          <Row l={tr("Paid holiday")} v={tr("{{n}} working days", { n: f.employment.vac })} />
-          {f.employment.sev.map((x) => (
+          <Row l={tr("Probation")} v={tr("{{n}} months", { n: f.probation })} />
+          <Row l={tr("Paid holiday")} v={tr("{{n}} working days", { n: f.vac })} />
+          {f.sev.map((x) => (
             <Row
               key={x.yrs}
               l={x.yrs === 1 ? tr("Letting go after a year") : tr("Letting go after {{n}} years", { n: x.yrs })}
@@ -707,23 +691,19 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
           ))}
           <Row
             l={tr("Non-compete")}
-            v={
-              f.employment.nc.max
-                ? tr("up to {{n}} months, {{p}}% of pay", { n: f.employment.nc.max, p: Math.round(f.employment.nc.pay * 100) })
-                : tr("not enforceable")
-            }
+            v={f.nc[0] ? tr("up to {{n}} months, {{p}}% of pay", { n: f.nc[0], p: Math.round(f.nc[1] * 100) }) : tr("not enforceable")}
           />
         </Section>
         <Section title={tr("Work permits")} note={tr("For a senior developer from outside the EU (here: India).")}>
-          <Row l={tr("EU citizens")} v={f.permits.eu ? tr("free to work") : tr("need a permit")} />
-          {f.permits.routes.map((r) => (
+          <Row l={tr("EU citizens")} v={f.eu ? tr("free to work") : tr("need a permit")} />
+          {f.permits.map((r) => (
             <Row
               key={r.name}
               l={tr(r.name)}
               v={tr("{{d}} days · {{v}} · {{p}}% refused", { d: r.days, v: m(r.fee), p: Math.round(r.refuse * 100) })}
             />
           ))}
-          {!f.permits.routes.length && <Row l={tr("Routes")} v={tr("no permit needed")} />}
+          {!f.permits.length && <Row l={tr("Routes")} v={tr("no permit needed")} />}
         </Section>
         <MoveThere s={s} cc={cc} m={m} />
         <BuyThere s={s} cc={cc} m={m} />
@@ -840,7 +820,7 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
                 { v: hist.map((h) => h.dev), c: SER[0], name: tr("Gross") },
                 { v: hist.map((h) => h.net), c: SER[1], name: tr("Net"), area: true },
               ]}
-              fmt={(v) => money(cc, y, v)}
+              fmt={m}
               zero
               xl={yl}
               labels={[String(hist[0].y), String(y)]}
@@ -848,10 +828,10 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
           )}
         </Section>
       </div>
-      {f.notes.length > 0 && (
+      {text.notes.length > 0 && (
         <Section title={tr("Worth knowing in {{y}}", { y })}>
           <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
-            {f.notes.map((n) => (
+            {text.notes.map((n) => (
               <li key={n}>{tr(n)}</li>
             ))}
           </ul>
@@ -868,17 +848,16 @@ function Compare({ s, ccs, rows, open }: { s: GameState; ccs: string[]; rows: Co
     sel = ccs.map((c) => rows.find((r) => r.cc === c)!).filter(Boolean);
   const [hm, setHm] = useState<"cit" | "ss" | "dev" | "net">("dev");
   const M: Metric[] = [
-    { id: "cost", l: tr("Cost to employ a regular developer"), v: (r) => r.cost, f: (r) => money(r.cc, y, r.cost), low: true },
-    { id: "dev", l: tr("Regular developer, gross a month"), v: (r) => r.dev, f: (r) => money(r.cc, y, r.dev), low: true },
-    { id: "net", l: tr("…and what they take home"), v: (r) => r.net, f: (r) => money(r.cc, y, r.net), low: false },
+    { id: "cost", l: tr("Cost to employ a regular developer"), v: (r) => r.cost, f: (r) => money(r.cc, r.fx, r.cost), low: true },
+    { id: "dev", l: tr("Regular developer, gross a month"), v: (r) => r.dev, f: (r) => money(r.cc, r.fx, r.dev), low: true },
+    { id: "net", l: tr("…and what they take home"), v: (r) => r.net, f: (r) => money(r.cc, r.fx, r.net), low: false },
     { id: "cit", l: tr("Corporate tax"), v: (r) => (r.kept ? 0 : r.cit), f: (r) => (r.kept ? tr("0% kept") : pctS(r.cit)), low: true },
     { id: "ss", l: tr("Employer social security"), v: (r) => r.ss, f: (r) => pctS(r.ss), low: true },
     { id: "setup", l: tr("Days to set up a company"), v: (r) => r.setup, f: (r) => String(r.setup), low: true },
-    { id: "rent", l: tr("Cheapest office rent /m²"), v: (r) => r.rent, f: (r) => (r.rent ? money(r.cc, y, r.rent) : "—"), low: true },
+    { id: "rent", l: tr("Cheapest office rent /m²"), v: (r) => r.rent, f: (r) => (r.rent ? money(r.cc, r.fx, r.rent) : "—"), low: true },
     { id: "vac", l: tr("Paid holiday, days"), v: (r) => r.vac, f: (r) => String(r.vac), low: false },
   ];
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on which countries are picked (their codes) and the year
-  const hist = useMemo(() => sel.map((r) => countrySeries(r.cc, y)), [ccs.join(), y]);
+  const hist = sel.map((r) => countrySeries(s, r.cc));
   if (!sel.length) return <p className="small mute">{tr("Pick countries on the left to compare them.")}</p>;
   const HM: Record<typeof hm, [string, (v: number) => string]> = {
     cit: [tr("Corporate tax"), (v) => `${Math.round(v)}%`],
@@ -1009,14 +988,14 @@ function AllTable({ rows, hq, open, y }: { rows: CountryRow[]; hq: string; open:
                   {pctS(r.ss)}
                 </td>
                 <td data-sort={r.dev} className={cls("r num", tint(r.dev, C.dev))}>
-                  <Mo cc={r.cc} y={y} v={r.dev} />
+                  <Mo cc={r.cc} fx={r.fx} v={r.dev} />
                 </td>
                 <td data-sort={r.net} className="r num">
-                  <Mo cc={r.cc} y={y} v={r.net} />
+                  <Mo cc={r.cc} fx={r.fx} v={r.net} />
                 </td>
                 <td data-sort={r.cost} className={cls("r num", tint(r.cost, C.cost))}>
                   <b>
-                    <Mo cc={r.cc} y={y} v={r.cost} />
+                    <Mo cc={r.cc} fx={r.fx} v={r.cost} />
                   </b>
                 </td>
                 <td data-sort={r.setup} className={cls("r num", tint(r.setup, C.setup))}>

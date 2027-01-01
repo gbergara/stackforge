@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { endingsOpen, legacy, story } from "../engine/ending";
+import { legacy, story } from "../engine/ending";
 import { dateOf } from "../engine/core";
 import { Legacy } from "./legacy";
 
@@ -34,14 +34,14 @@ function setup() {
 describe("[#29] endings", () => {
   it("the legacy score deflates to start-year euros; retiring ends the story and play can go on", () => {
     const { s } = setup();
-    expect(endingsOpen(s)).toEqual(["retire"]);
+    expect(legacy(s).ways).toEqual(["retire"]);
     const a = legacy(s);
     s.day += 365 * 10;
     s.savings = a.worth + 0; // same nominal money ten years later is worth less
     expect(legacy(s).score).toBeLessThan(a.score + 1);
     act(s, { t: "endGame", k: "retire" });
     expect(s.ended?.k).toBe("retire");
-    expect(endingsOpen(s)).toEqual([]);
+    expect(legacy(s).ways).toEqual([]);
     expect(story(s).at(-1)!.t).toContain("The end");
   });
 

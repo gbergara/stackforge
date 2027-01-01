@@ -1,11 +1,15 @@
-//! Company events: lunches, offsites, parties, hackathons and the all-hands (`src/engine/events.ts`).
+//! Company events: lunches, offsites, parties, hackathons and the all-hands.
+use std::collections::BTreeMap;
+
+use serde::Serialize;
+
 use crate::actions::Reply;
 use crate::crew::is_founder;
 use crate::feed::{feed, msg};
 use crate::js::{Date, euros, pow, round, text};
 use crate::json::Num;
 use crate::money::spend;
-use crate::state::{CoEvent, GameState};
+use crate::state::{CoEvent, FeedMessage, GameState};
 
 pub struct Event {
     pub k: &'static str,
@@ -106,6 +110,40 @@ pub fn block(s: &GameState, k: &str, team: Option<&str>) -> Reply {
     }
     let cost = price(s, e, n);
     (*s.cash < cost).then(|| msg("Needs {{v0}}.", &[("v0", euros(cost).into())]))
+}
+/// An event you could hold: how many would come, what it costs, and why it can't be held now.
+#[derive(Serialize)]
+struct Offered {
+    n: f64,
+    cost: f64,
+    why: Option<FeedMessage>,
+}
+#[derive(Serialize)]
+pub struct Page {
+    /// the quarter an all-hands now would be about
+    quarter: String,
+    /// what past events still add to the average person's morale
+    glow: f64,
+    kinds: BTreeMap<&'static str, Offered>,
+}
+pub fn page(s: &GameState, team: Option<&str>) -> Page {
+    let staff = || s.people.iter().filter(|p| !is_founder(p));
+    let glow = staff().fold(0.0, |a, p| a + crate::morale::event_glow(s, p));
+    let kinds = EVENTS.iter().map(|e| {
+        let team = some(team).filter(|_| e.team);
+        let n = invited(s, team).len() as f64;
+        let of = Offered {
+            n,
+            cost: price(s, e, n),
+            why: block(s, e.k, team),
+        };
+        (e.k, of)
+    });
+    Page {
+        quarter: meeting_quarter(s),
+        glow: glow / staff().count().max(1) as f64,
+        kinds: kinds.collect(),
+    }
 }
 /// Holds an event.
 pub fn hold(s: &mut GameState, k: &str, team: Option<&str>) -> Reply {

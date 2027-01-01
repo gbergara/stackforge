@@ -10,7 +10,7 @@ import { myJob, nextStep } from "../engine/career";
 import { cityById, homeCityOf } from "../engine/data/offices";
 import { noticeLaw, paysAYear } from "../engine/data/jobLaw";
 import { flag, JOB_NEED, jobTitle } from "../engine/data/people";
-import { pitNote } from "../engine/pit";
+import { pitNote } from "../engine/life";
 import { Bar } from "./kit";
 import { dispatch } from "./store";
 import { JobTime, roleLabel } from "./screens/Work";
@@ -154,7 +154,7 @@ export function JobPage({ s }: { s: GameState }) {
           </table>
           <span className="tiny mute">
             {tr("Paid on the 1st for the month before. Earned so far this month: {{v}}.", { v: fmt$(Math.max(0, e.accrued ?? 0)) })}{" "}
-            {pitNote(c.cc)}
+            {pitNote(s, c.cc)}
           </span>
         </section>
 

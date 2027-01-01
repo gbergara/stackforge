@@ -10,13 +10,10 @@
 //  - Top 100: every January a trade-press feature lists the year's largest software companies by revenue (the world
 //    ranking: Zipf's law, ranking.ts) and where you placed.
 import type { GameState } from "./types";
-import { fmt$, year } from "./core";
+import { fmt$ } from "./core";
 import { kept, tr } from "../i18n/core";
-import { extraBalance } from "./accounts";
-import { funding } from "./funding";
+import { ask } from "./ask";
 import { fmtRank } from "./ranking";
-import { homeEquity, carValue } from "./life";
-import { propEquity } from "./property";
 
 export type EndingKind = "ipo" | "top" | "sale" | "retire";
 const ENDINGS: Record<EndingKind, string> = {
@@ -42,32 +39,19 @@ export interface Ending {
   price?: number;
 }
 
-const startYear = (s: GameState) => new Date(s.start).getFullYear();
-/** Your share of the company (the cap table's first line is you). */
-export const myPct = (s: GameState) => (s.company ? (s.cap?.[0]?.pct ?? 100) / 100 : 0);
-/** What the company is worth: its market value once listed, else the venture valuation. */
-export const companyValue = (s: GameState) => (s.stock ? s.stock.price * s.stock.shares : funding(s).worth);
-/** Your personal net worth: accounts, home and property equity, car. */
-export const personalWorth = (s: GameState) => s.savings + extraBalance(s) + homeEquity(s) + carValue(s) + propEquity(s);
-export const stakeValue = (s: GameState) => myPct(s) * companyValue(s);
-/** Euros today → euros of the year you started. */
-export const deflate = (s: GameState, v: number) => v / Math.pow(1.025, year(s) - startYear(s));
-export function legacy(s: GameState) {
-  const worth = personalWorth(s),
-    stake = s.ended?.k === "sale" ? 0 : stakeValue(s);
-  return { worth, stake, score: Math.round(deflate(s, worth + stake)), from: startYear(s) };
+export interface Legacy {
+  worth: number;
+  stake: number;
+  /** your part of the company, and what all of it is worth */
+  share: number;
+  company: number;
+  /** legacy score, in euros of the year `from` */
+  score: number;
+  from: number;
+  /** which endings are open now */
+  ways: EndingKind[];
 }
-
-/** Which endings are open now. */
-export function endingsOpen(s: GameState): EndingKind[] {
-  if (s.ended) return [];
-  const out: EndingKind[] = [];
-  if (s.stock) out.push("ipo");
-  if ((s.world?.at1Best ?? 0) >= 360) out.push("top");
-  if (s.saleCo) out.push("sale");
-  out.push("retire");
-  return out;
-}
+export const legacy = (s: GameState) => ask<Legacy>(s, { q: "legacy" });
 
 export interface StoryItem {
   d: number;

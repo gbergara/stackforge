@@ -1,5 +1,4 @@
-//! What the player decides about people: training, mentors, holidays, new teams, replacements
-//! (`src/engine/people.ts`, `src/engine/vacation.ts`, `src/engine/leadership.ts`, `src/engine/payreview.ts`).
+//! What the player decides about people: training, mentors, holidays, new teams, replacements.
 use serde::Deserialize;
 
 use crate::actions::Reply;

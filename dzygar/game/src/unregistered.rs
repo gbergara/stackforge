@@ -1,4 +1,4 @@
-//! Working without registering: what builds up, and the day an inspector calls (`taxTick` in `src/engine/tax.ts`).
+//! Working without registering: what builds up, and the day an inspector calls.
 use crate::feed::{feed, msg};
 use crate::js::{euros, fixed, round, text};
 use crate::json::{Map, Num};
@@ -162,4 +162,19 @@ fn inspection(s: &mut GameState) {
         &[("v0", euros(total).into())],
     );
     feed(s, "bad", msg("Labour inspection", &[]), body, None, None);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_self_employed_pay_their_countrys_scheme() {
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 5.0, "{a} {b}");
+        near(contribution("DE", 2024.0, 1_000.0), 230.0); // the health-insurance floor
+        near(contribution("DE", 2024.0, 4_000.0), 4_000.0 * 0.197);
+        near(contribution("PT", 2024.0, 2_000.0), 2_000.0 * 0.214 * 0.7);
+        // micro-entrepreneurs from 2009
+        assert!(contribution("FR", 2008.0, 3_000.0) > contribution("FR", 2010.0, 3_000.0));
+    }
 }

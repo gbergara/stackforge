@@ -1,4 +1,4 @@
-//! Port of `learnTick` in `src/engine/people.ts`: what everybody learns in a day.
+//! What everybody learns in a day.
 use crate::careers::log_career;
 use crate::crew::{Roster, is_founder};
 use crate::data::{

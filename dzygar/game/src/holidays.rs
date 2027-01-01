@@ -1,4 +1,4 @@
-//! Public holidays by country and year (`src/engine/holidays.ts`).
+//! Public holidays by country and year.
 use std::collections::HashMap;
 
 use crate::js::Date;

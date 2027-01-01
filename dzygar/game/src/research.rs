@@ -1,4 +1,4 @@
-//! [M103] Studying technologies (`src/engine/research.ts`): what to study next, a day's progress and what it brings.
+//! [M103] Studying technologies: what to study next, a day's progress and what it brings.
 use serde::Serialize;
 
 use crate::actions::Reply;

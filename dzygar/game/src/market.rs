@@ -1,5 +1,4 @@
-//! The market a product sells in: fashion, rivals, devices, rules and price (`products.ts`, `rivals.ts`,
-//! `platforms.ts`, `industry.ts`, `eras.ts`, `hosting.ts` in `src/engine`).
+//! The market a product sells in: fashion, rivals, devices, rules and price.
 use serde::Serialize;
 
 use crate::founders::founder;

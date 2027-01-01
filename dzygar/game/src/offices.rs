@@ -1,4 +1,4 @@
-//! The office market, tenants and empty offices (`officeTick` in `src/engine/offices.ts`).
+//! The office market, tenants and empty offices.
 use serde::Serialize;
 use serde_json::json;
 

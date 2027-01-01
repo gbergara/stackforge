@@ -1,4 +1,4 @@
-//! Desks: how many an office has, who uses them, and where someone new sits (`src/engine/offices.ts`).
+//! Desks: how many an office has, who uses them, and where someone new sits.
 use crate::crew::is_founder;
 use crate::json::Num;
 use crate::state::{CareerEv, GameState, Office, Person};
