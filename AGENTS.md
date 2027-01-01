@@ -16,7 +16,7 @@ starting in any of 321 cities (Spain is the default). TypeScript + Vite + React,
   that connect their callers.
 - **Game feel, not a website.** One-screen panels, a HUD, pop-up events, bar graphs for comparisons.
 - **The engine is pure.** `src/engine` has no UI or browser code. The UI only changes the game through `src/ui/rules.ts`.
-- **Old saves must keep loading**, from v0.156 on (what came before was dropped on purpose, #400). Every new field in the
+- **Old saves must keep loading**, from v0.159.5 on (what came before was dropped on purpose, #400). Every new field in the
   game state is optional or gets a default. When that isn't enough, add a step to the end of `CONVERSIONS`
   (`src/engine/state.ts`), which takes a save from one format to the next, with a test; never change or remove a step.
   Never delete or overwrite a player's saves: one that can't be loaded is kept as it is, and the game says why.
@@ -78,15 +78,15 @@ npx vite-node scripts/monkey.ts 1,2,3 4   # random-play bot: must print an empty
 
 **The rules live in Rust, and Dzygar is an upstream engine.** Every action and every day is played by
 `dzygar/game/src`, on the [Dzygar](https://github.com/gbergara/dzygar) kernel, and nowhere else (#400). `src/engine` is
-what the screens read the game with (figures, estimates, advice, labels), plus new games and loading saves. When a
-screen shows a number that a rule also uses, both sides must give the same one: a test plays the action and compares.
+what the screens read the game with (types, data tables, questions to the rules, labels), plus loading saves. When a
+screen shows a number that a rule also uses, it asks for it, and a test plays the action and compares.
 `npm run fuzz:rules` tries every action and whole days on companies in unusual states: no crash, no broken number, a
 game that still saves and loads, and no text without a translation (CI runs it).
 
 **What a screen works out, it asks the rules (#400).** Odds, estimates and advice come from `ask()` (`src/engine/ask.ts`),
 answered by `dzygar/game/src/ask.rs` with one result for everything a panel shows, such as `funding()`. Asking changes
-nothing, and an answer is kept until the game changes. Don't add new formulas to `src/engine`: the ones still there are
-moving over an area at a time.
+nothing, and an answer is kept until the game changes. Don't add formulas to `src/engine`: it has types, data tables,
+questions to the rules and the text that shows their answers.
 
 Dzygar's own crates (`dzygar-core`, `dzygar-flow`, `dzygar-wasm`, `dzygar-world`) are pinned by release tag in
 `dzygar/*/Cargo.toml`. If a fix or low-level capability belongs in the kernel itself (generic state/flow, indexing,
@@ -187,7 +187,7 @@ gh issue create -R gbergara/stackforge --label bug --label P1 --title "…" --bo
 
 | Path | What |
 | --- | --- |
-| `src/engine/` | the game's state and types, new games, loading saves, and what the screens work out from the game |
+| `src/engine/` | the game's state and types, loading saves, and how the screens ask the rules and show their answers |
 | `src/engine/data/` | game data: countries, cities, names, equipment, cars, companies |
 | `src/engine/docs.ts` | the formula reference shown in the game |
 | `dzygar/game/` | the rules, in Rust on the [Dzygar](https://github.com/gbergara/dzygar) kernel: every action and the daily tick, for every system (hiring, products, finance, markets, life…) |

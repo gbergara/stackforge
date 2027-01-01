@@ -1046,8 +1046,6 @@ export interface GameState {
   cashAcc?: Record<string, number>;
   stmtAcc?: Record<string, number>;
   stmtFrom?: number;
-  /** only in saves of format 1 */
-  stmtCarry?: number;
   /** every reputation change with its reason; small daily gains are merged per month */
   repLog: { day: number; d: number; why: string }[];
   informal: { yr: number; inc: number; by: Record<string, number>; owed: number; untaxed: number };

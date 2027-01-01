@@ -3395,8 +3395,6 @@ pub struct GameState {
     pub stmt_acc: Option<Map<Num>>,
     #[serde(rename = "stmtFrom", default, skip_serializing_if = "Option::is_none")]
     pub stmt_from: Option<Num>,
-    #[serde(rename = "stmtCarry", default, skip_serializing_if = "Option::is_none")]
-    pub stmt_carry: Option<Num>,
     #[serde(rename = "repLog")]
     pub rep_log: Vec<GameStateRepLog>,
     pub informal: GameStateInformal,
