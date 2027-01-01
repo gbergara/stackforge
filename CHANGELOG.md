@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.165.0](https://github.com/gbergara/stackforge/compare/v0.164.0...v0.165.0) (2027-01-01)
+
+### ✨ Features
+
+* **advisor:** your strategist forecasts, warns early, keeps a track record and takes sides in the meeting (refs [#374](https://github.com/gbergara/stackforge/issues/374)) ([0dbc6a4](https://github.com/gbergara/stackforge/commit/0dbc6a4100d30c0164c7e837ea98db33c29d117f))
+
 ## [0.164.0](https://github.com/gbergara/stackforge/compare/v0.163.0...v0.164.0) (2027-01-01)
 
 ### ✨ Features
