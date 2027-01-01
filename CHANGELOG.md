@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.166.0](https://github.com/gbergara/stackforge/compare/v0.165.1...v0.166.0) (2027-01-01)
+
+### ✨ Features
+
+* **pricing:** market prices move, and a chief reviews yours every quarter (refs [#412](https://github.com/gbergara/stackforge/issues/412), [#413](https://github.com/gbergara/stackforge/issues/413)) ([87949c1](https://github.com/gbergara/stackforge/commit/87949c1d22749dfd49494c3d00bf3d9ecf66a551))
+
 ## [0.165.1](https://github.com/gbergara/stackforge/compare/v0.165.0...v0.165.1) (2027-01-01)
 
 ### 🐛 Fixes
