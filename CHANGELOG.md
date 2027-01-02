@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.168.0](https://github.com/gbergara/stackforge/compare/v0.167.0...v0.168.0) (2027-01-02)
+
+### ✨ Features
+
+* **ui:** show the build version in the game header ([c429410](https://github.com/gbergara/stackforge/commit/c4294104a888010a38adb16551d3f2e1cf7a7637))
+
+### 🐛 Fixes
+
+* **ui:** keep header stats in place beside the version badge ([65ed9bc](https://github.com/gbergara/stackforge/commit/65ed9bcf62b83c8f1b5f87a97bb1c105c969c949))
+
 ## [0.167.0](https://github.com/gbergara/stackforge/compare/v0.166.0...v0.167.0) (2027-01-01)
 
 ### ✨ Features
