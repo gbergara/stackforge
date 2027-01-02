@@ -43,7 +43,7 @@ pub const EVENTS: [Event; 5] = [
     event("offsite", "Team offsite", true, 300.0, 7.0, 60.0),
     event("party", "Company party", false, 90.0, 4.0, 45.0),
     event("hackathon", "Hackathon", false, 60.0, 3.0, 45.0),
-    event("allhands", "Quarterly all-hands", false, 10.0, 3.0, 90.0),
+    event("allhands", "Quarterly all-hands", false, 10.0, 2.0, 90.0),
 ];
 const KEPT: usize = 60;
 
@@ -52,7 +52,7 @@ fn quarter(s: &GameState, day: f64) -> String {
     format!("{y} Q{}", (m - 1) / 3 + 1)
 }
 /// The quarter an all-hands is about: the one just closed during the first 45 days of the next.
-fn meeting_quarter(s: &GameState) -> String {
+pub fn meeting_quarter(s: &GameState) -> String {
     let day = *s.day;
     let into = s.date().map_or(0.0, |d| {
         let (y, m, _) = d.parts();
@@ -77,8 +77,17 @@ fn invited(s: &GameState, team: Option<&str>) -> Vec<String> {
         }
     }
 }
+/// A 1998 price today.
+pub fn indexed(s: &GameState, of_1998: f64) -> f64 {
+    round(of_1998 * pow(1.025, s.year() - 1998.0) / 10.0) * 10.0
+}
 fn price(s: &GameState, e: &Event, n: f64) -> f64 {
-    round((e.per_head * pow(1.025, s.year() - 1998.0) * n) / 10.0) * 10.0
+    indexed(s, e.per_head * n)
+}
+/// What an event for everybody usually costs.
+pub fn event_cost(s: &GameState, k: &str) -> f64 {
+    let e = EVENTS.iter().find(|e| e.k == k);
+    e.map_or(0.0, |e| price(s, e, invited(s, None).len() as f64))
 }
 fn some(team: Option<&str>) -> Option<&str> {
     team.filter(|t| !t.is_empty())
@@ -145,6 +154,41 @@ pub fn page(s: &GameState, team: Option<&str>) -> Page {
         kinds: kinds.collect(),
     }
 }
+fn team_name(s: &GameState, team: Option<&str>) -> Option<String> {
+    let t = team.and_then(|id| s.teams.iter().find(|t| t.id == id));
+    t.map(|t| t.name.clone())
+}
+/// Pays for an event and keeps who was there. Its id.
+pub fn record(s: &mut GameState, k: &str, team: Option<&str>, cost: f64) -> String {
+    let l = EVENTS.iter().find(|e| e.k == k).map_or(k, |e| e.l);
+    let who = invited(s, team);
+    let n = who.len() as f64;
+    let of = team_name(s, team).map_or_else(String::new, |t| format!(": {t}"));
+    let note = format!("{l}{of} ({} people)", text(n));
+    spend(s, "Office|Perks", cost, note, true);
+    let q = if k == "allhands" {
+        meeting_quarter(s)
+    } else {
+        quarter(s, *s.day)
+    };
+    let id = s.uid("ev");
+    let held = CoEvent {
+        id: id.clone(),
+        day: s.day,
+        k: k.into(),
+        team: team.map(str::to_owned),
+        n: Num(n),
+        cost: Num(cost),
+        q: Some(q),
+        who: Some(who),
+        lift: None,
+    };
+    let all = s.events.get_or_insert_default();
+    all.push(held);
+    let extra = all.len().saturating_sub(KEPT);
+    all.drain(..extra);
+    id
+}
 /// Holds an event.
 pub fn hold(s: &mut GameState, k: &str, team: Option<&str>) -> Reply {
     let why = block(s, k, team);
@@ -156,30 +200,8 @@ pub fn hold(s: &mut GameState, k: &str, team: Option<&str>) -> Reply {
     let who = invited(s, team);
     let n = who.len() as f64;
     let cost = price(s, e, n);
-    let name = team.and_then(|id| s.teams.iter().find(|t| t.id == id));
-    let name = name.map(|t| t.name.clone());
-    let of = name.as_ref().map_or_else(String::new, |t| format!(": {t}"));
-    let note = format!("{}{of} ({} people)", e.l, text(n));
-    spend(s, "Office|Perks", cost, note, true);
-    let q = if k == "allhands" {
-        meeting_quarter(s)
-    } else {
-        quarter(s, *s.day)
-    };
-    let held = CoEvent {
-        id: s.uid("ev"),
-        day: s.day,
-        k: k.into(),
-        team: team.map(str::to_owned),
-        n: Num(n),
-        cost: Num(cost),
-        q: Some(q),
-        who: Some(who),
-    };
-    let all = s.events.get_or_insert_default();
-    all.push(held);
-    let extra = all.len().saturating_sub(KEPT);
-    all.drain(..extra);
+    record(s, k, team, cost);
+    let name = team_name(s, team);
     let head = match name {
         Some(t) => msg(
             "{{event}} for {{team}}",

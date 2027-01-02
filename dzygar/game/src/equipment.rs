@@ -6,6 +6,7 @@ use crate::js::{euros, pow, round, text};
 use crate::json::Num;
 use crate::leavers::first_word;
 use crate::money::{earn, spend};
+use crate::morale::set_morale;
 use crate::state::{ExitRecSnapGear, GameState, Person};
 use crate::tables::{Gear, tables};
 
@@ -54,7 +55,7 @@ fn give(s: &mut GameState, who: usize, g: &Gear) {
     put(&mut s.people[who].gear, &g.cat, &g.id);
 }
 fn cheer(p: &mut Person, by: f64) {
-    p.morale = Num((*p.morale + by).clamp(1.0, 100.0));
+    set_morale(p, by);
 }
 /// What a used one sells for.
 pub fn resale(s: &GameState, g: &Gear) -> f64 {

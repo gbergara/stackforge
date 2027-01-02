@@ -152,9 +152,9 @@ pub struct Quarter {
     to: f64,
     /// not over yet
     live: bool,
-    rev: f64,
+    pub rev: f64,
     cost: f64,
-    profit: f64,
+    pub profit: f64,
     monthly: Vec<Month>,
     mrr_start: f64,
     mrr_end: f64,

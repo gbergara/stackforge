@@ -1027,6 +1027,13 @@ for (const seed of seeds) {
           d: pick([null, "exec", "eng", "marketing", "sales", "finance", "people", "legal", "product", "coo", "cso", "security"]),
         } as never),
       () => act(s, { t: "postAsks" } as never),
+      // [#415] the all-hands on stage: any choice, and sometimes it's left halfway
+      () => {
+        act(s, { t: "meeting", asks: pick(["open", "paper", "none"])!, medals: pick(["top", "quiet", "none"])!, food: pick([0, 1, 2])! });
+        const say = { story: ["straight", "spin", "hide"], pick: ["0", "1", "2"], answer: ["honest", "promise", "dodge"] };
+        for (let i = 0; i < 8 && rnd() < 0.95 && s.meeting && s.meeting.at !== "done"; i++)
+          act(s, { t: "meetingStep", k: pick(s.meeting.at === "close" ? ["change", "dinner", "work"] : say[s.meeting.at])! });
+      },
       () => act(s, { t: "holdEvent", k: pick(["lunch", "offsite", "party", "hackathon", "allhands"]), team: pick(s.teams)?.id } as never),
       () => {
         const id = pick(s.perks);

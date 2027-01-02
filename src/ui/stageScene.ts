@@ -3,14 +3,16 @@
 import { Container, Graphics, Rectangle, Sprite, Texture, WebGLRenderer } from "pixi.js";
 import { fnv } from "../engine/rng";
 import arenaUrl from "./art/stage-arena.webp";
+import atriumUrl from "./art/stage-atrium.webp";
 import clubUrl from "./art/stage-club.webp";
+import kitchenUrl from "./art/stage-kitchen.webp";
 import modernUrl from "./art/stage-modern.webp";
 import crewAtlas from "./art/crew.json";
 import crewUrl from "./art/crew.webp";
 import stages from "./art/stages.json";
 import { looks } from "./face";
 
-const HALLS = { club: clubUrl, modern: modernUrl, arena: arenaUrl };
+const HALLS = { club: clubUrl, modern: modernUrl, arena: arenaUrl, kitchen: kitchenUrl, atrium: atriumUrl };
 export type Hall = keyof typeof HALLS;
 interface Plan {
   /** the big screen, and the presenter's way from the side to their spot, in scene pixels */
@@ -21,10 +23,19 @@ interface Plan {
   /** where the demo is */
   desk: number;
   lamps?: number[][];
+  /** a large room */
+  big?: number;
+  /** where colleagues stand when they come up, and their size there */
+  podium?: number[][];
+  pk?: number;
 }
 export type Pose = "stand" | "talk" | "point" | "cheer" | "oops" | "walk";
 /** rows of the audience: how low, how large, how many seats */
 const ROWS = {
+  table: [
+    [1111, 1.02, 6],
+    [1267, 1.3, 7],
+  ],
   few: [
     [1080, 0.84, 11],
     [1158, 1.02, 10],
@@ -105,7 +116,8 @@ const times = (c: number, m: number) =>
 /** Someone made of tinted layers, seen from the front ("f") or from behind ("b"). */
 class Figure {
   c = new Container();
-  private parts: [Layer, Sprite][] = [];
+  private parts: [Layer, Sprite, number][] = [];
+  private lit = -1;
   private pose = "";
   private hair: number;
   constructor(
@@ -130,10 +142,15 @@ class Figure {
       if ((l === "beard" && !k.beard) || (l === "glasses" && !k.glasses) || (l === "hair" && k.style === 4)) continue;
       if (side === "b" && l !== "shirt" && l !== "skin" && l !== "hair") continue;
       const s = new Sprite();
-      s.tint = times(tint[l], light);
-      this.parts.push([l, s]);
+      this.parts.push([l, s, tint[l]]);
       this.c.addChild(s);
     }
+    this.light(light);
+  }
+  light(c: number) {
+    if (c === this.lit) return;
+    this.lit = c;
+    for (const [, s, own] of this.parts) s.tint = times(own, c);
   }
   set(pose: string, flip = false) {
     const key = pose + flip;
@@ -153,11 +170,32 @@ class Figure {
   }
 }
 interface Guest {
+  name: string;
+  hand: boolean;
+  /** how far up from the seat (0 to 1), and the light there */
+  rise: number;
+  light: number;
   f: Figure;
   y: number;
   k: number;
   nerve: number;
   phase: number;
+}
+/** A colleague called up on stage. */
+interface Colleague {
+  f: Figure;
+  c: Container;
+  medal: Sprite;
+  to: number;
+  cheer: boolean;
+}
+/** What somebody in the audience thinks, over their head. */
+interface Thought {
+  at: number;
+  g: Guest;
+  t: Texture;
+  s?: Sprite;
+  life: number;
 }
 interface Bit {
   s: Sprite;
@@ -181,6 +219,8 @@ export interface Screen {
   dark?: boolean;
   alarm?: boolean;
 }
+
+const THOUGHTS = { "♥": "#e0455e", "!": "#d8642a", "?": "#3f6fb5", "…": "#6b6475", "✓": "#2f8a55" };
 
 export class StageScene {
   // where things go; the scene moves there little by little
@@ -217,6 +257,9 @@ export class StageScene {
   private fx = new Container();
   private me?: Figure;
   private guests: Guest[] = [];
+  private cast: Colleague[] = [];
+  private thoughts: Thought[] = [];
+  private marks = new Map<string, Texture>();
   private bits: Bit[] = [];
   private flashes: Flash[] = [];
   private frames = new Map<string, { t: Texture; ax: number; ay: number }>();
@@ -310,24 +353,142 @@ export class StageScene {
   }
   /** the audience: how the seats are, and how many of them are taken (0 to 1) */
   audience(seating: Seating, full: number) {
+    this.sit(seating, (r, i, _n, dice) => (dice > Math.max(0.1, full) ? null : `Guest ${r * 31 + i * 7}`));
+  }
+  /** the same with people you know: the first ones in front, towards the middle */
+  staff(seating: Seating, names: string[]) {
+    const seats = ROWS[seating].flatMap(([, , n], r) => Array.from({ length: n }, (_, i) => ({ r, i, off: Math.abs(i + 0.5 - n / 2) })));
+    seats.sort((a, b) => b.r - a.r || a.off - b.off);
+    const taken = new Map(seats.slice(0, Math.max(names.length, 1)).map((x, at) => [`${x.r}:${x.i}`, names[at]]));
+    this.sit(seating, (r, i) => taken.get(`${r}:${i}`) ?? null);
+  }
+  private sit(seating: Seating, who: (r: number, i: number, n: number, dice: number) => string | null) {
     for (const [r, [y, k, n]] of ROWS[seating].entries())
       for (let i = 0; i < n; i++) {
-        const dice = (what: string) => (fnv(`${what}${r}:${i}`) % 1000) / 1000;
-        if (dice("seat") > Math.max(0.1, full)) continue;
+        const dice = (what: string) => (fnv(`${what}${r}:${i}`) % 1000) / 1000,
+          name = who(r, i, n, dice("seat"));
+        if (!name) continue;
         const v = Math.round(255 * ((this.arena ? 0.62 : 0.85) - r * (this.arena ? 0.06 : 0.1))),
           light = this.arena
             ? (Math.round(v * 0.82) << 16) | (Math.round(v * 0.85) << 8) | Math.min(255, Math.round(v * 1.2))
             : (v << 16) | (Math.round(v * 0.86) << 8) | Math.round(v * 0.74),
-          f = new Figure(this.frames, "b", `Guest ${r * 31 + i * 7}`, light),
+          f = new Figure(this.frames, "b", name, light),
           size = k * (0.95 + dice("size") * 0.1),
           w = W / n,
-          g: Guest = { f, y: y + dice("y") * 10 + 0.55 * CROWD * size, k: size, nerve: dice("nerve"), phase: dice("phase") * 7 };
+          g: Guest = {
+            name,
+            hand: false,
+            rise: 0,
+            light,
+            f,
+            y: y + dice("y") * 10 + 0.55 * CROWD * size,
+            k: size,
+            nerve: dice("nerve"),
+            phase: dice("phase") * 7,
+          };
         f.c.scale.set((CROWD * size) / crewAtlas.scale);
         f.c.position.set((i + 0.5 + (r % 2 ? 0.25 : -0.25)) * w + (dice("x") - 0.5) * w * 0.25, g.y);
         f.set("sit");
         this.seats.addChild(f.c);
         this.guests.push(g);
       }
+  }
+  /** whose hand is up */
+  raise(names: string[]) {
+    for (const g of this.guests) g.hand = names.includes(g.name);
+  }
+  /** where someone sits, for the camera */
+  seat(name: string) {
+    return this.guests.find((g) => g.name === name)?.f.c.x ?? 960;
+  }
+  /** colleagues come up, each with a medal: a place, or a star */
+  enter(names: string[], stars: boolean) {
+    const plan = this.plan,
+      at = plan.podium ?? [1280, 1455, 1630].map((x) => [x, 905]),
+      k = plan.pk ?? plan.k;
+    for (const [i, name] of [...names.entries()].reverse()) {
+      const c = new Container(),
+        f = new Figure(this.frames, "f", name),
+        shadow = new Sprite(this.glowT),
+        medal = new Sprite(this.medal(i, stars));
+      shadow.anchor.set(0.5);
+      shadow.tint = 0;
+      shadow.alpha = 0.4;
+      shadow.setSize(210, 40);
+      medal.anchor.set(0.5, 0);
+      medal.position.set(0, -0.73 * k);
+      medal.scale.set(0.34 * (k / 165));
+      medal.visible = false;
+      f.c.scale.set(k / crewAtlas.scale);
+      c.addChild(shadow, f.c, medal);
+      c.position.set(this.still ? at[i][0] : 2080 + i * 130, at[i][1] + 4);
+      this.stage.addChild(c);
+      this.cast.push({ f, c, medal, to: at[i][0], cheer: false });
+    }
+  }
+  award() {
+    for (const c of this.cast) c.medal.visible = c.cheer = true;
+  }
+  leave() {
+    for (const c of this.cast) {
+      c.to = 2300;
+      c.cheer = false;
+    }
+  }
+  private medal(i: number, star: boolean) {
+    return this.mark(`medal${star ? "*" : i}`, 96, 130, (x) => {
+      const poly = (...p: number[]) => {
+        x.beginPath();
+        for (let n = 0; n < p.length; n += 2) x.lineTo(p[n], p[n + 1]);
+        x.fill();
+      };
+      x.fillStyle = "#c33a4a";
+      poly(18, 0, 48, 62, 78, 0);
+      x.fillStyle = star ? "#ffc93c" : ["#ffc93c", "#d5dae2", "#d9925a"][i];
+      x.beginPath();
+      x.arc(48, 84, 38, 0, 7);
+      x.fill();
+      x.strokeStyle = "rgba(0,0,0,.3)";
+      x.lineWidth = 5;
+      x.stroke();
+      x.fillStyle = "#3a2410";
+      x.font = "800 46px Helvetica, Arial, sans-serif";
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.fillText(star ? "★" : String(i + 1), 48, 86);
+    });
+  }
+  private mark(key: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+    const t = this.marks.get(key) ?? Texture.from(canvas(w, h, draw));
+    this.marks.set(key, t);
+    return t;
+  }
+  /** what some of them think */
+  think(what: keyof typeof THOUGHTS, n: number) {
+    if (!this.guests.length) return;
+    const t = this.mark(what, 96, 104, (x) => {
+      x.fillStyle = "#fffaf0";
+      x.beginPath();
+      x.roundRect(6, 4, 84, 74, 30);
+      x.fill();
+      x.beginPath();
+      x.moveTo(36, 74);
+      x.lineTo(48, 100);
+      x.lineTo(60, 74);
+      x.fill();
+      x.fillStyle = THOUGHTS[what];
+      x.font = "800 54px Helvetica, Arial, sans-serif";
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.fillText(what, 48, 43);
+    });
+    for (let i = 0; i < n; i++)
+      this.thoughts.push({
+        at: this.now + Math.random() * 1.4,
+        g: this.guests[Math.floor(Math.random() * this.guests.length)],
+        t,
+        life: 2.3,
+      });
   }
   show(s: Screen) {
     this.screen = s;
@@ -365,10 +526,11 @@ export class StageScene {
   }
   confetti() {
     if (this.still) return;
-    const n = this.arena ? 130 : 60;
-    this.burst(n, this.arena ? 100 : 480, 840, 100);
-    this.burst(n, this.arena ? 1820 : 1430, 840, 100);
-    if (this.arena) this.burst(120, 960, 90, 1700);
+    const big = !!this.plan.big,
+      n = big ? 130 : 60;
+    this.burst(n, big ? 100 : 480, 840, 100);
+    this.burst(n, big ? 1820 : 1430, 840, 100);
+    if (big) this.burst(120, 960, 90, 1700);
   }
   cameras(n: number) {
     if (this.still || !this.guests.length) return;
@@ -406,9 +568,16 @@ export class StageScene {
     }
     for (const g of this.guests) {
       const up = Math.min(1, this.excite) > 0.25 + g.nerve * 0.7;
-      g.f.set(up ? "up" : "sit");
-      g.f.c.y = g.y - (still ? 0 : up ? Math.abs(Math.sin(t * 7 + g.phase)) * 24 * g.k : Math.sin(t * 1.1 + g.phase) * 2.5);
+      g.f.set(g.hand ? "hand" : up ? "up" : "sit");
+      // whoever asks stands up, into the light
+      g.rise = near(g.rise, g.hand ? 1 : 0, 5);
+      g.f.light(g.hand ? 0xffffff : g.light);
+      g.f.c.y =
+        g.y -
+        g.rise * 0.42 * CROWD * g.k -
+        (still ? 0 : up ? Math.abs(Math.sin(t * 7 + g.phase)) * 24 * g.k : Math.sin(t * 1.1 + g.phase) * 2.5);
     }
+    this.colleagues(t, dt);
     this.sparks(t, dt);
     this.r.render(this.world);
   }
@@ -457,6 +626,33 @@ export class StageScene {
     this.halo.tint = this.screen.alarm ? 0xff5a4a : this.arena ? 0x7a8cff : 0xffc27a;
     this.halo.alpha = this.screen.dark ? 0.03 : 0.17;
   }
+  private colleagues(t: number, dt: number) {
+    for (const [i, x] of this.cast.entries()) {
+      const go = x.to - x.c.x,
+        moving = Math.abs(go) > 5;
+      if (moving) x.c.x += this.still ? go : Math.sign(go) * Math.min(Math.abs(go), 430 * dt);
+      x.f.set(
+        moving ? (Math.floor(t * 7 + i) % 2 ? "walk" : "stand") : x.cheer ? "cheer" : "stand",
+        moving && Math.floor(t * 3.5 + i) % 2 === 1,
+      );
+      x.f.c.y = x.cheer && !moving && !this.still ? -Math.abs(Math.sin(t * 6 + i)) * 12 : 0;
+    }
+    for (const b of this.thoughts) {
+      if (!b.s && t >= b.at) {
+        b.s = new Sprite(b.t);
+        b.s.anchor.set(0.5, 1);
+        this.fx.addChild(b.s);
+      } else if (b.s) {
+        b.life -= dt;
+        const age = 2.3 - b.life;
+        b.s.position.set(b.g.f.c.x, b.g.y - 1.35 * CROWD * b.g.k - (this.still ? 0 : age * 20));
+        b.s.scale.set((0.5 + b.g.k * 0.35) * (this.still ? 1 : ease(age * 5)));
+        b.s.alpha = clamp(b.life * 2, 0, 1);
+        if (b.life <= 0) b.s.destroy();
+      }
+    }
+    this.thoughts = this.thoughts.filter((b) => b.life > 0);
+  }
   private sparks(t: number, dt: number) {
     for (const f of this.flashes) {
       if (!f.s && t >= f.at) {
@@ -491,6 +687,7 @@ export class StageScene {
   destroy() {
     this.world.destroy({ children: true });
     for (const f of this.frames.values()) f.t.destroy();
+    for (const t of this.marks.values()) t.destroy(true);
     for (const t of [this.slideT, this.glowT, this.beamT, this.bg.texture]) t?.destroy(true);
     this.r.destroy();
   }

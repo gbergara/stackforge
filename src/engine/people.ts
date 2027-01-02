@@ -238,6 +238,7 @@ export const moraleLabels = () => [
   tr("Wages paid late"),
   tr("Recognition"),
   tr("Events"),
+  tr("Promises"),
   tr("Job cuts"),
 ];
 /** Where someone works from: their office's city, or home (their country, or your home city for you) when remote. */

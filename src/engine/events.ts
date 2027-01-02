@@ -61,7 +61,7 @@ export const EVENTS: EventDef[] = [
     l: "Quarterly all-hands",
     team: false,
     perHead: 10,
-    lift: 3,
+    lift: 2,
     days: 90,
     what: kept("The quarter's numbers, products and people, shared with everyone."),
   },
@@ -74,7 +74,8 @@ export interface CoEvent {
   n: number;
   cost: number;
   q?: string /** who was there */;
-  who?: string[];
+  who?: string[] /** [#415] what it does to morale, when it isn't the usual */;
+  lift?: number;
 }
 
 export interface EventsPage {

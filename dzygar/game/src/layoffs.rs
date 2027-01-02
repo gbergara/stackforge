@@ -528,6 +528,12 @@ pub fn cuts(s: &GameState) -> Cuts {
     }
 }
 
+/// People let go in rounds of job cuts since a day.
+pub fn job_cuts_since(s: &GameState, since: f64) -> f64 {
+    let rounds = s.layoffs.iter().flatten().filter(|r| *r.d >= since);
+    rounds.fold(0.0, |a, r| a + *r.n)
+}
+
 pub fn layoffs(s: &mut GameState) {
     let day = *s.day;
     if let Some(x) = s.layoff_notice.take_if(|x| day >= *x.due) {

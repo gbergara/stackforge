@@ -108,6 +108,7 @@ pub mod leavers;
 pub mod living;
 pub mod managers;
 pub mod market;
+pub mod meeting;
 pub mod money;
 pub mod morale;
 pub mod notice;

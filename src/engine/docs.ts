@@ -206,7 +206,7 @@ export const DOCS: Doc[] = [
     grp: "People",
     name: "Company events lift morale, for a while",
     drives: "Company → All hands → Events; the Events line in each person's morale",
-    f: "lunch +3 (30 days, €30/head) · offsite +7 (60 days, €300/head, one team) · party +4 (45 days, €90/head) · hackathon +3 (45 days, €60/head) · all-hands +3 (90 days, €10/head)\nlift today = lift × (1 − age / days), halved if the same kind reached them in the 90 days before; total at most +10\nprices × 1.025^(year − 1998); people hired after an event don't get it",
+    f: "lunch +3 (30 days, €30/head) · offsite +7 (60 days, €300/head, one team) · party +4 (45 days, €90/head) · hackathon +3 (45 days, €60/head) · all-hands +2 held quickly, −4 to +3 on stage (90 days, €10/head)\nlift today = lift × (1 − age / days), halved if the same kind reached them in the 90 days before; total at most +10\nprices × 1.025^(year − 1998); people hired after an event don't get it",
     p: [
       ["cap", "+10"],
       ["repeat", "×0.5"],
@@ -222,7 +222,7 @@ export const DOCS: Doc[] = [
     grp: "People",
     name: "The quarterly all-hands",
     drives: "Company → All hands",
-    f: "per quarter: revenue, costs and profit from the monthly books; recurring revenue and users at the start and end (product history); people at the start and end, who joined, was promoted, left and why; launches, betas and shipped features; client work; funding rounds; world ranking; the executive plan's score\ndeltas against the quarter before\ntop performers: top fifth of their department by output per day, up to 3 per organization (else per department), saved at each quarter's close; each medal (🥇🥈🥉 = top 1, 2, 3 in the organization) also goes in the person's career history, worded the same\nrecognition: gold +6, silver +5, bronze +4 morale, fading to 0 over 91 days\non the 1st of each quarter a mail invites you to hold it: +3 morale for everyone, fading over the quarter",
+    f: "per quarter: revenue, costs and profit from the monthly books; recurring revenue and users at the start and end (product history); people at the start and end, who joined, was promoted, left and why; launches, betas and shipped features; client work; funding rounds; world ranking; the executive plan's score\ndeltas against the quarter before\ntop performers: top fifth of their department by output per day, up to 3 per organization (else per department), saved at each quarter's close; each medal (🥇🥈🥉 = top 1, 2, 3 in the organization) also goes in the person's career history, worded the same\nrecognition: gold +6, silver +5, bronze +4 morale, fading to 0 over 91 days\non the 1st of each quarter a mail invites you to hold it: +2 morale for everyone held quickly, or what you make of it on stage, fading over the quarter",
     p: [
       [
         "stars",
@@ -2057,6 +2057,18 @@ export const DOCS: Doc[] = [
     ref: "Chevalier, J. A. & Mayzlin, D. (2006). The effect of word of mouth on sales: online book reviews. J. Marketing Research 43(3).",
   },
   {
+    id: "meeting",
+    grp: "People",
+    name: "The all-hands on stage",
+    drives: "Company → All hands → Hold the all-hands; the Events and Promises lines in each person's morale",
+    f: "trust starts at 20 + 0.4 × the staff's average morale, and moves like a launch night's audience: each good moment adds less the closer it is to 100\nbad news (job cuts, a loss, people leaving, sales down 10%): told straight +10 (+14 for job cuts), dressed up −6, left out +5, or −18 if somebody brings it up (65% with an open microphone, 45% written, 25% without questions)\nquestions come from the staff's real state: a broken promise, job cuts, people leaving, a loss, pay 10% under the market, tiredness over 55, 60 days waiting for a promotion\nhonest +5 (+9 on the hardest), and whoever asked −3 morale · a promise +12, whoever asked +4, and you have to keep it · around it −10 (−15), whoever asked −5; written questions count 70%\nmorale for everyone = (what they remember − 50) ÷ 10, from −4 to +3, where they remember (their best moment + the last one) ÷ 2\na promise is checked after 85 days: broken −3 morale for everyone, fading over 180 days, and somebody asks about it next time; kept +1, fading over 90 days; total from −8 to +3",
+    p: [
+      ["table", "coffee ×0.4 · pizza ×1 · party ×4 the usual cost; dinner at the end €30 a head (1998)"],
+      ["on stage", "how much each choice moves trust is a game setting"],
+    ],
+    ref: "Greenberg, J. (1990). Employee theft as a reaction to underpayment inequity: the hidden cost of pay cuts. J. Applied Psychology 75(5). Robinson, S. L. (1996). Trust and breach of the psychological contract. Administrative Science Quarterly 41(4). Bradler, C., Dur, R., Neckermann, S. & Non, A. (2016). Employee recognition and performance: a field experiment. Management Science 62(11). Kahneman, D. et al. (1993). When more pain is preferred to less. Psychological Science 4(6).",
+  },
+  {
     id: "showtime",
     grp: "Products",
     name: "Launch night",
@@ -2837,6 +2849,10 @@ const LINKS: Record<string, [string, string][]> = {
   deadlines: [
     ["Liquidated damages", "https://en.wikipedia.org/wiki/Liquidated_damages"],
     ["Earned value management", "https://en.wikipedia.org/wiki/Earned_value_management"],
+  ],
+  meeting: [
+    ["Psychological contract", "https://en.wikipedia.org/wiki/Psychological_contract"],
+    ["Peak–end rule", "https://en.wikipedia.org/wiki/Peak%E2%80%93end_rule"],
   ],
   showtime: [
     ["Peak–end rule", "https://en.wikipedia.org/wiki/Peak%E2%80%93end_rule"],

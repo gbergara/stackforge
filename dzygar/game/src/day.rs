@@ -9,13 +9,13 @@ use crate::feed::{feed, msg};
 use crate::js::round;
 use crate::json::Num;
 use crate::leavers::{expire_decisions, first_word};
-use crate::showtime;
 use crate::state::GameState;
 use crate::{applicants, clients, collections, contracts, offers, outsourcing, staffing, visits};
 use crate::{
     banks, board, budget, careers, dayjob, deals, discovery, employment, exec, fatigue, home,
 };
 use crate::{closing, insolvency, jobhunt, layoffs, leadership, learn, market, office_advice};
+use crate::{meeting, showtime};
 use crate::{
     offices, orgs, payreview, permits, personal, poach, pricing, privacy, products, prop_history,
 };
@@ -117,6 +117,8 @@ pub fn day(s: &mut GameState) {
 }
 fn events(s: &mut GameState) {
     showtime::overnight(s);
+    meeting::overnight(s);
+    meeting::promises(s);
     fatigue::fatigue(s);
     work::work(s);
     for p in 0..s.products.len() {

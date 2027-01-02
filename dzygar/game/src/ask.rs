@@ -17,11 +17,11 @@ use crate::{
     account_page, alerts, banks, books_page, budget, careers, client_page, clients, collections,
     companies, country_page, cuts, employment_page, equipment_page, events, exec, first_steps,
     forecast, goals, group_page, hiring, homes_page, hosting, job_market, layoffs, league,
-    life_page, ma_history, market_page, movers, my_job, office_page, offices, orgs, payreview,
-    people_page, plans, premises, privacy, private_accounts, product_advice, product_page, pulse,
-    quarter, registration_page, reliability, relocation, research, role_page, seats, severance,
-    showtime, stocks, strategist, strategy, suits, tax_returns, team_page, turnover, vacations,
-    visits,
+    life_page, ma_history, market_page, meeting, movers, my_job, office_page, offices, orgs,
+    payreview, people_page, plans, premises, privacy, private_accounts, product_advice,
+    product_page, pulse, quarter, registration_page, reliability, relocation, research, role_page,
+    seats, severance, showtime, stocks, strategist, strategy, suits, tax_returns, team_page,
+    turnover, vacations, visits,
 };
 
 #[derive(Deserialize)]
@@ -48,6 +48,9 @@ enum Question {
     Night {
         id: String,
     },
+    /// the all-hands you could hold live, and the promises made at the last ones
+    Meeting,
+    Promises,
     Market {
         id: String,
     },
@@ -427,6 +430,8 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
         Question::Goals => json(&exec::progress_now(&mut s.clone())),
         Question::Agenda => json(&exec::agenda(&mut s.clone())),
         Question::Alerts => json(&alerts::alerts(s)),
+        Question::Meeting => json(&meeting::plan(s)),
+        Question::Promises => json(&meeting::list(s)),
         Question::Night { id } => json(&showtime::plan(s, &id)),
         Question::Launch { id } => json(&product_advice::launch(s, &id)),
         Question::Market { id } => json(&product_advice::reading(&mut s.clone(), &id)),

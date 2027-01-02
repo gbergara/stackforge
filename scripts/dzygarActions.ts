@@ -610,6 +610,48 @@ export const ACTIONS: Record<string, Make> = {
     }
     return { t: "nightStep", id, k: r.pick(["story", "numbers", "rival", "joke", "tape", "blame", "more", "team", "buy", "skip"]) };
   },
+  meeting: (_s, r) => ({
+    t: "meeting",
+    asks: r.pick(["open", "paper", "none", "shout"]),
+    medals: r.pick(["top", "quiet", "none"]),
+    food: r.pick([0, 1, 2, 7]),
+  }),
+  meetingStep: (s, r) => {
+    const who = (x: GameState["people"][number]) => ({ id: x.id, name: x.name, role: x.role });
+    if (r.chance(0.9)) {
+      const hands = s.people.slice(0, r.int(0, 3)).map((x) => ({
+        ...who(x),
+        k: r.pick(["broken", "cuts", "quits", "loss", "pay", "tired", "step", "plan", "next"] as const),
+        v: r.int(0, 9),
+        ...(r.chance(0.3) ? { said: "honest" } : {}),
+      }));
+      s.meeting = {
+        day: s.day,
+        q: "2001 Q2",
+        event: s.events?.at(-1)?.id ?? "none",
+        at: r.pick(["story", "pick", "answer", "close", "done"] as const),
+        asks: r.pick(["open", "paper", "none"] as const),
+        medals: r.pick(["top", "quiet", "none"] as const),
+        food: r.int(0, 2),
+        n: s.people.length,
+        cost: 100,
+        ...(r.chance(0.5) ? { news: { k: r.pick(["cuts", "loss", "quits", "sales"] as const), v: r.int(1, 50) } } : {}),
+        caught: r.chance(0.5),
+        winners: s.people.slice(0, r.int(0, 3)).map(who),
+        hands,
+        ...(r.chance(0.6) ? { now: r.int(0, 3) } : {}),
+        asked: r.int(0, 2),
+        mood: r.range(4, 100),
+        peak: 100,
+        marks: [],
+        vows: 0,
+      };
+    }
+    return {
+      t: "meetingStep",
+      k: r.pick(["straight", "spin", "hide", "0", "1", "2", "honest", "promise", "dodge", "change", "dinner", "work", "skip"]),
+    };
+  },
   freeze: (s, r) => {
     const id = one(r, s.products),
       p = s.products.find((x) => x.id === id),

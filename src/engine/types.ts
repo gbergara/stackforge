@@ -1122,6 +1122,8 @@ export interface GameState {
   /** [M120] the titles you held in your own company, for your CV */ myRoles?: { day: number; title: string }[];
   /** [M120] other cities you look at for homes (newest last) */ homeLook?: string[];
   /** [M120] company events (lunches, offsites, parties, all-hands) */ events?: import("./events").CoEvent[];
+  /** [#415] the all-hands on stage now, or the last one */ meeting?: StaffMeeting;
+  /** [#415] what you promised in front of everybody, oldest first */ vows?: Vow[];
   /** [M120] each closed quarter's top performers, by organization */ qStars?: Record<string, import("./allhands").QStar[]>;
   /** [M120] funding pitches: day, round, chance, whether it got a term sheet */ pitches?: {
     day: number;
@@ -1274,4 +1276,69 @@ export interface ClientPolicy {
   setByName?: string;
   setByRole?: string;
   setDay?: number;
+}
+
+/** [#415] The quarterly all-hands held live. `at` is where it is; `mood` and `peak`, how much the staff trust you. */
+export interface StaffMeeting {
+  day: number;
+  q: string;
+  event: string /** the company event it counts as */;
+  at: "story" | "pick" | "answer" | "close" | "done";
+  asks: "open" | "paper" | "none";
+  medals: "top" | "quiet" | "none";
+  food: number;
+  n: number;
+  cost: number;
+  news?: StaffNews /** the news you'd rather not tell */;
+  caught: boolean /** whether somebody brings up what you leave out, settled as you walk in */;
+  winners: StaffWinner[];
+  hands: StaffHand[];
+  now?: number /** whose question you're answering */;
+  asked: number;
+  mood: number;
+  peak: number;
+  marks: StaffMark[];
+  flat?: boolean /** nobody is choosing any more */;
+  story?: string;
+  close?: string;
+  note?: string /** what most of the notes ask for */;
+  vows: number /** promises made */;
+  score?: number;
+  lift?: number;
+}
+export interface StaffMark {
+  k: string;
+  v: number;
+}
+export interface StaffNews {
+  k: "cuts" | "loss" | "quits" | "sales";
+  v: number;
+}
+export interface StaffWinner {
+  id: string;
+  name: string;
+  role: string;
+}
+/** Someone with a question. */
+export interface StaffHand {
+  id: string;
+  name: string;
+  role: string;
+  k: "broken" | "cuts" | "quits" | "loss" | "pay" | "tired" | "step" | "plan" | "next";
+  v: number;
+  vow?: string /** the broken promise it's about */;
+  said?: string /** how you answered */;
+}
+/** A promise made in front of everybody: to one person, or to all. */
+export interface Vow {
+  id: string;
+  day: number;
+  due: number;
+  k: string;
+  who?: string;
+  name?: string;
+  v: number /** what it's measured against: a salary, a level, people, sales */;
+  kept?: boolean;
+  end?: number;
+  said?: boolean /** somebody has already asked about it */;
 }

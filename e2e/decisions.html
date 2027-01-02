@@ -26,7 +26,9 @@ game.onload = async () => {
       w.location.hash = "#finance?finance=loans";
       await wait(300);
       context = language + " " + theme;
-      check(d.body.innerText.includes(language==="es"?"Avalas personalmente":"You personally guarantee"),"guarantee");
+      // a sole trader answers for everything; a company's loan asks for a guarantee
+      const sole = state.company.form === "sole", es = language === "es";
+      check(d.body.innerText.includes(sole?(es?"Respondes personalmente de esta deuda.":"You are personally liable for this debt."):(es?"Avalas personalmente":"You personally guarantee")),"guarantee");
       const terms = query('select[id^="term-"]'), trigger = query(".hudbtns [aria-haspopup=dialog]");
       check(terms && trigger && !query("dialog[open],.eventpop"),"loan terms should be unobscured");
       terms.value = "36";

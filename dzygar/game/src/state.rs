@@ -2392,6 +2392,96 @@ pub struct CoEvent {
     pub q: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub who: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lift: Option<Num>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct StaffNews {
+    pub k: String,
+    pub v: Num,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct StaffWinner {
+    pub id: String,
+    pub name: String,
+    pub role: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct StaffHand {
+    pub id: String,
+    pub name: String,
+    pub role: String,
+    pub k: String,
+    pub v: Num,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vow: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub said: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct StaffMark {
+    pub k: String,
+    pub v: Num,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct StaffMeeting {
+    pub day: Num,
+    pub q: String,
+    pub event: String,
+    pub at: String,
+    pub asks: String,
+    pub medals: String,
+    pub food: Num,
+    pub n: Num,
+    pub cost: Num,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub news: Option<StaffNews>,
+    pub caught: bool,
+    pub winners: Vec<StaffWinner>,
+    pub hands: Vec<StaffHand>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub now: Option<Num>,
+    pub asked: Num,
+    pub mood: Num,
+    pub peak: Num,
+    pub marks: Vec<StaffMark>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub flat: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub story: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub close: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    pub vows: Num,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub score: Option<Num>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lift: Option<Num>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Vow {
+    pub id: String,
+    pub day: Num,
+    pub due: Num,
+    pub k: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub who: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub v: Num,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kept: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<Num>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub said: Option<bool>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -3503,6 +3593,10 @@ pub struct GameState {
     pub home_look: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub events: Option<Vec<CoEvent>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meeting: Option<StaffMeeting>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vows: Option<Vec<Vow>>,
     #[serde(rename = "qStars", default, skip_serializing_if = "Option::is_none")]
     pub q_stars: Option<Map<Vec<QStar>>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

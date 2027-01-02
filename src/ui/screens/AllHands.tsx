@@ -7,6 +7,8 @@ import { tr, tx } from "../../i18n";
 import { useState, type ReactNode } from "react";
 import { fmt$, fmtK, fmtN, year, type GameState } from "../../engine";
 import { dispatch } from "../store";
+import { promises } from "../../engine/meeting";
+import { MeetingLive } from "../MeetingLive";
 import { allHands, quarters, MEDAL, medalLabel, topPct, type QReport } from "../../engine/allhands";
 import { fmtOkr, SEAT_INFO } from "../../engine/exec";
 import { person as personOf } from "../../engine/core";
@@ -198,7 +200,33 @@ function PulseHub({ s }: { s: GameState }) {
   );
 }
 
+/** [#415] What you promised in front of everybody. */
+function Promises({ s }: { s: GameState }) {
+  const all = promises(s);
+  if (!all.length) return null;
+  return (
+    <section className="card">
+      <h3>{tr("What you promised")}</h3>
+      <ul className="plain stack" style={{ gap: 6 }}>
+        {all.map((x) => (
+          <li key={x.id} className="row between" style={{ gap: 12 }}>
+            <span>{say(x.said)}</span>
+            {x.kept == null ? (
+              <Pill k="warn">{tr("Keep it by {{v0}}", { v0: shortDate(s, x.due) })}</Pill>
+            ) : x.kept ? (
+              <Pill k="good">{tr("Kept")}</Pill>
+            ) : (
+              <Pill k="bad">{tr("Broken")}</Pill>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function AllHands({ s }: Props) {
+  const [live, setLive] = useState(false);
   const qs = quarters(s);
   const { quarter, glow, kinds } = events(s),
     hold = kinds.allhands,
@@ -244,17 +272,35 @@ export function AllHands({ s }: Props) {
             (held ? (
               <Pill k="good">{tr("Held on {{v0}}", { v0: shortDate(s, held.day) })}</Pill>
             ) : (
-              <button
-                className="btn sm pri"
-                disabled={!!why}
-                title={why || tr("Share this with everyone: {{v0}}, morale up to +3", { v0: fmt$(hold.cost) })}
-                onClick={() => dispatch({ t: "holdEvent", k: "allhands" } as never)}
-              >
-                {tr("Hold the all-hands")}
-              </button>
+              <>
+                <button
+                  className="btn sm"
+                  disabled={!!why}
+                  title={why || tr("Share this with everyone: {{v0}}, morale up to +2", { v0: fmt$(hold.cost) })}
+                  onClick={() => dispatch({ t: "holdEvent", k: "allhands" } as never)}
+                >
+                  {tr("Hold it quickly")}
+                </button>
+                <button
+                  className="btn sm pri"
+                  disabled={!!why}
+                  title={why || tr("On stage, with questions: morale from −4 to +3, and promises to keep")}
+                  onClick={() => setLive(true)}
+                >
+                  {tr("Hold the all-hands")}
+                </button>
+              </>
             ))}
+          {!live && s.meeting && s.meeting.at !== "done" && (
+            <button className="btn sm pri" onClick={() => setLive(true)}>
+              {tr("Back on stage")}
+            </button>
+          )}
+          {live && <MeetingLive s={s} close={() => setLive(false)} />}
         </div>
       </section>
+
+      <Promises s={s} />
 
       {r.stageTransitions.map((t) => {
         const from = STAGES[t.from],

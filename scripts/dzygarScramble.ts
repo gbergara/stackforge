@@ -1680,8 +1680,23 @@ export function scrambleOwned(s: GameState, seed: number, step: number) {
         n: 4 + i,
         cost: 5,
         team: maybe(0.4, r.pick([s.teams[0].id, "gone"])),
+        lift: maybe(0.3, r.int(-4, 3)),
       })),
     ) as GameState["events"];
+    s.vows = maybe(
+      0.6,
+      ["pay", "step", "tired", "cuts", "quits", "loss", "plan", "next"].map((k, i) => ({
+        id: `v${i}`,
+        day: near() - 90,
+        due: near(),
+        k,
+        who: maybe(0.5, r.pick([s.people[0].id, "gone"])),
+        name: maybe(0.5, "Ana Ruiz"),
+        v: r.pick([0, 2, 900]),
+        kept: maybe(0.3, r.chance(0.5)),
+        end: maybe(0.3, near()),
+      })),
+    ) as GameState["vows"];
   }
   if (step === 56) {
     if (r.chance(0.7)) s.company = null;

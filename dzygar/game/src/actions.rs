@@ -30,6 +30,7 @@ use crate::leadership;
 use crate::leases;
 use crate::leavers::{self, Why, expire_decisions, first_word, forget, record};
 use crate::market::{category, going};
+use crate::meeting;
 use crate::money::{earn, reputation, spend};
 use crate::needs::team_for;
 use crate::offer_talks;
@@ -143,6 +144,14 @@ pub enum Action {
     },
     NightStep {
         id: String,
+        k: String,
+    },
+    Meeting {
+        asks: String,
+        medals: String,
+        food: f64,
+    },
+    MeetingStep {
         k: String,
     },
     Freeze {
@@ -1161,6 +1170,8 @@ fn run(s: &mut GameState, a: Action) -> Reply {
             price,
         } => showtime::begin(s, &id, &venue, &feature, &demo, price),
         Action::NightStep { id, k } => showtime::step(s, &id, &k),
+        Action::Meeting { asks, medals, food } => meeting::begin(s, &asks, &medals, food),
+        Action::MeetingStep { k } => meeting::step(s, &k),
         Action::Freeze { id, on } => freeze(s, &id, on),
         Action::PostJob(p) => open_job(s, p),
         Action::CloseJobs { ids } => {

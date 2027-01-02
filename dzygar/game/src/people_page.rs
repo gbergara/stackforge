@@ -354,6 +354,9 @@ fn tip(s: &GameState, p: &Person, part: &str) -> Option<FeedMessage> {
         "Events" => plain(
             "Team lunches, offsites, parties, hackathons and the all-hands: fading over weeks, half as much when repeated soon (max +10)",
         ),
+        "Promises" => plain(
+            "What you promised at the all-hands: a broken promise −3 for everyone, fading over half a year; a kept one +1 for a quarter",
+        ),
         _ => None,
     }
 }

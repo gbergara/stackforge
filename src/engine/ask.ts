@@ -107,6 +107,7 @@ export type Question =
   | { q: "events"; team?: string }
   | { q: "news"; days: number }
   | { q: "allHands"; quarter: string }
+  | { q: "meeting" | "promises" }
   | { q: "teamFor"; role: RoleId; product?: string; clients: boolean }
   // what the chiefs would say before a meeting, for the tests and the bots
   | { q: "strategy" | "everything" }

@@ -10,12 +10,10 @@ const HOT = "#ff8a4a",
   SOFT = "#ffd9a0",
   DARK = "#020208";
 
-export function launchSlides(s: GameState, p: Product, year: number, crew: string[]) {
-  const old = year < 2001,
-    face = old ? "Georgia, 'Times New Roman', serif" : "'Helvetica Neue', Arial, sans-serif",
-    name = tx(p.name),
-    night = p.night;
-  const text = (c: C, v: string, x: number, y: number, size: number, color = "#fff", max = 960, align: CanvasTextAlign = "center") => {
+/** Writes bold text on a slide, smaller when it doesn't fit. */
+export const slideText =
+  (face: string) =>
+  (c: C, v: string, x: number, y: number, size: number, color = "#fff", max = 960, align: CanvasTextAlign = "center") => {
     c.font = `700 ${size}px ${face}`;
     const w = c.measureText(v).width;
     if (w > max) c.font = `700 ${(size * max) / w}px ${face}`;
@@ -24,6 +22,13 @@ export function launchSlides(s: GameState, p: Product, year: number, crew: strin
     c.textBaseline = "middle";
     c.fillText(v, x, y);
   };
+
+export function launchSlides(s: GameState, p: Product, year: number, crew: string[]) {
+  const old = year < 2001,
+    face = old ? "Georgia, 'Times New Roman', serif" : "'Helvetica Neue', Arial, sans-serif",
+    name = tx(p.name),
+    night = p.night;
+  const text = slideText(face);
   const back = (c: C, w: number, h: number) => {
     const g = c.createLinearGradient(0, 0, old ? 0 : w, h);
     for (const [at, color] of old

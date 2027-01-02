@@ -193,25 +193,30 @@ pub fn plan(s: &GameState, id: &str) -> Option<Plan> {
     })
 }
 
+/// Something happens in front of people: how they feel now, and the best they've felt. The closer to the top, the less a
+/// good moment adds, and less again when nobody made the most of it.
+pub fn stir(mood: &mut Num, peak: &mut Num, d: f64, flat: bool) {
+    let room = (WILD + 6.0 - **mood) / (WILD - COLD);
+    let d = match d > 0.0 {
+        true => d * room * if flat { FLAT } else { 1.0 },
+        false => d,
+    };
+    *mood = Num((**mood + d).clamp(4.0, WILD));
+    *peak = Num(peak.max(**mood));
+}
+/// What people remember: the best moment and the last one (Kahneman et al. 1993).
+pub fn remembered(peak: f64, last: f64) -> f64 {
+    round((peak + last) / 2.0)
+}
 impl ProductNight {
     /// Something happens on stage. The closer they are to going wild, the less a good moment adds.
     fn felt(&mut self, k: &str, d: f64) {
-        let room = (WILD + 6.0 - *self.mood) / (WILD - COLD);
         let flat = self.open.as_deref() == Some("") || self.crash.as_deref() == Some("");
-        let d = match d > 0.0 {
-            true => d * room * if flat { FLAT } else { 1.0 },
-            false => d,
-        };
-        self.mood = Num((*self.mood + d).clamp(4.0, WILD));
-        self.peak = Num(self.peak.max(*self.mood));
+        stir(&mut self.mood, &mut self.peak, d, flat);
         self.marks.push(ProductNightMark {
             k: k.to_owned(),
             v: Num(round(*self.mood * 10.0) / 10.0),
         });
-    }
-    /// What people remember: the best moment and the last one (Kahneman et al. 1993).
-    fn remembered(&self) -> f64 {
-        round((*self.peak + *self.mood) / 2.0)
     }
 }
 fn open_at(s: &GameState, id: &str) -> Option<usize> {
@@ -376,7 +381,7 @@ fn finish(s: &mut GameState, at: usize) {
     let Some(n) = &mut s.products[at].night else {
         return;
     };
-    let score = n.remembered();
+    let score = remembered(*n.peak, *n.mood);
     let q = ((score - PLAIN) / (WILD - PLAIN)).max(-1.0);
     let reach = venue(&n.venue).map_or(0.0, |v| v.reach) * (*n.came / n.seats.max(1.0));
     let buy = if n.close.as_deref() == Some("buy") {

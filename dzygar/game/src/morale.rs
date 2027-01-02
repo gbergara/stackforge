@@ -3,6 +3,8 @@ use crate::careers::next_step_ready;
 use crate::crew::{Roster, is_founder, lead_share, pc_output, pc_speed};
 use crate::events::{EVENTS, Event};
 use crate::js::round;
+use crate::json::Num;
+use crate::meeting::word;
 use crate::state::{ExitRecSnapGear, GameState, Office, Person};
 use crate::tables::tables;
 
@@ -56,6 +58,10 @@ pub fn perks(s: &GameState) -> f64 {
         }
     }
     best.iter().fold(0.0, |a, (_, v)| a + v)
+}
+/// Something lifts or hurts someone, from one day to the next.
+pub fn set_morale(p: &mut Person, by: f64) {
+    p.morale = Num((*p.morale + by).clamp(1.0, 100.0));
 }
 pub fn on_holiday(s: &GameState, p: &Person) -> bool {
     p.vac
@@ -124,7 +130,7 @@ pub fn event_glow(s: &GameState, p: &Person) -> f64 {
         let again = mine
             .iter()
             .any(|x| x.k == e.k && *x.day < *e.day && *e.day - *x.day < 90.0);
-        v += lift * (1.0 - age / days) * if again { 0.5 } else { 1.0 };
+        v += e.lift.map_or(*lift, |l| *l) * (1.0 - age / days) * if again { 0.5 } else { 1.0 };
     }
     f64::min(10.0, v)
 }
@@ -246,6 +252,7 @@ pub fn parts(s: &GameState, team: &Roster, i: usize) -> Vec<(&'static str, f64)>
         }
         add("Recognition", recognition(s, p));
         add("Events", event_glow(s, p));
+        add("Promises", word(s, p));
     }
     out
 }

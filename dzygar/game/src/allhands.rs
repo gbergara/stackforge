@@ -136,7 +136,7 @@ pub fn all_hands(s: &mut GameState) {
     let cost = round((PER_HEAD * pow(1.025, s.year() - 1998.0) * staff) / 10.0) * 10.0;
     let said = join("{{a}} {{b}}", top).unwrap_or_else(|| is("A quiet quarter."));
     let body = msg(
-        "{{v0}}{{v1}}{{v2}}\n\nCompany → All hands has the numbers, products, goals, notes from each C-level and the medals. Hold it to share them with everyone: {{v3}}, morale up to +3 for everyone.",
+        "{{v0}}{{v1}}{{v2}}\n\nCompany → All hands has the numbers, products, goals, notes from each C-level and the medals. Hold it there on stage, with your staff's questions, or quickly from here: {{v3}}, morale up to +2 for everyone.",
         &[
             ("v0", said.into()),
             ("v1", goals),
@@ -147,7 +147,7 @@ pub fn all_hands(s: &mut GameState) {
     let head = msg("Your {{q}} all-hands is ready", &[("q", q.into())]);
     let hold = json!({ "t": "holdEvent", "k": "allhands" });
     let choices = vec![
-        (is("Hold the all-hands"), hold),
+        (is("Hold it quickly"), hold),
         (is("Not this time"), json!({ "t": "noop" })),
     ];
     feed(s, "decision", head, body, Some(choices), None);
