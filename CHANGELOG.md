@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.168.1](https://github.com/gbergara/stackforge/compare/v0.168.0...v0.168.1) (2027-01-02)
+
+### ⚡ Performance
+
+* **build:** shrink the single-file build below 90% of its gzip budget (fixes [#363](https://github.com/gbergara/stackforge/issues/363)) ([f3942c2](https://github.com/gbergara/stackforge/commit/f3942c2f04c50d67b3a9a0eb06ea1a82030c90d2))
+
 ## [0.168.0](https://github.com/gbergara/stackforge/compare/v0.167.0...v0.168.0) (2027-01-02)
 
 ### ✨ Features
