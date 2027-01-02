@@ -520,7 +520,10 @@ button.tstat:hover {
   }
 }
 @media (max-width: 1599px) {
-  /* the longest stage name and three-digit forecasts still fit next to the decision button */
+  /* the longest stage name and three-digit forecasts still fit next to the decision button and version badge */
+  .brand {
+    flex-basis: 140px;
+  }
   .topstats {
     gap: 0;
   }
