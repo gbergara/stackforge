@@ -1,5 +1,5 @@
 import { dateLoc } from "../engine/core";
-import { tr, tx, perLang, setLang, translatedKeys } from "../i18n";
+import { tr, tx, perLang, setLang, translates } from "../i18n";
 import { jobTitles } from "../engine/people";
 // The UI store: holds the game, runs the clock, saves, and lets React re-render on change.
 import { dbDelete, dbGet, dbMetaAll, dbOk, dbPut, onDbReady, persist, usage, type DbSave, type DbMeta } from "./idb";
@@ -878,7 +878,7 @@ export function boot(onReady: (canPlay: boolean) => void) {
           latest: latestSave,
           raw: () => localStorage.getItem(AUTO),
           lang: setLang,
-          translatedKeys,
+          translates,
           tx,
           jobTitles,
           rules: rulesOn,

@@ -210,5 +210,5 @@ img.file_format = "PNG"
 img.save()
 json.dump({"scale": SCALE, "w": W, "h": H, "f": meta}, open(dst.replace(".png", ".json"), "w"), separators=(",", ":"))
 webp = dst.replace(".png", ".webp")
-subprocess.run(["cwebp", "-quiet", "-q", "80", "-alpha_q", "85", "-m", "6", dst, "-o", webp], check=True)
+subprocess.run(["cwebp", "-quiet", "-q", "80", "-alpha_q", "75", "-m", "6", dst, "-o", webp], check=True)
 print("ATLAS", dst, W, H, len(meta))

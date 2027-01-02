@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, globSync } from "node:fs";
 import { usedKeys } from "../../scripts/i18n-keys";
+import { compactLocale, hashKey } from "./hash";
+import { LANGS, LOCALE_DATA, registerLocale, setLang, t, translates, type LocaleFile } from "./core";
 
 const keys = usedKeys();
 const ph = (s: string) => (s.match(/\{\{\w+\}\}/g) ?? []).sort().join(",");
@@ -18,4 +20,33 @@ describe("[M138] translations", () => {
       expect(bad.slice(0, 20)).toEqual([]);
     });
   }
+});
+describe("[#363] compact locales in the build", () => {
+  const raw = JSON.parse(readFileSync("src/i18n/locales/es.json", "utf8")) as Record<string, unknown>;
+  it("hashes keys without collisions or losing a translation", () => {
+    const compact = compactLocale(raw);
+    const entries = Object.entries(raw).filter(([k]) => k !== "_lang");
+    expect(compact._seed).toBeTypeOf("number");
+    expect(new Set(entries.map(([k]) => hashKey(k, compact._seed))).size).toBe(entries.length);
+    for (const [k, v] of entries) {
+      const got = compact[hashKey(k, compact._seed)];
+      if (k === v) expect(got).toBeUndefined();
+      else expect(got).toBe(v);
+    }
+  });
+  it("translates through hashed keys and falls back to interpolated English", () => {
+    registerLocale("zz", compactLocale(raw) as unknown as LocaleFile);
+    setLang("zz");
+    try {
+      expect(t("Your own investments")).toBe(raw["Your own investments"]);
+      expect(t("A text nobody translated: {{n}}", { n: 3 })).toBe("A text nobody translated: 3");
+      expect(translates("Your own investments", "zz")).toBe(true);
+      expect(translates("A text nobody translated: {{n}}", "zz")).toBe(false);
+    } finally {
+      setLang("en");
+      delete LOCALE_DATA.zz;
+      const at = LANGS.findIndex((l) => l.id === "zz");
+      if (at >= 0) LANGS.splice(at, 1);
+    }
+  });
 });

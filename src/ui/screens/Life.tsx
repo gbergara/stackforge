@@ -1020,7 +1020,7 @@ export function Market({ s }: { s: GameState }) {
                     {l.via ? (
                       <>
                         {" "}
-                        <Pill k="info">{tr("via {{name}}", { name: foundBy(l.via, cc) })}</Pill>
+                        <Pill k="info">{tr("via {{name}}", { name: foundBy(s, l.via, cc) })}</Pill>
                       </>
                     ) : null}
                     {l.hot ? (

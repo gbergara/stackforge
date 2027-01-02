@@ -12,8 +12,6 @@ import type { FeedMessage } from "../i18n/messages";
 //    brief's area while it runs, the fee is due anyway (that's what exclusivity means).
 import type { GameState } from "./types";
 import { ask } from "./ask";
-import { localFirms } from "./localNames";
-import { firmLang } from "./data/localFirms";
 
 export type AgKind = "home" | "office";
 export interface Agency {
@@ -156,45 +154,20 @@ export const AGENCIES: Agency[] = [
     note: kept("Data-driven search across every listing and price history. Quick, cheap and good, but little off-market stock."),
   },
 ];
-/** [#91] online agencies by language: a made-up brand in the local words for "home" and "now" */
-const ONLINE: Record<string, string> = {
-  en: "MoveDirect",
-  us: "HomeNow",
-  es: "PisoYa",
-  pt: "CasaJá",
-  fr: "LogisVite",
-  de: "WohnDirekt",
-  it: "CasaSubito",
-  nl: "HuisNu",
-  pl: "DomTeraz",
-  ro: "CasaAcum",
-  et: "KoduKohe",
-  uk: "DomZaraz",
-  ru: "DomSeichas",
-  sv: "BostadNu",
-  cs: "BytHned",
-  hu: "LakásMost",
-  tr: "EvHemen",
-};
 const initials = (n: string) => (n.match(/\p{Lu}/gu) ?? [n[0]]).slice(0, 2).join("");
-/** [#91] An agency's name in a country: the high-street one and the online one have local names there. */
-export function agencyName(ag: Agency, cc: string): string {
-  if (cc === "ES") return ag.name;
-  if (ag.id === "barrio") return localFirms(cc).small.find(([t]) => t === "real-estate agency")?.[1] ?? ag.name;
-  if (ag.id === "pisoya") return ONLINE[firmLang(cc)] ?? ag.name;
-  return ag.name;
-}
-/** The name of the agency that found a listing. */
-export const foundBy = (id: string, cc: string) => {
-  const a = AGENCIES.find((x) => x.id === id);
-  return a ? agencyName(a, cc) : "";
-};
+/** The name of the agency that found a listing, as the rules know it in that country. */
+export const foundBy = (s: GameState, id: string, cc: string) =>
+  ask<Record<string, { name: string }>>(s, { q: "agencies", cc })[id]?.name ?? "";
 /** The agencies as they are in a country, and why one can't search there, or in this city. Percentage fees are the same
  * everywhere; fixed ones follow its pay (dzygar/game/src/premises.rs). */
 export function agencies(s: GameState, cc: string, kind?: AgKind, city?: string) {
-  const there = ask<Record<string, { flat: number; retainer: number; why: FeedMessage | null }>>(s, { q: "agencies", cc, city });
+  const there = ask<Record<string, { name: string; flat: number; retainer: number; why: FeedMessage | null }>>(s, {
+    q: "agencies",
+    cc,
+    city,
+  });
   return AGENCIES.filter((a) => !kind || a.kinds.includes(kind)).map((a) => {
-    const name = agencyName(a, cc);
+    const name = there[a.id]?.name ?? a.name;
     return { ...a, ...there[a.id], name, tag: name === a.name ? a.tag : initials(name) };
   });
 }

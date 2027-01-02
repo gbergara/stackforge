@@ -13,6 +13,13 @@
 // Raised 2026-12-30 (7.2/2.85 MB → 9.9/4.8 MB) for the rules on the Dzygar kernel (refs #321): 7 MB of WebAssembly with
 // its tables, zipped and in base64. A day of a 300-person company, copied to the screens, takes 7 ms instead of 13 in
 // Chrome, and 6 instead of 16 in Safari.
+// Shrunk 2026-01-02 (8.57/4.58 MB → 7.69/4.26 MB, refs #363), same budget:
+// - build-time locale tables with hashed keys and no identity entries: -168 kB gzip;
+// - the app ships only women's first names (faces); local agency names and the full name lists stay in the rules:
+//   -96 kB gzip;
+// - office/room WebP recompressed (office alpha_q 75; rooms q70): -52 kB gzip;
+// profile before: packed wasm 3.21 MB raw / 2.42 MB gzip, es.json 1.50 MB / 0.51 MB, docs 290 kB / 115 kB, names
+// 272 kB / 128 kB, office.webp 338 kB.
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";

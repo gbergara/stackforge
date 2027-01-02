@@ -54,7 +54,7 @@ import {
   type Team as TeamT,
   type TargetRef,
 } from "../../engine";
-import { CHANNELS, CNAME, LV, MG, NAMES, TOP_MGR, cLevelPost, flag, roleOf, topRole } from "../../engine/data/people";
+import { CHANNELS, CNAME, LV, MG, TOP_MGR, cLevelPost, flag, roleOf, topRole } from "../../engine/data/people";
 import { CITIES, cityById, homeCc } from "../../engine/data/offices";
 import { ToolOptions } from "../ToolOptions";
 import { ROLE_OPTIONS } from "../../engine/hiring";
@@ -1588,7 +1588,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
           <div className="field">
             <label htmlFor="jf">{tr("Hire from")}</label>
             <PlaceSearch
-              allowed={Object.keys(NAMES).filter((c) => c !== homeCc(s))}
+              allowed={Object.keys(CNAME).filter((c) => c !== homeCc(s))}
               pick={(cc) => setF({ ...f, from: cc, sal: terms(s, { ...f, from: cc }).pay })}
             />
             <select
@@ -1600,7 +1600,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
               }}
             >
               <option value="">{tr("Anywhere")}</option>
-              {Object.keys(NAMES)
+              {Object.keys(CNAME)
                 .filter((c) => c !== homeCc(s))
                 .sort((a, b) => countryLabel(a).localeCompare(countryLabel(b)))
                 .map((c) => (

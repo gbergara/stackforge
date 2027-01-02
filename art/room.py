@@ -155,7 +155,7 @@ def scene(night):
     png = os.path.join(ROOT, f"src/ui/art/room-{name}.png")
     sc.render.filepath = png
     bpy.ops.render.render(write_still=True)
-    subprocess.run(["cwebp", "-quiet", "-q", "76", "-m", "6", png, "-o", png.replace(".png", ".webp")], check=True)
+    subprocess.run(["cwebp", "-quiet", "-q", "70", "-m", "6", png, "-o", png.replace(".png", ".webp")], check=True)
     print("ROOM", name)
 
 

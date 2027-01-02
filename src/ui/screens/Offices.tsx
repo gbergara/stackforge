@@ -373,7 +373,7 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
       )}
       {l.via && (
         <div className="small">
-          <Pill k="info">{tr("Found for you by {{name}}", { name: foundBy(l.via, cityById(l.city).cc) })}</Pill>
+          <Pill k="info">{tr("Found for you by {{name}}", { name: foundBy(s, l.via, cityById(l.city).cc) })}</Pill>
         </div>
       )}
       {l.hot && !l.deal && (

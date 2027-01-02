@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { agencies } from "../engine/agents";
+import { agencies, foundBy } from "../engine/agents";
 import { AgentDesk } from "./agents";
 
 describe("[#91] local estate agents", () => {
@@ -13,6 +13,7 @@ describe("[#91] local estate agents", () => {
     s.savings = 10000;
     const card = agencies(s, "RO").find((a) => a.id === "cardinal")!;
     expect(card.retainer).toBeLessThan(600);
+    expect(foundBy(s, "barrio", "RO")).toBe(agencies(s, "RO").find((a) => a.id === "barrio")!.name);
     const before = s.savings;
     const msg = act(s, {
       t: "homeBrief",

@@ -4,9 +4,14 @@
 // registered from the locale bundle the worker client sends with the language (#345), so the inline worker does
 // not carry a second copy of every language file.
 import i18next from "i18next";
+import { hashKey } from "./hash";
 
 /** [M138] One language file in ./locales (English text → translation), with its name and flag under "_lang". */
-export type LocaleFile = { _lang: { name: string; flag: string; locale?: string } } & Record<string, unknown>;
+export type LocaleFile = {
+  _lang: { name: string; flag: string; locale?: string };
+  /** [#363] Build-only: FNV-1a seed when the table's keys are hashed. */
+  _seed?: number;
+} & Record<string, unknown>;
 /** Registered locale files by id; filled by ./resources or by registerLocale() in the worker. */
 export const LOCALE_DATA: Record<string, LocaleFile> = {};
 export const LANGS = [{ id: "en", flag: "🇬🇧", name: "English" }];
@@ -30,8 +35,9 @@ export function registerLocale(id: string, data: LocaleFile) {
   const existed = id in LOCALE_DATA;
   LOCALE_DATA[id] = data;
   if (!existed) LANGS.push({ id, flag: data._lang.flag, name: data._lang.name });
-  const { _lang, ...tx } = data;
+  const { _lang, _seed, ...tx } = data;
   void _lang;
+  void _seed;
   i18next.addResourceBundle(id, "translation", tx, true, true);
 }
 
@@ -117,9 +123,22 @@ function showDate(text: string, month: string, day: string, year?: string) {
     d,
   );
 }
+/** [#363] A key as stored in the locale table: hashed in the build, as English in unbuilt tests. */
+function keyOf(k: string, l: Lang): string {
+  const seed = LOCALE_DATA[l]?._seed;
+  return typeof seed === "number" ? String(hashKey(k, seed)) : k;
+}
+function translateTo(l: Lang, k: string, o?: Record<string, unknown>): string {
+  const seed = LOCALE_DATA[l]?._seed;
+  if (typeof seed !== "number") return i18next.t(k, o) as string;
+  const hash = String(hashKey(k, seed)),
+    out = i18next.t(hash, o) as string;
+  // a missing translation still shows the interpolated English key, never its hash
+  return out === hash ? (i18next.t(k, { ...o, lng: "en" }) as string) : out;
+}
 function explained(v: string): Phrase {
-  const has = (k: string) => i18next.exists(k, { lng: i18next.language, fallbackLng: false }),
-    raw = (k: string, o?: Record<string, string>) => i18next.t(k, o) as string;
+  const has = (k: string) => i18next.exists(keyOf(k, i18next.language), { lng: i18next.language, fallbackLng: false }),
+    raw = (k: string, o?: Record<string, string>) => translateTo(i18next.language, k, o);
   if (!v.trim()) return { out: v, left: 0 };
   if (has(v)) return { out: raw(v), left: 0 };
   if (COUNTRY[v]) return { out: region(COUNTRY[v]) ?? v, left: 0 };
@@ -202,14 +221,18 @@ export function region(cc: string): string | undefined {
     return undefined;
   }
 }
-/** [#146] For the Spanish sweep (e2e/es.html): the English texts this language translates differently. */
-export const translatedKeys = (l: Lang) =>
-  Object.entries((i18next.getResourceBundle(l, "translation") ?? {}) as Record<string, unknown>)
-    .filter(([k, v]) => typeof v === "string" && v !== k)
-    .map(([k]) => k);
+/** [#146] For the Spanish sweep (e2e/es.html): whether this English text has a different translation in `l`. */
+export function translates(text: string, l: Lang = lang()): boolean {
+  const data = LOCALE_DATA[l];
+  if (!data || l === "en") return false;
+  const key = keyOf(text, l),
+    translated = i18next.getResource(l, "translation", key);
+  return typeof translated === "string" && translated !== text;
+}
 /** Translate outside React (re-rendered by the component that calls useLang). */
 export const t = (k: string, o?: Record<string, unknown>) => {
-  const out = i18next.t(k, vals(o)) as string;
+  const l = typeof o?.lng === "string" ? o.lng : i18next.language,
+    out = translateTo(l, k, vals(o));
   return i18next.language !== "en" && o?.lng !== "en" ? figures(out) : out;
 };
 /** the same as t(), under a name no local variable uses; scripts/i18n-keys.ts looks for both */

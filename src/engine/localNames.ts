@@ -3,8 +3,8 @@
 // between sessions; Spain keeps its original lists.
 import { citiesIn } from "./data/offices";
 import { WORLD_CITIES, worldOf } from "./data/world";
-import { NAMES } from "./data/people";
-import { MORE_NAMES } from "./data/names";
+import { NAMES } from "./data/nameLists";
+import { MEN_NAMES, SURNAMES, WOMEN_NAMES } from "./data/names";
 import { kitOf, firmLang, type Pattern } from "./data/localFirms";
 import { regInfo } from "./registry";
 import { Rng, fnv } from "./rng";
@@ -17,10 +17,11 @@ const split = (x?: string) =>
         .filter(Boolean)
     : [];
 function namesOf(cc: string) {
-  const m = MORE_NAMES[cc],
-    w = worldOf(cc)?.names;
-  const sur = [...new Set([...(NAMES[cc]?.[1] ?? []), ...split(m?.[2]), ...(w?.[2] ?? [])])];
-  const first = [...new Set([...(NAMES[cc]?.[0] ?? []), ...split(m?.[0]), ...split(m?.[1]), ...(w?.[0] ?? []), ...(w?.[1] ?? [])])];
+  const w = worldOf(cc)?.names;
+  const sur = [...new Set([...(NAMES[cc]?.[1] ?? []), ...split(SURNAMES[cc]), ...(w?.[2] ?? [])])];
+  const first = [
+    ...new Set([...(NAMES[cc]?.[0] ?? []), ...split(WOMEN_NAMES[cc]), ...split(MEN_NAMES[cc]), ...(w?.[0] ?? []), ...(w?.[1] ?? [])]),
+  ];
   return { sur: sur.length ? sur : ["Smith", "Novak", "Silva"], first: first.length ? first : ["Anna", "David", "Maria"] };
 }
 /** cities as their own people write them (the game lists them by their English names) */
@@ -86,6 +87,33 @@ function fill(r: Rng, pat: string, n: ReturnType<typeof namesOf>, p: ReturnType<
     .replace("{P}", local(r.pick(p.places)));
 }
 const cache = new Map<string, { small: [string, string][]; big: [string, string][]; emp: [string, string][] }>();
+/** [#91] online agencies by language: a made-up brand in the local words for "home" and "now" */
+const ONLINE: Record<string, string> = {
+  en: "MoveDirect",
+  us: "HomeNow",
+  es: "PisoYa",
+  pt: "CasaJá",
+  fr: "LogisVite",
+  de: "WohnDirekt",
+  it: "CasaSubito",
+  nl: "HuisNu",
+  pl: "DomTeraz",
+  ro: "CasaAcum",
+  et: "KoduKohe",
+  uk: "DomZaraz",
+  ru: "DomSeichas",
+  sv: "BostadNu",
+  cs: "BytHned",
+  hu: "LakásMost",
+  tr: "EvHemen",
+};
+/** [#91] An agency's name in a country: the high-street one and the online one have local names there. */
+export function agencyName(ag: { id: string; name: string }, cc: string): string {
+  if (cc === "ES") return ag.name;
+  if (ag.id === "barrio") return localFirms(cc).small.find(([t]) => t === "real-estate agency")?.[1] ?? ag.name;
+  if (ag.id === "pisoya") return ONLINE[firmLang(cc)] ?? ag.name;
+  return ag.name;
+}
 /** clients (small and big) and employers for a country: [type, name] like the Spanish lists in data/gigs.ts */
 export function localFirms(cc: string) {
   const hit = cache.get(cc);

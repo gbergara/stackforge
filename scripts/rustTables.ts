@@ -5,10 +5,11 @@ import { GENERIC_SELF, RES_ROUTES } from "../src/engine/data/residence";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COUNTRIES } from "../src/engine/data/countries";
-import { CHANNELS, CNAME, FEMALE, LV, NAMES, POOL, ROLES, jobTitle } from "../src/engine/data/people";
+import { CHANNELS, CNAME, FEMALE, LV, POOL, ROLES, jobTitle } from "../src/engine/data/people";
+import { NAMES } from "../src/engine/data/nameLists";
 import { CITIES, REAL_SPACES } from "../src/engine/data/offices";
 import { OSM_CITIES, osmPool } from "../src/engine/data/osm";
-import { AGENCIES, agencyName } from "../src/engine/agents";
+import { AGENCIES } from "../src/engine/agents";
 import { HOUSE_AREAS, areasOf } from "../src/engine/homes";
 import { genericAreas } from "../src/engine/data/districts";
 import { listingAreas } from "../src/engine/data/districts";
@@ -64,7 +65,7 @@ import {
   PAGE_MB,
   PAGES,
 } from "../src/engine/data/hosting";
-import { localFirms } from "../src/engine/localNames";
+import { agencyName, localFirms } from "../src/engine/localNames";
 import { womenPoints } from "../src/engine/sex";
 import { PROVIDERS } from "../src/engine/employment";
 import { roleTools } from "../src/engine/data/roleTools";

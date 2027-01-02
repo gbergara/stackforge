@@ -1,5 +1,5 @@
 import { keepCountries } from "../../i18n/core";
-import { MORE_NAMES } from "./names";
+import { WOMEN_NAMES } from "./names";
 import { WORLD } from "./world";
 import type { RoleId, TaskKind } from "../types";
 
@@ -228,68 +228,6 @@ export const JOB_W: [number, number, number, number][] = [
 export const TRACK_SKILLS = [...SKILLS, "Reliability", "Security", "Databases"] as const;
 export const marketPay = (lvl: number, yr: number, mgr = false) =>
   Math.round((950 * bandFor(lvl, mgr) * Math.pow(1.018, yr - 1998)) / 50) * 50;
-export const NAMES: Record<string, [string[], string[]]> = {
-  ES: [
-    ["Lucía", "Pablo", "Marta", "Diego", "Laura", "Javier"],
-    ["García", "Navarro", "Ortega", "Molina", "Romero", "Gil"],
-  ],
-  DE: [
-    ["Lena", "Felix", "Paul", "Mia"],
-    ["Schmidt", "Wagner", "Becker", "Hoffmann"],
-  ],
-  FR: [
-    ["Camille", "Hugo", "Léa", "Louis"],
-    ["Martin", "Bernard", "Dubois", "Moreau"],
-  ],
-  PL: [
-    ["Zofia", "Jakub", "Kasia", "Piotr"],
-    ["Nowak", "Wiśniewski", "Zieliński", "Kamiński"],
-  ],
-  EE: [
-    ["Kadri", "Markus", "Liis", "Rasmus"],
-    ["Tamm", "Saar", "Sepp", "Mägi"],
-  ],
-  UA: [
-    ["Olena", "Taras", "Iryna", "Andriy"],
-    ["Shevchenko", "Bondarenko", "Kovalenko", "Melnyk"],
-  ],
-  BR: [
-    ["Beatriz", "Thiago", "Larissa", "Gabriel"],
-    ["Silva", "Souza", "Oliveira", "Pereira"],
-  ],
-  IN: [
-    ["Ananya", "Rohan", "Isha", "Arjun"],
-    ["Sharma", "Iyer", "Reddy", "Mehta"],
-  ],
-  NG: [
-    ["Chioma", "Tunde", "Ngozi", "Emeka"],
-    ["Adeyemi", "Okonkwo", "Balogun", "Eze"],
-  ],
-  GB: [
-    ["Olivia", "Harry", "Amelia", "George"],
-    ["Taylor", "Evans", "Hughes", "Wright"],
-  ],
-  PT: [
-    ["Inês", "Tiago", "Rita", "João"],
-    ["Ferreira", "Santos", "Costa", "Almeida"],
-  ],
-  IT: [
-    ["Giulia", "Marco", "Chiara", "Luca"],
-    ["Rossi", "Bianchi", "Romano", "Greco"],
-  ],
-  AR: [
-    ["Valentina", "Mateo", "Sofía", "Tomás"],
-    ["González", "Fernández", "López", "Díaz"],
-  ],
-  RO: [
-    ["Ioana", "Andrei", "Elena", "Mihai"],
-    ["Popescu", "Ionescu", "Stan", "Dumitru"],
-  ],
-  MX: [
-    ["Ximena", "Santiago", "Fernanda", "Emiliano"],
-    ["Hernández", "Martínez", "Ramírez", "Flores"],
-  ],
-};
 /** First names in NAMES that are women's names (for faces: no beards, no bald heads). */
 export const FEMALE = new Set([
   "Lucía",
@@ -354,19 +292,11 @@ export const CHANNELS: [string, string, number, number, number][] = [
 ];
 
 for (const w of WORLD) {
-  NAMES[w.cc] ??= [[...w.names[0], ...w.names[1]], w.names[2]];
   for (const f of w.names[0]) FEMALE.add(f);
   CNAME[w.cc] ??= w.l;
 }
-// [M117] many more names per country (data/names.ts): merged in, women's names added to FEMALE
-for (const [cc, [w, m, sur]] of Object.entries(MORE_NAMES)) {
-  const W = w.split(","),
-    Mn = m.split(","),
-    S = sur.split(",");
-  for (const f of W) FEMALE.add(f);
-  const cur = NAMES[cc] ?? [[], []];
-  NAMES[cc] = [[...new Set([...cur[0], ...W, ...Mn])], [...new Set([...cur[1], ...S])]];
-}
+// [M117] the extended women's names (data/names.ts): merged into FEMALE for faces
+for (const w of Object.values(WOMEN_NAMES)) for (const f of w.split(",")) FEMALE.add(f);
 /** Relative size of each country's developer talent pool: weights where remote applicants come from. */
 export const POOL: Record<string, number> = {
   ES: 2,

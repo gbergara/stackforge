@@ -3151,7 +3151,8 @@ describe("the wider world", () => {
   it("every new country has cities, names, a wage path, labour law and holidays that work", async () => {
     const { WORLD } = await import("./data/world");
     const { CITIES } = await import("./data/offices");
-    const { NAMES, CNAME } = await import("./data/people");
+    const { NAMES } = await import("./data/nameLists");
+    const { CNAME } = await import("./data/people");
     const { PATH } = await import("./data/wagePaths");
     const { severance } = await import("./labour");
     const { holidaysIn } = await import("./holidays");
@@ -3180,7 +3181,8 @@ describe("the wider world", () => {
     }
   });
   it("every country has at least 60 women's names, 60 men's names and 80 surnames, without duplicates", async () => {
-    const { NAMES, FEMALE } = await import("./data/people");
+    const { NAMES } = await import("./data/nameLists");
+    const { FEMALE } = await import("./data/people");
     const { COUNTRIES } = await import("./data/countries");
     for (const cc of Object.keys(COUNTRIES)) {
       const [first, surnames] = NAMES[cc] ?? [[], []];
@@ -7217,7 +7219,7 @@ describe("medals: top 3 per organization, all in the history (M120)", () => {
 describe("[M120] places, names and homes", () => {
   it("San Sebastián, Noia, Dublin, Odesa, Dnipro, Wrocław, Gdańsk, Brașov, Plovdiv, Varna and Central Asia are startable, with local names", async () => {
     const { CITIES, cityById } = await import("./data/offices");
-    const { NAMES } = await import("./data/people");
+    const { NAMES } = await import("./data/nameLists");
     for (const id of ["eas", "noi", "dub", "ods", "dnk", "wro", "gdn", "bsv", "pdv", "var", "kiv", "ala", "nqz", "tas", "fru"])
       expect(
         CITIES.some((c) => c.id === id),
