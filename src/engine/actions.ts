@@ -119,6 +119,8 @@ export type Action =
     }
   | { t: "industry"; id: string; industry: IndustryId | "" }
   | { t: "launch"; id: string }
+  | { t: "night"; id: string; venue: string; feature: string; demo: string; price?: number }
+  | { t: "nightStep"; id: string; k: string }
   | { t: "priorities"; id: string; features?: number; bugs?: number; debt?: number; mig?: number; ops?: number }
   | { t: "pickFeature"; id: string; feature: string }
   | { t: "autoPick"; id: string; v: boolean }

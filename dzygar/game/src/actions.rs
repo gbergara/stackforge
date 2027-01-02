@@ -48,6 +48,7 @@ use crate::relocation;
 use crate::research;
 use crate::settings;
 use crate::severance::{engaged, has_entity, office_country};
+use crate::showtime;
 use crate::split::all_products;
 use crate::stack;
 use crate::staffing;
@@ -132,6 +133,17 @@ pub enum Action {
     NewProduct(NewProduct),
     Launch {
         id: String,
+    },
+    Night {
+        id: String,
+        venue: String,
+        feature: String,
+        demo: String,
+        price: Option<f64>,
+    },
+    NightStep {
+        id: String,
+        k: String,
     },
     Freeze {
         id: String,
@@ -1141,6 +1153,14 @@ fn run(s: &mut GameState, a: Action) -> Reply {
         Action::Industry { id, industry } => sell_to(s, &id, industry),
         Action::NewProduct(p) => new_product(s, p),
         Action::Launch { id } => launch(s, &id),
+        Action::Night {
+            id,
+            venue,
+            feature,
+            demo,
+            price,
+        } => showtime::begin(s, &id, &venue, &feature, &demo, price),
+        Action::NightStep { id, k } => showtime::step(s, &id, &k),
         Action::Freeze { id, on } => freeze(s, &id, on),
         Action::PostJob(p) => open_job(s, p),
         Action::CloseJobs { ids } => {
@@ -1621,8 +1641,16 @@ pub fn create(s: &mut GameState, o: NewProduct, name: &str) -> String {
     }
     id
 }
-fn launch(s: &mut GameState, id: &str) -> Reply {
+pub fn launch(s: &mut GameState, id: &str) -> Reply {
     let at = product(s, id)?;
+    // in the middle of its launch night, the night ends first
+    if s.products[at]
+        .night
+        .as_ref()
+        .is_some_and(|n| n.at != "done")
+    {
+        return showtime::step(s, id, "skip");
+    }
     let day = s.day;
     let p = &mut s.products[at];
     if p.stage != "beta" || p.frozen.is_some() || p.closing.is_some() {

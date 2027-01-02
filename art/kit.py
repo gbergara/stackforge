@@ -458,8 +458,9 @@ def boxes():
 
 
 # ---------- people: white parts that the game tints ----------
-def person(pose, phase=0.0):
-    """Faces +y at the origin. Returns {layer: [objects]}. pose: walk | stand | sit."""
+def person(pose, phase=0.0, arms=None):
+    """Faces +y at the origin. Returns {layer: [objects]}. pose: walk | stand | sit. arms: (elbow, hand) from the
+    shoulder, for the left and the right arm."""
     W = mat("#ffffff", 0.75)
     L = {k: [] for k in ("skin", "shirt", "pants", "hair0", "hair1", "hair2", "hair3", "hair5", "beard", "face", "glasses")}
     sw = math.sin(phase * 2 * math.pi)
@@ -494,6 +495,8 @@ def person(pose, phase=0.0):
             el, ha = (sx * 0.23, 0.13, sh - 0.23), (sx * 0.12, 0.36, sh - 0.2 + t)
         else:
             el, ha = (sx * 0.215, q * 0.45 - 0.01, sh - 0.2), (sx * 0.2, q * 1.0 + 0.05, sh - 0.35)
+        if arms:
+            el, ha = (tuple(s0[i] + v[i] for i in range(3)) for v in arms[0 if sx < 0 else 1])
         L["shirt"] += limb(s0, el, 0.062, W, 0.055)
         mid = tuple(el[i] + (ha[i] - el[i]) * 0.55 for i in range(3))
         L["shirt"] += limb(el, mid, 0.055, W, 0.052)
@@ -625,3 +628,40 @@ def studio(sun=2.6, sky=0.75):
     o = bpy.data.objects.new("s", s)
     o.rotation_euler = Vector((0.35, 0.8, -1.35)).to_track_quat("-Z", "Y").to_euler()
     bpy.context.scene.collection.objects.link(o)
+
+
+# ---------- sprite sheets ----------
+def pack(frames, dst, extra, quality=80, alpha=75):
+    """Writes {name: (pixels, anchor x, anchor y)} as one sheet, shelves by height: a PNG, its WebP and its JSON."""
+    import json
+    import os
+    import subprocess
+
+    import numpy as np
+
+    items = sorted(frames.items(), key=lambda kv: -kv[1][0].shape[0])
+    W = 2048
+    x = y = row = 0
+    meta = {}
+    for n, (a, ax, ay) in items:
+        h, w = a.shape[:2]
+        if x + w + 2 > W:
+            x, y, row = 0, y + row + 2, 0
+        meta[n] = [int(x), int(y), int(w), int(h), round(float(ax), 1), round(float(ay), 1)]
+        x += w + 2
+        row = max(row, h)
+    H = y + row
+    sheet = np.zeros((H, W, 4), np.float32)
+    for n, (a, _, _) in items:
+        px, py, w, h = meta[n][:4]
+        sheet[py : py + h, px : px + w] = a
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    img = bpy.data.images.new("sheet", W, H, alpha=True)
+    img.pixels.foreach_set(sheet[::-1].ravel())
+    img.filepath_raw = dst
+    img.file_format = "PNG"
+    img.save()
+    json.dump({**extra, "w": W, "h": H, "f": meta}, open(dst.replace(".png", ".json"), "w"), separators=(",", ":"))
+    webp = dst.replace(".png", ".webp")
+    subprocess.run(["cwebp", "-quiet", "-q", str(quality), "-alpha_q", str(alpha), "-m", "6", dst, "-o", webp], check=True)
+    print("ATLAS", dst, W, H, len(meta))

@@ -181,34 +181,4 @@ def people():
 if not only or any(o.startswith("p_") for o in only):
     people()
 
-# ---------- pack (shelves by height) ----------
-items = sorted(frames.items(), key=lambda kv: -kv[1][0].shape[0])
-W = 2048
-x = y = row = 0
-pos = {}
-for n, (a, ax, ay) in items:
-    h, w = a.shape[:2]
-    if x + w + 2 > W:
-        x, y, row = 0, y + row + 2, 0
-    pos[n] = (x, y)
-    x += w + 2
-    row = max(row, h)
-H = y + row
-sheet = np.zeros((H, W, 4), np.float32)
-meta = {}
-for n, (a, ax, ay) in items:
-    h, w = a.shape[:2]
-    px, py = pos[n]
-    sheet[py : py + h, px : px + w] = a
-    meta[n] = [int(px), int(py), int(w), int(h), round(float(ax), 1), round(float(ay), 1)]
-os.makedirs(OUT, exist_ok=True)
-img = bpy.data.images.new("sheet", W, H, alpha=True)
-img.pixels.foreach_set(sheet[::-1].ravel())
-dst = os.path.join(OUT, "office.png")
-img.filepath_raw = dst
-img.file_format = "PNG"
-img.save()
-json.dump({"scale": SCALE, "w": W, "h": H, "f": meta}, open(dst.replace(".png", ".json"), "w"), separators=(",", ":"))
-webp = dst.replace(".png", ".webp")
-subprocess.run(["cwebp", "-quiet", "-q", "80", "-alpha_q", "75", "-m", "6", dst, "-o", webp], check=True)
-print("ATLAS", dst, W, H, len(meta))
+K.pack(frames, os.path.join(OUT, "office.png"), {"scale": SCALE})

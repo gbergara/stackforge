@@ -1,0 +1,291 @@
+/* [#414] Live events on stage: the whole window, dark in both themes like a hall. */
+.overlay.onstage,
+:root[data-theme] .overlay.onstage {
+  --panel: #17141f;
+  --panel2: #2a2533;
+  --line2: #7d6f92;
+  --ink: #fff6ea;
+  --dim: #d3c8bd;
+  padding: 0;
+  background: #0d0c12;
+  color: #fff6ea;
+  place-items: stretch;
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.onstage .btn:not(.primary) {
+  background: #17141f;
+  border-color: #7d6f92;
+  color: #fff6ea;
+}
+.onstage :focus-visible {
+  outline: 3px solid #ffd08a;
+  outline-offset: 2px;
+}
+.onstage h2:focus-visible {
+  outline: none;
+}
+.live-stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.live-stage canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.live-hud {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  pointer-events: none;
+}
+.live-hud > div {
+  background: #0d0c12;
+  border-radius: 12px;
+  padding: 8px 14px;
+}
+.live-hud b,
+.live-hud small {
+  display: block;
+}
+.live-hud small {
+  color: #d3c8bd;
+  font-size: 13px;
+}
+.live-mood {
+  width: min(260px, 44vw);
+}
+.live-mood > span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+.live-mood .bar {
+  background: #3a3442;
+  height: 10px;
+}
+.live-mood .bar i {
+  background: #ff8a4a;
+  transition: width 0.6s;
+}
+.live-tools {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  display: flex;
+  gap: 8px;
+}
+.live-dock {
+  min-height: 124px;
+  padding: 14px max(16px, 3vw);
+  background: #15131c;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+.live-dock p {
+  flex: 5 1 0;
+  margin: 0;
+  font-size: clamp(18px, 1.7vw, 25px);
+  line-height: 1.3;
+  font-weight: 600;
+  text-wrap: balance;
+}
+.live-dock p small {
+  display: block;
+  font-size: 15px;
+  font-weight: 400;
+  color: #d3c8bd;
+  margin-top: 4px;
+}
+.live-picks {
+  display: flex;
+  gap: 10px;
+}
+.live-picks:not(:empty) {
+  flex: 7 1 0;
+}
+.live-picks button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 76px;
+  font: inherit;
+  text-align: left;
+  color: #fff6ea;
+  background: #2a2533;
+  border: 2px solid #7d6f92;
+  border-radius: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+.live-picks button:hover {
+  border-color: #ff8a4a;
+  background: #342c40;
+}
+.live-picks b,
+.live-picks small {
+  display: block;
+}
+.live-picks small {
+  color: #d3c8bd;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.live-sheet {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #08070c99;
+}
+.onstage > .live-card {
+  place-self: center;
+  max-height: 96vh;
+  overflow-y: auto;
+  grid-row: 1 / -1;
+}
+.live-card {
+  background: #f6efdf;
+  color: #241a14;
+  border-radius: 16px;
+  width: min(920px, calc(100vw - 32px));
+  padding: 20px 24px;
+  box-shadow: 0 24px 70px #0009;
+}
+.live-card h2 {
+  margin: 0;
+  color: inherit;
+  font-size: clamp(24px, 3vw, 34px);
+  line-height: 1.1;
+}
+.live-card p {
+  margin: 6px 0 12px;
+  color: inherit;
+}
+.live-card .live-go .btn,
+.onstage .live-card .btn:not(.primary) {
+  background: transparent;
+  color: #6f2b06;
+  border-color: #a3420c;
+}
+.onstage .live-card .btn.primary {
+  background: #a3420c;
+  color: #fff;
+  border-color: #a3420c;
+}
+.onstage .live-card .btn.primary:disabled {
+  background: #ddd0b6;
+  color: #5d4c3b;
+  border-color: #b9a98a;
+}
+.live-card :focus-visible {
+  outline-color: #a3420c;
+}
+.live-plan {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+}
+.live-plan fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.live-plan legend {
+  font-weight: 700;
+  padding: 0;
+  margin-bottom: 4px;
+}
+.live-plan label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 10px;
+  min-height: 44px;
+  border-radius: 9px;
+  line-height: 1.25;
+  cursor: pointer;
+  color: #241a14;
+}
+.live-plan label:hover {
+  background: #ece1c9;
+}
+.live-plan label:has(:checked) {
+  background: #e9d5ac;
+}
+.live-plan input {
+  accent-color: #a3420c;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.live-card small {
+  display: block;
+  color: #5d4c3b;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.live-go {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.live-go p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.live-results {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 18px;
+  margin: 12px 0;
+  padding: 12px 0;
+  border-block: 1px solid #d9ccb2;
+}
+.live-results b {
+  display: block;
+  font-size: 28px;
+  line-height: 1.1;
+}
+.live-card ul {
+  margin: 0;
+  padding-left: 20px;
+}
+@media (max-width: 760px) {
+  .live-dock {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .live-dock p,
+  .live-picks:not(:empty) {
+    flex: none;
+  }
+  .live-picks {
+    flex-direction: column;
+  }
+  .live-picks button {
+    flex: none;
+    min-height: 52px;
+  }
+  .live-plan {
+    grid-template-columns: 1fr;
+  }
+  .live-results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .live-sheet {
+    place-items: start center;
+  }
+}

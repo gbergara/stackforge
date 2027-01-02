@@ -770,7 +770,7 @@ export const DOCS: Doc[] = [
     grp: "Clients",
     name: "Reputation",
     drives: "Client offers, applicants, interview odds; every change is logged with its reason",
-    f: "on-time gig +1 (+2 if ≥ €2,000) · project +4 · late delivery −1\nlaunch +2 · press review (score − 6) × 0.8\nbrand marketing +0.04 × effort × (1 − rep/120)\npublic support complaints −1 · outage −0.5 to −2 · loan default −10\nrange 0–100",
+    f: "on-time gig +1 (+2 if ≥ €2,000) · project +4 · late delivery −1\nlaunch +2 · press review (score − 6) × 0.8 · launch night −3 to +3\nbrand marketing +0.04 × effort × (1 − rep/120)\npublic support complaints −1 · outage −0.5 to −2 · loan default −10\nrange 0–100",
     p: [],
     ref: "Diminishing returns as in ADBUDG (Little 1970).",
   },
@@ -2057,6 +2057,19 @@ export const DOCS: Doc[] = [
     ref: "Chevalier, J. A. & Mayzlin, D. (2006). The effect of word of mouth on sales: online book reviews. J. Marketing Research 43(3).",
   },
   {
+    id: "showtime",
+    grp: "Products",
+    name: "Launch night",
+    drives: "Products → Launch night: who comes, whether the live demo works, and what the night leaves",
+    f: "who would come = 30 + 40,000 × (reputation ÷ 100)³ + 5% of all your users, up to the seats\nP(live demo works) = e^(−(0.05 + 0.1 × bug density × (1 + the team's tiredness))), from 10% to 97%; after a restart 35% + half of that; both settled when you go on stage\naudience: starts at 38 out of 100, and each good moment adds less the closer it is to 100; an empty hall, a crash or a high price takes away\nwhat they remember = (their best moment + the last one) ÷ 2; q = (that − 60) ÷ 40\nsign-ups = people there × 35% × (what they remember over 30 ÷ 70)² × the share willing to pay the price\nnew-user rate × (1 + q × reach × share of seats taken), fading over 30 days; press effect × (1 + 0.3q); reputation + 3q\n“One more thing”: unless two new features ship, users expect 1.5 points more value from day 90 to day 730\nskipped or left halfway: the rest of the night goes by without your choices, and its good moments are worth 35%",
+    p: [
+      ["halls (1998 prices, +2.5% a year)", "computer club 60 seats €250 · theatre 500 seats €9,000 · arena 6,000 seats €200,000"],
+      ["reach", "0.25 · 0.4 · 0.6 (game settings)"],
+      ["on stage", "how much each choice moves the audience is a game setting"],
+    ],
+    ref: "Kahneman, D., Fredrickson, B. L., Schreiber, C. A. & Redelmeier, D. A. (1993). When more pain is preferred to less: adding a better end. Psychological Science 4(6). Musa, J. D. (1975). A theory of software reliability and its application. IEEE Trans. Software Engineering SE-1(3). Oliver, R. L. (1980). A cognitive model of the antecedents and consequences of satisfaction decisions. J. Marketing Research 17(4).",
+  },
+  {
     id: "holt",
     grp: "Money",
     name: "Cash forecast: Holt's linear smoothing",
@@ -2824,6 +2837,10 @@ const LINKS: Record<string, [string, string][]> = {
   deadlines: [
     ["Liquidated damages", "https://en.wikipedia.org/wiki/Liquidated_damages"],
     ["Earned value management", "https://en.wikipedia.org/wiki/Earned_value_management"],
+  ],
+  showtime: [
+    ["Peak–end rule", "https://en.wikipedia.org/wiki/Peak%E2%80%93end_rule"],
+    ["Expectation confirmation", "https://en.wikipedia.org/wiki/Expectation_confirmation_theory"],
   ],
   press: [
     ["Word-of-mouth marketing", "https://en.wikipedia.org/wiki/Word-of-mouth_marketing"],

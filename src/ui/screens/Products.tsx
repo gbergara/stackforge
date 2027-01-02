@@ -23,6 +23,7 @@ import { fmt$, fmt$2, fmtK, fmtN, shortDate, year, type GameState, type Product 
 import { person } from "../../engine/core";
 import { books, oneOffSales } from "../../engine/ledger";
 import { CATS, MODELS, MODEL_HOW, type CategoryId, type Model } from "../../engine/data/categories";
+import { LaunchNight } from "../LaunchNight";
 import { eraReadout, launchEligible, moveOptions, openings, product, salesQuota, stackOpt } from "../../engine/products";
 import { confidence, launchAdvice, launchPathLabel } from "../../engine/productAdvice";
 import { needsDb, STACKS, type StackGroup, withDb } from "../../engine/data/tech";
@@ -347,6 +348,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
     launchBy = launch?.by ? person(s, launch.by) : undefined;
   const [allChanges, setAllChanges] = useState(false);
   const [keep, setKeep] = useState(false);
+  const [staging, setStaging] = useState(false);
   const page = product(s, p),
     lam = page.tickets,
     wait = p.fx.backlog / Math.max(0.1, lam);
@@ -430,9 +432,15 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
           </div>
           <div className="row">
             <Pill k={p.stage === "live" ? "good" : p.stage === "beta" ? "info" : ""}>{stageLabel(p)}</Pill>
+            {(launchEligible(p) || staging) && (
+              <button className="btn" onClick={() => setStaging(true)}>
+                {tr("Launch night…")}
+              </button>
+            )}
+            {staging && <LaunchNight s={s} p={p} close={() => setStaging(false)} />}
             {launchEligible(p) && launch?.next !== "launch" && (
               <button className="btn primary" onClick={() => dispatch({ t: "launch", id: p.id })}>
-                {tr("Launch 1.0")}
+                {tr("Launch quietly")}
               </button>
             )}
             {!p.closing && (

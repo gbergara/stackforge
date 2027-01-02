@@ -20,7 +20,8 @@ use crate::{
     life_page, ma_history, market_page, movers, my_job, office_page, offices, orgs, payreview,
     people_page, plans, premises, privacy, private_accounts, product_advice, product_page, pulse,
     quarter, registration_page, reliability, relocation, research, role_page, seats, severance,
-    stocks, strategist, strategy, suits, tax_returns, team_page, turnover, vacations, visits,
+    showtime, stocks, strategist, strategy, suits, tax_returns, team_page, turnover, vacations,
+    visits,
 };
 
 #[derive(Deserialize)]
@@ -42,6 +43,9 @@ enum Question {
     Alerts,
     /// a product: whether to launch it, why users come and go, and who to hire for it
     Launch {
+        id: String,
+    },
+    Night {
         id: String,
     },
     Market {
@@ -423,6 +427,7 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
         Question::Goals => json(&exec::progress_now(&mut s.clone())),
         Question::Agenda => json(&exec::agenda(&mut s.clone())),
         Question::Alerts => json(&alerts::alerts(s)),
+        Question::Night { id } => json(&showtime::plan(s, &id)),
         Question::Launch { id } => json(&product_advice::launch(s, &id)),
         Question::Market { id } => json(&product_advice::reading(&mut s.clone(), &id)),
         Question::NextHire { id } => json(&product_advice::next_hire(&mut s.clone(), &id)),

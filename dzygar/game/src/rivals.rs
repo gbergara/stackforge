@@ -447,6 +447,19 @@ fn advice(s: &GameState, x: &Rival, p: &Product, price: f64) -> Option<Value> {
     ];
     Some(msg(says, &params).into())
 }
+/// [#414] You made fun of a rival on stage: its founder may answer with a price war.
+pub fn mocked(s: &mut GameState, name: &str, at: usize) {
+    let all = s.rivals.iter().flatten();
+    let Some(i) = all.clone().position(|x| x.name == name && x.gone.is_none()) else {
+        return;
+    };
+    let Some(f) = rival(s, i).founder.clone() else {
+        return;
+    };
+    if !s.products[at].ads() && s.rng().chance(0.35) {
+        price_war(s, i, &f, at);
+    }
+}
 fn price_war(s: &mut GameState, i: usize, f: &Founder, at: usize) {
     let day = s.day;
     let x = rival(s, i);

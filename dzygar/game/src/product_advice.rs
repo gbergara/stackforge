@@ -179,7 +179,7 @@ fn assess(s: &GameState, p: &Product) -> (&'static str, FeedMessage, Move) {
                 "Launch now: shipped feature value meets market expectations ({{value}} vs {{expected}}), and today's projected press score is {{score}}/10.",
                 &[worth_text(), wants_text(), score_text()],
             ),
-            act("Launch 1.0", json!({ "t": "launch", "id": p.id })),
+            act("Launch quietly", json!({ "t": "launch", "id": p.id })),
         );
     }
     let weak = worst_part(s, p).0;
@@ -448,7 +448,7 @@ fn council(s: &GameState, p: &Product) -> Option<Council> {
             choice(
                 "launch",
                 "Start charging now; press and bugs risk an uneven first review.",
-                act("Launch 1.0", json!({ "t": "launch", "id": p.id })),
+                act("Launch quietly", json!({ "t": "launch", "id": p.id })),
             ),
             choice(
                 "develop",

@@ -567,6 +567,49 @@ export const ACTIONS: Record<string, Make> = {
     }
     return { t: "launch", id };
   },
+  night: (s, r) => {
+    const id = one(r, s.products),
+      p = s.products.find((x) => x.id === id);
+    if (p && r.chance(0.8)) {
+      p.stage = "beta";
+      if (r.chance(0.8)) p.frozen = p.closing = undefined;
+    }
+    const done = p?.features.filter((f) => f.status === "done") ?? [];
+    return {
+      t: "night",
+      id,
+      venue: r.pick(["club", "theatre", "arena", "moon"]),
+      feature: done.length ? r.pick(done).name : "Nothing",
+      demo: r.pick(["live", "video", "none"]),
+      ...(r.chance(0.4) ? { price: r.range(0.5, 200) } : {}),
+    };
+  },
+  nightStep: (s, r) => {
+    const id = one(r, s.products),
+      p = s.products.find((x) => x.id === id),
+      at = r.pick(["open", "crash", "close", "done"] as const);
+    if (p && r.chance(0.9)) {
+      p.stage = "beta";
+      p.frozen = p.closing = undefined;
+      p.night = {
+        day: s.day,
+        at,
+        venue: r.pick(["club", "theatre", "arena"] as const),
+        seats: 500,
+        came: r.int(0, 500),
+        cost: 9000,
+        feature: p.features[0]?.name ?? "Nothing",
+        demo: r.pick(["live", "video", "none"] as const),
+        works: r.chance(0.5),
+        again: r.chance(0.5),
+        mood: r.range(4, 100),
+        peak: 100,
+        marks: [],
+        ...(r.chance(0.5) && s.rivals?.length ? { rival: r.pick(s.rivals).name } : {}),
+      };
+    }
+    return { t: "nightStep", id, k: r.pick(["story", "numbers", "rival", "joke", "tape", "blame", "more", "team", "buy", "skip"]) };
+  },
   freeze: (s, r) => {
     const id = one(r, s.products),
       p = s.products.find((x) => x.id === id),

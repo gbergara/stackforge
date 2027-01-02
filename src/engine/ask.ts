@@ -114,7 +114,7 @@ export type Question =
   | { q: "steps" | "goal"; goal: Okr }
   | { q: "fits"; id: string }
   // about a product
-  | { q: "launch" | "market" | "nextHire"; id: string };
+  | { q: "launch" | "night" | "market" | "nextHire"; id: string };
 type Answerer = (s: GameState, question: string) => unknown;
 
 let answerer: Answerer = () => {

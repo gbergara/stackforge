@@ -69,6 +69,7 @@ mod registration_page;
 mod role_page;
 pub mod runway;
 mod seats;
+pub mod showtime;
 pub mod stocks;
 mod strategist;
 pub mod tax_returns;

@@ -311,6 +311,32 @@ export interface Product {
   gtmAvg?: { marketing: number; sales: number };
   /** latest press review: score 1–10 and a temporary boost to new-user arrivals */
   press?: { day: number; outlet: string; score: number; boost: number; quote: string };
+  /** [#414] its launch night: what was chosen, how the audience felt and what it left. `at` is where the show is */
+  night?: {
+    day: number;
+    at: "open" | "crash" | "close" | "done";
+    venue: "club" | "theatre" | "arena";
+    seats: number;
+    came: number;
+    cost: number;
+    feature: string;
+    demo: "live" | "video" | "none";
+    /** settled when it starts: whether the live demo works, and whether it does after a restart */
+    works: boolean;
+    again: boolean;
+    rival?: string;
+    mood: number;
+    peak: number;
+    /** the audience's mood after each thing that happened */
+    marks: { k: string; v: number }[];
+    open?: string;
+    crash?: string;
+    close?: string;
+    score?: number;
+    signups?: number;
+    /** what it adds to the people who hear of the product, fading in a month */
+    boost?: number;
+  };
   id: string;
   name: string;
   cat: CategoryId;

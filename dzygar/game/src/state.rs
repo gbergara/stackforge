@@ -1440,6 +1440,43 @@ pub struct ProductPress {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ProductNightMark {
+    pub k: String,
+    pub v: Num,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ProductNight {
+    pub day: Num,
+    pub at: String,
+    pub venue: String,
+    pub seats: Num,
+    pub came: Num,
+    pub cost: Num,
+    pub feature: String,
+    pub demo: String,
+    pub works: bool,
+    pub again: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rival: Option<String>,
+    pub mood: Num,
+    pub peak: Num,
+    pub marks: Vec<ProductNightMark>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crash: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub close: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub score: Option<Num>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signups: Option<Num>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boost: Option<Num>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductKept {
     pub n: Num,
     pub price: Num,
@@ -1640,6 +1677,8 @@ pub struct Product {
     pub gtm_avg: Option<ProductGtmAvg>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub press: Option<ProductPress>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub night: Option<ProductNight>,
     pub id: String,
     pub name: String,
     pub cat: String,

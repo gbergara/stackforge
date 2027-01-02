@@ -12,6 +12,7 @@ use crate::money::{earn, reputation, spend};
 use crate::reliability::{availability, promise_sells, reliability, service_credits};
 use crate::research::bug_mult;
 use crate::rng::fnv;
+use crate::showtime::{promised, talk};
 use crate::split::ticket_rate;
 use crate::state::{
     Feature, GameState, Product, ProductFxWhy, ProductGtmAvg, ProductHist, ProductKept,
@@ -406,7 +407,7 @@ pub fn value(s: &GameState, p: &Product) -> f64 {
 pub fn expected(s: &GameState, p: &Product) -> f64 {
     let market = (s.year_frac() - p.category().from).max(0.0);
     let age = p.beta_day.map_or(0.0, |d| *s.day - *d) / 365.0;
-    3.0 + 0.35 * market + 1.2 * age
+    3.0 + 0.35 * market + 1.2 * age + promised(*s.day, p)
 }
 /// The quality of its code after its debt, bugs for every 2,000 users, and how bad the wait for support is.
 pub fn quality(p: &Product) -> (f64, f64, f64) {
@@ -578,7 +579,7 @@ fn demand_side(s: &mut GameState, at: usize, m: &Market) -> Effects {
     let press = p.press.as_ref().map_or(1.0, |r| {
         1.0 + *r.boost * (1.0 - (day - *r.day) / 30.0).max(0.0)
     });
-    p.fx.p = Num(known * press);
+    p.fx.p = Num(known * press * talk(day, p));
     p.fx.conv = Num(convert);
     p.fx.churn = Num(churn);
     let quiet = day - *p.last_news > 25.0;

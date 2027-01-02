@@ -13,6 +13,7 @@ import { TECHS } from "../src/engine/research";
 import { banking } from "../src/engine/banks";
 import { marketReading } from "../src/engine/productAdvice";
 import { ceoOf, chiefs } from "../src/engine/exec";
+import { launchNight } from "./launchNight";
 import { advisor } from "../src/engine/advisor";
 import { TOP_MGR, topRole } from "../src/engine/data/people";
 // Monkey test: random valid actions every day + invariant checks. Bug hunting only.
@@ -186,7 +187,8 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
     return;
   }
   const months = s.cash / Math.max(1, burn(s));
-  for (const p of s.products.filter((x) => x.stage === "beta" && s.day - (x.betaDay ?? 0) > 45)) A(s, { t: "launch", id: p.id } as never);
+  for (const p of s.products.filter((x) => x.stage === "beta" && s.day - (x.betaDay ?? 0) > 45))
+    if (!launchNight(s, p, A)) A(s, { t: "launch", id: p.id } as never);
   if (s.termSheet) A(s, { t: "termSheet", a: "accept" } as never);
   if (d % 7) return;
   for (const j of s.jobs) {
@@ -871,7 +873,8 @@ for (const seed of seeds) {
       },
       () => {
         const p = pick(s.products.filter((x) => x.stage === "beta"));
-        if (p) act(s, { t: "launch", id: p.id });
+        // [#414] on stage half of the time, and sometimes the night is left halfway
+        if (p && (rnd() < 0.5 || !launchNight(s, p, act as Act, (a) => pick([...a])!))) act(s, { t: "launch", id: p.id });
       },
       () => {
         const o = pick(s.offers),

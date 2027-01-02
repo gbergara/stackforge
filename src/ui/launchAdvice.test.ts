@@ -78,7 +78,7 @@ it("[#246] notifies once when beta work meets launch metrics, and its linked pro
   const html = products(s);
   expect(html).toContain("Market Lead recommends (confident)");
   expect(html).toContain("Launch now: shipped feature value meets market expectations");
-  expect(html).toContain(">Launch 1.0</button>");
+  expect(html).toContain(">Launch quietly</button>");
 
   // The persisted marker also suppresses a duplicate after the original notice leaves the feed.
   const reloaded = deserialize(serialize(s));
@@ -115,7 +115,7 @@ it("[#246] recommends fixing bugs with the relevant executive and respects chang
   p.bugs = 0;
   tick(s);
   expect(notices(s)).toHaveLength(0);
-  expect(products(s)).not.toContain(">Launch 1.0</button>");
+  expect(products(s)).not.toContain(">Launch quietly</button>");
   act(s, { t: "launch", id: p.id });
   expect(p.stage).toBe("beta");
   act(s, { t: "freeze", id: p.id, on: false });

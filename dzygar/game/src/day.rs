@@ -9,6 +9,7 @@ use crate::feed::{feed, msg};
 use crate::js::round;
 use crate::json::Num;
 use crate::leavers::{expire_decisions, first_word};
+use crate::showtime;
 use crate::state::GameState;
 use crate::{applicants, clients, collections, contracts, offers, outsourcing, staffing, visits};
 use crate::{
@@ -115,6 +116,7 @@ pub fn day(s: &mut GameState) {
     actions::settle(s, gap, "Other movements");
 }
 fn events(s: &mut GameState) {
+    showtime::overnight(s);
     fatigue::fatigue(s);
     work::work(s);
     for p in 0..s.products.len() {
