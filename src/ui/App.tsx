@@ -61,7 +61,7 @@ import { Career } from "./screens/Career";
 import { HiredHost, PersonHost } from "./person";
 import { t, useLang, lang } from "../i18n";
 import { LangPicker, ThemePicker } from "./pickers";
-import { NewerSaveModal, VersionPicker } from "./versionsUi";
+import { AppVersion, NewerSaveModal, VersionPicker } from "./versionsUi";
 
 const SCREENS = perLang(
   () =>
@@ -304,6 +304,7 @@ function Top({
           <span className="lbl">{due ? tr("Back up") : tr("Save & menu")}</span>
           {due ? <span className="dotn">!</span> : null}
         </button>
+        <AppVersion />
       </div>
       <div className="console" title={t("Game time")}>
         <DayRing s={s} />

@@ -4,6 +4,17 @@ import { Backdrop } from "./kit";
 import { dismissNewerSave, loadNewerCopy, switchToLatestBuild, useNewerSave } from "./store";
 import { compareVersions, isLatestPath, setStoredChannel, siteVersions, switchChannelUrl, type Channel } from "./versions";
 
+/** Always-visible build version in the HUD, so a reload shows right away if the build changed. */
+export function AppVersion() {
+  useLang();
+  const v = `v${__APP_VERSION__}`;
+  return (
+    <span className="appver" title={tr("Version {{v}}", { v })}>
+      {v}
+    </span>
+  );
+}
+
 /** `Version: stable vX.Y.Z / latest vA.B.C`, remembered in this browser. Hidden until a hosted page injects versions. */
 export function VersionPicker() {
   useLang();
