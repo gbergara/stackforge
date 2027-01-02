@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.169.0](https://github.com/gbergara/stackforge/compare/v0.168.1...v0.169.0) (2027-01-02)
+
+### ✨ Features
+
+* **products:** launch night, present a product live on stage (refs [#414](https://github.com/gbergara/stackforge/issues/414)) ([d78c7ef](https://github.com/gbergara/stackforge/commit/d78c7ef1ae1d8f018c1c69e0df0de8d12656c381))
+
 ## [0.168.1](https://github.com/gbergara/stackforge/compare/v0.168.0...v0.168.1) (2027-01-02)
 
 ### ⚡ Performance
